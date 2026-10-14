@@ -1,82 +1,50 @@
-# Production Deployment Guide
+# Deployment and Operations Guide
 
-This document describes how to deploy **UniSmart AI** to a production Linux server using Docker Compose and Nginx reverse proxy.
-
----
-
-## 1. Production Architecture (Docker Compose)
-
-In production, all four containers run inside an isolated Docker network:
-- `unismart-frontend`: Nginx serving optimized static assets.
-- `unismart-backend`: Node.js multi-threaded Express server.
-- `unismart-ai`: Python Uvicorn + FastAPI microservice.
-- `unismart-postgres`: PostgreSQL 15 database container with persistent data volume.
+This document details the deployment topology, environment configurations, backup/recovery strategies, and observability framework for **UniSmart AI**, strictly reflecting **Chapter 14 of the Master FYP Specification Document**.
 
 ---
 
-## 2. Docker Compose Deployment Steps
-
-### Step 1: Clone and Set Production Environment
-```bash
-git clone https://github.com/your-username/unismart-ai.git /var/www/unismart-ai
-cd /var/www/unismart-ai
-
-# Create production .env files with strong, randomly generated secrets:
-# Generate secret with: openssl rand -hex 32
-```
-
-### Step 2: Build & Start Containers
-```bash
-docker compose up -d --build
-```
-
-### Step 3: Verify Container Health
-```bash
-docker compose ps
-# Verify all four containers are Healthy / Up
-```
+## 1. Recommended Deployment Topology (Master Chapter 14.1)
+- **Frontend**: Vercel, Netlify, or equivalent static/edge hosting.
+- **Node.js + Express.js API**: Render, Railway, Fly.io, or a comparable container/PaaS platform.
+- **PostgreSQL**: Managed PostgreSQL such as Supabase, Neon, AWS RDS, or a managed cloud database.
+- **AI Service**: Separate container/service (FastAPI + Uvicorn) with restricted internal network access.
+- **Object Storage**: S3-compatible storage (AWS S3, Cloudflare R2, MinIO) for approved evidence and submission files.
+- **Monitoring**: Structured logs + application error monitoring + uptime checks.
 
 ---
 
-## 3. Host Nginx Configuration (`/etc/nginx/sites-available/unismart`)
+## 2. Environments (Master Chapter 14.2)
 
-```nginx
-server {
-    listen 80;
-    server_name unismart.edu;
-    return 301 https://$host$request_uri;
-}
+| Environment | Purpose | Data |
+|---|---|---|
+| **Development** | Local coding and rapid testing | Synthetic / local data |
+| **Staging** | Deployment rehearsal and integration testing | Synthetic or masked data |
+| **Production / Demo** | Final presentation and realistic demonstration | Approved synthetic/demo dataset |
 
-server {
-    listen 443 ssl http2;
-    server_name unismart.edu;
+---
 
-    ssl_certificate /etc/letsencrypt/live/unismart.edu/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/unismart.edu/privkey.pem;
+## 3. Configuration and Secrets (Master Chapter 14.3)
+- Keep secrets strictly out of source control.
+- Use environment variables or a managed secret store (e.g. Doppler, AWS Secrets Manager).
+- Separate database credentials and API keys by environment.
+- Rotate compromised credentials immediately.
+- **Never place model provider API keys in React client code**.
 
-    # Static Frontend
-    location / {
-        proxy_pass http://127.0.0.1:5173;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
+---
 
-    # REST API Gateway
-    location /api/ {
-        proxy_pass http://127.0.0.1:5000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-    }
+## 4. Backup and Recovery (Master Chapter 14.4)
+- **Automated Database Backups**: Enable point-in-time automated backups where provided by the managed database.
+- **Restoration Validation**: Document restore steps and test them before final submission.
+- **Reproducible Configuration**: Keep application configuration reproducible through version control and environment templates (`.env.example`).
+- **Demo Data Export**: Export critical FYP demo seed data in a controlled, non-sensitive format (`database/seeds/`).
 
-    # Real-Time WebSockets
-    location /ws {
-        proxy_pass http://127.0.0.1:5000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "Upgrade";
-        proxy_set_header Host $host;
-    }
-}
-```
+---
+
+## 5. Observability (Master Chapter 14.5)
+- **Request ID Tracking**: Unique UUID request ID attached to every incoming API request and returned in JSON response envelopes.
+- **Structured JSON Logs**: Winston-formatted JSON logs for server events.
+- **Exception Error Tracking**: Global unhandled exception catching and logging.
+- **Latency & Error Metrics**: Basic API latency and status code error rates.
+- **AI Metrics**: AI service inference latency, failure rate, and token/cost metrics where applicable.
+- **Health Endpoint**: Dedicated `/api/v1/health` and `/health` endpoints for automated deployment and container uptime checks.

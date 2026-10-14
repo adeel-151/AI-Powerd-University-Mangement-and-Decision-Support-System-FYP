@@ -1,63 +1,42 @@
 # Navigation Architecture by User Role
 
-This document details the sidebar navigation hierarchy, active page routes, and quick actions available for each persona in **UniSmart AI**.
+This document details the navigation structure across the four user roles in **UniSmart AI**, strictly adhering to **Chapter 11.2 of the Master FYP Specification Document**.
 
 ---
 
-## 1. Student Portal Navigation
-- **Dashboard**: `/student/dashboard` (GPA summary, upcoming lectures, attendance alerts)
-- **Courses & Timetable**:
-  - `/student/courses` (Enrolled subjects, syllabus, instructor details)
-  - `/student/timetable` (Weekly visual grid of lecture times and rooms)
-- **Academic Progress**:
-  - `/student/attendance` (Course-by-course attendance percentage & warnings)
-  - `/student/assignments` (Due dates, submission uploader, teacher marks)
-  - `/student/exams-results` (Midterm/final scores, GPA breakdown)
-- **Support & Communication**:
-  - `/student/ai-copilot` (Conversational AI policy & syllabus assistant)
-  - `/student/complaints` (Grievance submission and tracking)
-  - `/student/notifications` (Real-time announcements and alerts)
+## 1. Role Navigation Matrix (Master Chapter 11.2)
+
+| Student | Teacher | Department Admin | Super Admin |
+|---|---|---|---|
+| **Dashboard** | **Dashboard** | **Dashboard** | **University Overview** |
+| **My Courses** | **My Courses** | **Students** | **Departments** |
+| **Timetable** | **Attendance** | **Teachers** | **Users & Roles** |
+| **Attendance** | **Assignments** | **Courses & Sections** | **Audit & Governance** |
+| **Assessments** | **Exams/Results** | **Timetable** | **Analytics** |
+| **Complaints** | **Students** | **Complaints** | **System Health** |
+| **AI Copilot** | **AI Copilot** | **AI Tools** | **AI Governance** |
+| **Notifications** | **Announcements** | **Reports** | **Configuration** |
 
 ---
 
-## 2. Teacher Portal Navigation
-- **Dashboard**: `/teacher/dashboard` (Today's classes, pending grading, attendance tasks)
-- **Course Administration**:
-  - `/teacher/sections` (Assigned sections and student rosters)
-  - `/teacher/attendance` (Roll call interface, session history)
-- **Assessments & Evaluation**:
-  - `/teacher/assignments` (Create assignments, grade student submissions)
-  - `/teacher/question-bank` (Question archives + AI Question Generator)
-  - `/teacher/exams-results` (Exam marks entry, grade curves)
-- **Intelligence & Outreach**:
-  - `/teacher/student-insights` (Attendance deficits and performance warnings)
-  - `/teacher/ai-copilot` (Teaching assistant, syllabus drafter)
-  - `/teacher/announcements` (Section and department broadcasts)
+## 2. Key Screens Summary (Master Chapter 11.3)
+- **Landing / Login Screen**: Secure authentication with multi-role routing.
+- **Role-Specific Dashboard**: High-level metrics, active alerts, and quick actions tailored per persona.
+- **Course / Section Management**: Term offerings, enrollment assignments, syllabus view.
+- **Attendance Screen**: Quick roll call marking, batch toggle, and statistical summary.
+- **Student Academic Profile**: Personal records, GPA progression, course history.
+- **Exam / Timetable Calendar**: Weekly visual grid with conflict markers and room allocations.
+- **Complaint Submission & Tracking**: Triage queue with AI categorization and status timeline.
+- **AI Copilot Chat Interface**: Conversational assistant with grounded institutional source citation panel.
+- **Admin Analytics**: Interactive filters, cohort drilldowns, and exportable data tables.
+- **Audit Log & System Health View**: Tamper-evident activity stream and operational health telemetry.
 
 ---
 
-## 3. Department Admin (HOD) Portal Navigation
-- **Dashboard**: `/department-admin/dashboard` (Department KPIs, at-risk student count, complaints)
-- **Academic Setup**:
-  - `/department-admin/students` (Student roster, enrollment management)
-  - `/department-admin/teachers` (Faculty allocations, workload metrics)
-  - `/department-admin/courses-sections` (Course offerings and section creation)
-  - `/department-admin/timetable-management` (Visual drag-and-drop timetable builder with conflict engine)
-- **Decision Support**:
-  - `/department-admin/analytics` (Attendance trends, course pass rates)
-  - `/department-admin/complaints` (Grievance triage, assignment, and resolution)
-  - `/department-admin/reports` (Accreditation and semester summary exports)
-
----
-
-## 4. Super Admin (System Administrator) Navigation
-- **Dashboard**: `/super-admin/dashboard` (System uptime, database pool status, AI service health)
-- **Organization Structure**:
-  - `/super-admin/faculties-departments` (University faculties and departments)
-  - `/super-admin/programs-courses` (Degree programs and master course catalog)
-  - `/super-admin/academic-sessions` (Semester calendar configuration)
-- **Security & Governance**:
-  - `/super-admin/users-roles` (User provisioning, password resets, RBAC assignments)
-  - `/super-admin/audit-logs` (Immutable audit event explorer)
-  - `/super-admin/system-health` (Real-time telemetry and database metrics)
-  - `/super-admin/settings` (Global environment configurations)
+## 3. Accessibility & Usability (Master Chapter 11.4)
+- **Keyboard Navigation**: Full tab and shortcut traversal across all interactive forms and tables.
+- **Visible Focus Indicators**: High-contrast outline rings on focused components.
+- **Non-Color Dependent Indicators**: Icons and clear text labels accompany all status badges.
+- **Readable Contrast & Scalable Typography**: WCAG AA conformant contrast ratios.
+- **Confirmation Dialogs**: Reserved strictly for high-impact or destructive operations.
+- **Deterministic UI States**: Loading spinners, empty placeholders, and contextual error alerts across every data view.

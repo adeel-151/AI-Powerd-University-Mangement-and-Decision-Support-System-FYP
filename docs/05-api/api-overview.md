@@ -1,60 +1,73 @@
-# REST API Overview & Conventions
+# API and Integration Specification
 
-## 1. API Principles & Standards
-The **UniSmart AI** RESTful API is organized around standard resource-oriented URLs, HTTP status codes, and unified JSON response envelopes.
-
-- **Base URL**: `http://localhost:5000/api/v1` (Production: `https://unismart.edu/api/v1`)
-- **Transport**: HTTPS (TLS 1.3)
-- **Data Format**: `application/json` (UTF-8)
-- **Authentication**: Bearer Token via `Authorization: Bearer <JWT>` header
-- **Pagination**: Zero-indexed or One-indexed query params `?page=1&limit=20`
+This document defines the official REST conventions, endpoint catalog, standard response envelopes, and security controls for **UniSmart AI**, strictly reflecting **Chapter 10 of the Master FYP Specification Document**.
 
 ---
 
-## 2. Standard HTTP Status Codes
+## 1. REST Conventions (Master Chapter 10.1)
+- **Noun-Based Resources**: Use nouns for resources (e.g., `/api/v1/students`, `/api/v1/courses`, `/api/v1/attendance`).
+- **HTTP Methods**: Use HTTP methods consistently: `GET`, `POST`, `PATCH`, `DELETE` where appropriate.
+- **Envelope Standardization**: Return consistent JSON envelopes for both success and error payloads.
+- **Pagination & Filtering**: Standardized query parameters (`page`, `limit`, `sort`, `filter`) on all list endpoints.
+- **Explicit Field-Level Validation**: Explicit validation errors with field-level messages.
+- **Contract Versioning**: Strict versioning prefix on all public routes (`/api/v1/...`).
 
-| Code | Status | Meaning |
+---
+
+## 2. Endpoint Catalog (Master Chapter 10.2)
+
+| Area | Endpoint Examples | Access |
 |---|---|---|
-| **200** | OK | Request succeeded; response payload returned in `data`. |
-| **201** | Created | Resource successfully created (e.g. attendance session, assignment). |
-| **204** | No Content | Action succeeded with no body returned (e.g. DELETE). |
-| **400** | Bad Request | Malformed JSON or syntax failure. |
-| **401** | Unauthorized | Missing, expired, or invalid JWT access token. |
-| **403** | Forbidden | Valid token, but user lacks permission or object ownership. |
-| **404** | Not Found | Target entity does not exist in the database. |
-| **409** | Conflict | Duplicate record conflict (e.g. attendance already marked). |
-| **422** | Unprocessable Entity | Payload failed schema validation or business constraints. |
-| **429** | Too Many Requests | Rate limit exceeded. |
-| **500** | Internal Server Error | Unhandled server exception (logged with Request ID). |
+| **Auth** | `POST /api/v1/auth/login`<br>`POST /api/v1/auth/refresh`<br>`POST /api/v1/auth/logout` | Public / authenticated |
+| **Users** | `GET /api/v1/users/me`<br>`PATCH /api/v1/users/me` | Authenticated |
+| **Students** | `GET /api/v1/students`<br>`GET /api/v1/students/{id}` | Admin / scoped staff |
+| **Courses** | `GET /api/v1/courses`<br>`POST /api/v1/courses` | Admin |
+| **Sections** | `GET /api/v1/sections`<br>`POST /api/v1/sections` | Admin / Teacher scoped |
+| **Attendance** | `POST /api/v1/attendance/sessions`<br>`POST /api/v1/attendance/records` | Teacher scoped |
+| **Assessments** | `POST /api/v1/assignments`<br>`POST /api/v1/submissions` | Teacher / Student scoped |
+| **Exams** | `GET /api/v1/exams`<br>`POST /api/v1/exams` | Admin / Teacher |
+| **Timetable** | `GET /api/v1/timetable`<br>`POST /api/v1/timetable/generate` | Admin |
+| **Complaints** | `POST /api/v1/complaints`<br>`PATCH /api/v1/complaints/{id}` | User / Admin scoped |
+| **Notifications** | `GET /api/v1/notifications`<br>`PATCH /api/v1/notifications/{id}/read` | Authenticated |
+| **Analytics** | `GET /api/v1/analytics/attendance`<br>`GET /api/v1/analytics/performance` | Scoped admin / teacher |
+| **AI** | `POST /api/v1/ai/chat`<br>`POST /api/v1/ai/question-draft`<br>`POST /api/v1/ai/classify-complaint` | Permission-aware |
 
 ---
 
-## 3. Standard Response Envelopes
+## 3. Standard Response Envelope (Master Chapter 10.3)
 
-### 3.1 Success Envelope
+### Success Envelope
 ```json
 {
   "success": true,
-  "requestId": "req_3a7b1c-4e8f",
-  "data": { ... },
-  "meta": {
-    "page": 1,
-    "limit": 20,
-    "totalCount": 125,
-    "totalPages": 7
-  }
+  "data": { },
+  "meta": { "requestId": "req_8f1a-b32c" }
 }
 ```
 
-### 3.2 Error Envelope
+### Error Envelope
 ```json
 {
   "success": false,
-  "requestId": "req_3a7b1c-4e8f",
   "error": {
-    "code": "ENTITY_NOT_FOUND",
-    "message": "Student with roll number BSCS-F22-042 was not found.",
-    "details": null
-  }
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request parameters provided.",
+    "fields": {
+      "courseId": "Course ID is required"
+    }
+  },
+  "meta": { "requestId": "req_8f1a-b32c" }
 }
 ```
+
+---
+
+## 4. API Security Controls (Master Chapter 10.4)
+- **JWT / Session Validation Middleware**: Verifies token signature, expiry, and blacklist state.
+- **Role and Permission Middleware**: Evaluates atomic permissions for user roles before route execution.
+- **Object-Level Authorization**: Prevents IDOR-style vulnerabilities by validating resource ownership against `req.user`.
+- **Request Body & Query Validation**: Strict input sanitization via schema validation.
+- **Rate Limiting**: Tiered rate limits protecting authentication and AI inference endpoints from brute force and resource exhaustion.
+- **Input Size & File Upload Controls**: Strict MIME type verification and size ceilings.
+- **CORS Configuration**: Restricted strictly to approved frontend origins.
+- **Security Headers & TLS**: Helmet-enforced headers (HSTS, CSP, X-Frame-Options) and HTTPS in deployment.

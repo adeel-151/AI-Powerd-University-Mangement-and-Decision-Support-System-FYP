@@ -1,11 +1,25 @@
-# Project Risk Register & Mitigation Matrix
+# Risk Management and Contingency Planning
 
-This document tracks identified technical, operational, and academic risks for **UniSmart AI**.
+This document tracks identified technical, operational, and institutional risks for **UniSmart AI**, exactly matching **Chapter 16 of the Master FYP Specification Document**.
 
-| Risk ID | Description | Severity | Likelihood | Mitigation Strategy |
-|---|---|:---:|:---:|---|
-| **RSK-01** | External LLM API rate limiting or unexpected service outage during live defense. | High | Medium | Decoupled architecture: core ERP operates independently; local offline mock or Ollama fallback prepared for viva demo. |
-| **RSK-02** | Hallucinations in student Copilot answers regarding examination regulations. | High | Low | Low temperature (0.2), strict negative prompt constraints, and explicit document citation badges. |
-| **RSK-03** | Faculty reluctance to adopt AI question generator due to quality concerns. | Medium | Medium | Human-in-the-loop: questions are saved as drafts, allowing teachers to edit, curate, or reject suggestions. |
-| **RSK-04** | Accidental data loss during database schema evolution. | High | Low | Versioned, forward-only SQL migration scripts wrapped in explicit transaction blocks (`BEGIN; ... COMMIT;`). |
-| **RSK-05** | Unauthorized access to student transcripts via parameter tampering (IDOR). | Critical | Low | Strict server-side object-level authorization verifying resource ownership. |
+---
+
+## 1. Master Risk Matrix
+
+| Risk | Impact | Likelihood | Mitigation |
+|---|---|---|---|
+| **AI provider outage** | High | Medium | Graceful fallback; core university features work without AI. |
+| **Model hallucination** | High | Medium | Grounded retrieval, prompt constraints, citations/context, human review. |
+| **Unauthorized data exposure** | Very High | Low/Medium | Server-side RBAC, object-level authorization, adversarial tests, minimum-data retrieval. |
+| **Scope creep** | High | High | P0/P1/P2 prioritization; freeze MVP before polishing. |
+| **Database inconsistency** | High | Medium | Constraints, transactions, integration tests, backups. |
+| **Deployment instability** | Medium | Medium | Staging environment, health checks, reproducible configuration. |
+| **Performance bottlenecks** | Medium | Medium | Pagination, indexes, caching where measured, load testing. |
+| **Insufficient FYP time** | High | Medium | Build core first; make advanced AI modular and optional. |
+| **AI cost exceeds budget** | Medium | Medium | Limit context, caching, smaller models for classification, usage quotas. |
+| **Poor user adoption** | Medium | Medium | Task-focused UX, pilot feedback, reduce unnecessary screens. |
+
+---
+
+## 2. Contingency Strategy (Master Chapter 16.1)
+If advanced AI features prove unreliable, the project still qualifies as a strong software engineering FYP because the core platform remains complete. The AI scope can be reduced to grounded Q&A, question drafting, and deterministic rule-based analytics, while preserving the architecture for future model improvements.

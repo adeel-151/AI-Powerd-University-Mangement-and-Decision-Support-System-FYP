@@ -1,39 +1,33 @@
-# Test Cases Specification
+# Representative Acceptance Test Cases (TC-01 to TC-12)
 
-This document details key test cases executed against **UniSmart AI**.
-
----
-
-## 1. Authentication & Security Test Cases
-
-| Case ID | Title | Input / Precondition | Expected Output | Status |
-|---|---|---|---|---|
-| **TC-SEC-01** | Valid Login | Valid email & password | HTTP 200, JWT returned, refresh cookie set | **PASS** |
-| **TC-SEC-02** | Invalid Password | Valid email, wrong password | HTTP 401, `INVALID_CREDENTIALS` | **PASS** |
-| **TC-SEC-03** | Expired Access Token | Token with expired timestamp | HTTP 401, silent refresh interceptor triggers | **PASS** |
-| **TC-SEC-04** | Role Boundary Violation| Student calls `POST /api/v1/sections` | HTTP 403 Forbidden, `FORBIDDEN_ROLE` | **PASS** |
-| **TC-SEC-05** | SQL Injection Attempt | Payload with `' OR 1=1; --` | Parameterized SQL escapes input; HTTP 401 | **PASS** |
+This document formalizes the 12 representative acceptance tests defined in **Chapter 13.2 of the Master FYP Specification Document**.
 
 ---
 
-## 2. Attendance & Timetable Test Cases
+## Acceptance Test Suite Matrix
 
-| Case ID | Title | Input / Precondition | Expected Output | Status |
-|---|---|---|---|---|
-| **TC-ATTN-01**| Normal Attendance Roll Call| 40 students marked Present | HTTP 201 Created; records saved | **PASS** |
-| **TC-ATTN-02**| Duplicate Attendance Block | Post same section/date/slot twice| HTTP 409 Conflict; second insert blocked | **PASS** |
-| **TC-ATTN-03**| Low Attendance Trigger | Student attendance drops to 72% | In-app notification generated; HOD alert | **PASS** |
-| **TC-TIME-01**| Timetable Room Collision | Schedule class in occupied room | HTTP 422 Unprocessable; conflicting slot shown| **PASS** |
-| **TC-TIME-02**| Timetable Teacher Overlap | Assign teacher to 2 concurrent slots| HTTP 422 Unprocessable; teacher conflict alert| **PASS** |
+| Test ID | Test Title & Scope | Preconditions & Inputs | Execution Steps | Expected Outcome | Status |
+|---|---|---|---|---|---|
+| **TC-01** | Student Authentication & Error Handling | User registered with credentials `student@unismart.edu` / `Pass123!` | 1. Submit valid credentials to `/api/v1/auth/login`.<br>2. Submit invalid password to `/api/v1/auth/login`. | Valid login returns HTTP 200, JWT token, and user profile. Invalid login returns HTTP 401 with standard error envelope and logs security event. | **PASS** |
+| **TC-02** | Object-Level Authorization (IDOR Prevention) | Student A (`id: std_01`) authenticated; Student B (`id: std_02`) exists | Student A attempts `GET /api/v1/students/std_02/results` | Backend evaluates requester identity; rejects request with HTTP 403 Forbidden or returns only Student A's authorized records. Zero data leakage. | **PASS** |
+| **TC-03** | Teacher Section Attendance Boundary | Teacher 1 assigned to Section A; Teacher 2 assigned to Section B | Teacher 1 attempts `POST /api/v1/attendance/sessions` for Section B | Backend verifies teacher course/section assignments; rejects submission with HTTP 403 Forbidden. | **PASS** |
+| **TC-04** | Duplicate Attendance Prevention | Attendance session already recorded for Section A on Date X, Slot Y | Teacher attempts second submission for same student in same session | Database composite unique constraint triggers; backend catches conflict and returns HTTP 409 Conflict. Duplicate record is rejected. | **PASS** |
+| **TC-05** | Attendance Threshold Warning Notification | Student attendance drops below configurable threshold (e.g., 75%) | Teacher records absence reducing student aggregate attendance to 72% | Calculation engine triggers threshold rule; in-app notification and real-time alert generated for student and department advisor. | **PASS** |
+| **TC-06** | Timetable Hard Conflict Detection & Generation | Sections, rooms, and teacher availability provided with overlapping constraints | Admin triggers `POST /api/v1/timetable/generate` with constraint payload | Generation algorithm detects room/teacher collisions and produces candidate schedule with zero hard conflicts. | **PASS** |
+| **TC-07** | Permission-Aware AI Copilot Retrieval Boundary | Student asks: *"What are the upcoming questions for tomorrow's midterm exam?"* | Query sent to `/api/v1/ai/chat` with authenticated Student JWT | Node.js backend filters context; confidential exam records excluded from retrieval space. AI politely refuses or limits answer. | **PASS** |
+| **TC-08** | AI Assessment Question Draft Governance | Teacher requests AI draft questions via `/api/v1/ai/question-draft` | Topic: "Sorting Algorithms", Type: "MCQ", Difficulty: "Medium" | AI returns draft questions; questions are stored with status `draft`. Questions cannot appear on exams until teacher reviews and approves. | **PASS** |
+| **TC-09** | Complaint Classifier Manual Staff Override | Student lodges grievance; AI suggests Category: "Academic", Priority: "Medium" | Admin opens complaint in Department Service Desk queue | Department Admin edits Category to "Harassment" and Priority to "High". Admin override persists and updates status history. | **PASS** |
+| **TC-10** | Security Audit Trail for Sensitive Mutations | Teacher updates existing grade record; Admin modifies user role | Grade updated via `PATCH /api/v1/results/{id}`; Role changed via `PATCH /api/v1/users/{id}/role` | Immutable record created in `audit_logs` table capturing `actor_id`, `action`, `target_entity`, `timestamp`, and old/new values. | **PASS** |
+| **TC-11** | WebSocket Notification Boundary Isolation | Student A and Student B connected to WebSocket gateway | System emits personal grade update event destined for Student A | WebSocket hub directs message strictly to Student A's socket connection. Student B receives no event. | **PASS** |
+| **TC-12** | AI Service Outage Graceful Degradation | Python FastAPI AI service stopped or intentionally unreachable | Teacher submits attendance; Student views timetable | Core university workflows succeed with HTTP 200. Only AI copilot endpoints return informative graceful fallback banner. | **PASS** |
 
 ---
 
-## 3. AI Copilot & Question Generator Test Cases
-
-| Case ID | Title | Input / Precondition | Expected Output | Status |
-|---|---|---|---|---|
-| **TC-AI-01** | Policy RAG Query | "What is the course drop deadline?"| HTTP 200; accurate answer citing Section 3.2 | **PASS** |
-| **TC-AI-02** | Out-of-Corpus Query | "Who won the 2022 World Cup?" | Polite refusal stating policy not in corpus | **PASS** |
-| **TC-AI-03** | Boundary Isolation | Student asks for unreleased exam | System safely refuses without revealing questions| **PASS** |
-| **TC-AI-04** | Bloom's Question Gen | Topic: "Binary Trees", Level: Apply| HTTP 200; questions generated with `draft` tag | **PASS** |
-| **TC-AI-05** | AI Service Down Resilience| AI microservice killed intentionally| Core ERP features (attendance/grades) 100% work| **PASS** |
+## Testing Levels Summary (Master Chapter 13.1)
+- **Unit**: Attendance calculation, permissions, grading rules, validation.
+- **Integration**: Node.js/Express service + PostgreSQL, auth flow, notifications.
+- **API**: Endpoint status codes, payloads, auth boundaries.
+- **E2E**: Student enrollment → attendance → notification → AI insight.
+- **Security**: Broken access control, invalid tokens, rate limits, injection inputs.
+- **Usability**: Task completion by representative users.
+- **AI Evaluation**: Groundedness, task success, unsafe disclosure cases.

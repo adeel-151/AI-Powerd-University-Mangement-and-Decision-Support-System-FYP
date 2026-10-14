@@ -1,59 +1,56 @@
-# Scope & Limitations
+# Scope, Stakeholders and Assumptions
 
-## 1. Project Scope
-
-### 1.1 In-Scope Capabilities
-UniSmart AI encompasses the following operational and technological boundaries:
-
-1. **Academic Organization Management**:
-   - Hierarchical management of Faculties, Academic Departments, Undergraduate/Postgraduate Programs, Semesters/Sessions, Courses, Sections, and Physical Lecture/Lab Rooms.
-2. **User Roles & Identity Governance**:
-   - Four distinct user classes: Student, Teacher, Department Admin (HOD/Coordinator), and Super Admin (System Administrator/Registrar).
-   - JWT-based authentication with refresh token rotation, password hashing, and role-based route guards.
-3. **Core Academic Management**:
-   - Student course enrollment and section allocation.
-   - Real-time section attendance tracking with automated threshold alerting (< 75%).
-   - Assignment authoring, submission uploads, rubrics, and grading.
-   - Question bank management, exam authoring, marks entry, and GPA/CGPA computation.
-4. **Institutional Operations**:
-   - Timetable creation with automated validation against room, instructor, and batch conflicts.
-   - Student grievance/complaint lodging, assignment, lifecycle tracking, and status audit trail.
-   - Broadcast announcements (university-wide, department-wide, or section-specific).
-   - Real-time in-app notifications delivered via WebSockets and persistent database records.
-5. **AI-Powered Capabilities**:
-   - Retrieval-Augmented Generation (RAG) Copilot for policy Q&A and syllabus queries.
-   - AI Assessment Question Generator mapped to Bloom's Taxonomy.
-   - Automated NLP complaint categorization and urgency scoring.
-   - Attendance and academic performance early-warning risk indicators.
-6. **Governance & Auditability**:
-   - Tamper-evident, append-only audit logging for sensitive academic actions (grade changes, role updates).
-   - High-contrast responsive web UI accessible on desktop, tablet, and mobile browsers.
+This document defines the in-scope deliverables, out-of-scope boundaries, stakeholder needs, and core assumptions for **UniSmart AI**, strictly reflecting **Chapter 5 of the Master FYP Specification Document**.
 
 ---
 
-### 1.2 Out-of-Scope Capabilities
-To maintain project focus, feasibility, and high academic quality within the FYP timeframe, the following are deliberately designated out of scope:
-
-1. **Financial Accounting & Fee Billing**:
-   - Integration with bank payment gateways, micro-finance APIs, tuition fee vouchers, and payroll disbursements.
-2. **Physical Biometric Hardware Drivers**:
-   - Direct hardware firmware drivers for fingerprint/RFID turnstiles. Attendance is recorded via the authenticated web interface.
-3. **Hostel & Fleet Logistics**:
-   - Dormitory room allocation and university bus transport tracking.
-4. **Autonomous AI Decision Authority**:
-   - The AI service does **not** possess autonomous authority to suspend students, modify final grades, or debar individuals without human administrative approval.
-5. **Mobile Native App Store Deployment**:
-   - iOS/Android App Store binaries (the platform delivers full responsive web support via Progressive Web App principles instead).
+## 1. Scope Principle
+> [!IMPORTANT]
+> **SCOPE PRINCIPLE**  
+> The project should prioritize a small number of deeply implemented workflows over a large number of superficial screens. Every AI feature must have a clear user benefit, traceable data source, and human-review path where decisions can affect students.
 
 ---
 
-## 2. Limitations
+## 2. In Scope (Master Chapter 5.1)
+- Authentication, authorization, user profiles, and role-based dashboards.
+- University structure: faculties, departments, programs, courses, sections, rooms.
+- Student records, teacher records, enrollments, course registrations.
+- Attendance recording, attendance summaries, threshold notifications.
+- Assignments, quizzes/question bank, examination records, results.
+- Timetable management plus conflict detection and optimization assistance.
+- Announcements, notifications, complaints, and status tracking.
+- Analytics dashboards and exportable reports.
+- AI University Copilot with permission-aware retrieval from approved data.
+- AI draft question generation, complaint classification, and selected prediction/optimization.
+- Audit logging, monitoring, testing, deployment, and documentation.
 
-### 2.1 Technical Limitations
-- **LLM Rate Limits & Latency**: AI inference speed depends on underlying LLM API quotas (e.g., OpenAI/local Ollama). Network latency spikes outside the university LAN may affect AI response times, though core ERP operations remain unaffected.
-- **RAG Knowledge Freshness**: The AI Copilot's institutional knowledge reflects documents embedded in ChromaDB. When new university regulations are gazetted, an administrator must trigger a document re-indexing job.
-- **Local Storage Limitations**: For the initial prototype, file uploads (assignments, submitted PDFs) are stored locally with structured filesystem paths rather than cloud S3 object stores.
+---
 
-### 2.2 Operational & Policy Limitations
-- **Synthetic Data for Development**: For privacy reasons (FERPA/institutional privacy compliance), development and demonstration utilize realistic synthetic student and faculty records rather than live production university databases.
-- **Single Institutional Cluster**: Designed for a single university institution with multiple faculties, rather than multi-tenant cross-university SaaS hosting.
+## 3. Out of Scope for MVP (Master Chapter 5.2)
+- Direct integration with national identity systems or government databases.
+- Autonomous grading of high-stakes examinations without teacher review.
+- AI making final disciplinary, admission, scholarship, or academic decisions.
+- Full biometric attendance unless a separate approved hardware/integration scope is created.
+- Complete financial ERP, payroll, hostel, transport, or procurement management.
+- Production-scale model training from private student data during the FYP.
+
+---
+
+## 4. Stakeholders (Master Chapter 5.3)
+
+| Stakeholder | Needs | Influence |
+|---|---|---|
+| **Students** | Fast access to timetable, attendance, assessments, results, announcements, complaints, AI help. | High |
+| **Teachers** | Efficient attendance, assessments, course management, student insights, question drafting. | High |
+| **Department Admins** | Operational control, scheduling, reporting, complaints, analytics. | High |
+| **University Admin** | Cross-department visibility, governance, audit, system oversight. | High |
+| **FYP Supervisor** | Clear requirements, architecture, measurable progress, defensible engineering choices. | High |
+| **System Operator** | Reliable deployment, backups, logs, maintenance, monitoring. | Medium |
+
+---
+
+## 5. Assumptions (Master Chapter 5.4)
+- University users have unique accounts and approved role assignments.
+- Academic policies such as attendance thresholds are configurable rather than hard-coded where practical.
+- AI model availability is treated as an external dependency and must have graceful failure behavior.
+- Institutional data used for the demo is synthetic or formally authorized for academic use.

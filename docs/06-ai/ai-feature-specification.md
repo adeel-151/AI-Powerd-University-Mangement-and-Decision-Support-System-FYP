@@ -1,39 +1,58 @@
-# AI Feature Specifications
+# AI Capabilities and Responsible AI Design
 
-## 1. Overview of AI Modules
-In **UniSmart AI**, artificial intelligence is purposefully deployed not as a novelty, but as an embedded, permission-governed decision support engine. The platform incorporates four specialized AI features:
-
-1. **University Policy & Academic Copilot (RAG)**
-2. **Bloom's Taxonomy Assessment Question Generator**
-3. **Automated Complaint Classification & Urgency Triage**
-4. **Early-Warning Student Retention Risk Scorer**
+This document details the artificial intelligence features, evaluation framework, prompting patterns, and ethical safeguards in **UniSmart AI**, strictly reflecting **Chapter 7 of the Master FYP Specification Document**.
 
 ---
 
-## 2. Feature 1: University Policy & Academic Copilot (RAG)
-- **Objective**: Provide students, faculty, and administrators with 24/7 instant, accurate answers regarding degree requirements, withdrawal deadlines, grading curves, and disciplinary bylaws.
-- **Underlying Technology**: Retrieval-Augmented Generation (RAG) using LangChain, `sentence-transformers/all-MiniLM-L6-v2` embeddings, and ChromaDB vector store.
-- **Novelty**: Permission-bounded chunk filtering. Context chunks carry visibility metadata; the vector query strictly excludes chunks the caller's role is not authorized to inspect.
+## 1. AI Capability Map (Master Chapter 7.1)
+
+| Capability | Input | Output | Human Control | Priority |
+|---|---|---|---|---|
+| **University Copilot** | Authorized university data + user question | Grounded natural-language answer + sources/context | User verifies; backend controls retrieval permissions | **P0** |
+| **Question Generator** | Course / topic / difficulty / type | Draft questions + answers/explanations | Teacher must approve before publication | **P0** |
+| **Complaint Classifier** | Complaint text + metadata | Category, priority, routing suggestion | Admin can edit/override | **P1** |
+| **Attendance Risk** | Attendance + authorized academic features | Risk band + contributing factors | Advisory only; no automatic punitive action | **P1** |
+| **Performance Insight** | Course results + trends | Summary and early-warning insight | Teacher/admin review required | **P1** |
+| **Timetable Assistant** | Sections + rooms + availability + constraints | Candidate schedules + conflict report | Admin approves final schedule | **P1** |
 
 ---
 
-## 3. Feature 2: Bloom's Taxonomy Assessment Question Generator
-- **Objective**: Assist faculty members in generating high-quality quizzes and exam questions mapped to specific topics and cognitive levels (Remember, Understand, Apply, Analyze).
-- **Format**: Generates Multiple Choice Questions (with 4 distinct distractors and explanations), short questions, and scenario challenges in rigid JSON.
-- **Safety Policy**: "Draft-by-default". Generated questions are never visible to students or automatically inserted into active exams until explicitly reviewed, modified, and approved by the course teacher.
+## 2. AI University Copilot (Master Chapter 7.2)
+The Copilot uses Retrieval-Augmented Generation (RAG) or an equivalent grounded approach for institutional knowledge. Instead of asking a general model to guess university policies, the system retrieves approved documents or structured records relevant to the question and generates an answer from that context. The final response clearly distinguishes retrieved facts from generated guidance.
 
 ---
 
-## 4. Feature 3: Automated Complaint Triage & Urgency Scorer
-- **Objective**: Automatically analyze the free-text description of student complaints to accelerate institutional response times.
-- **NLP Capabilities**:
-  - **Categorization**: Routes complaints to `infrastructure`, `academic`, `administrative`, or `harassment` departments.
-  - **Urgency Scoring**: Evaluates severity on a 1–5 scale based on safety risks and academic deadlines.
-  - **Action Recommendation**: Suggests initial resolution actions for HOD review.
+## 3. Permission-Aware Retrieval (Master Chapter 7.3)
+A critical architecture rule is that the AI service must never become a shortcut around authorization. The Node.js/Express backend determines what the current user is allowed to access before any document or database content is placed into the AI prompt.  
+- A student may retrieve their own attendance but not another student’s private academic record.
+- A teacher may retrieve data for assigned sections but not unrestricted institutional data.
+- The AI service has zero direct, unauthenticated access to the primary database.
 
 ---
 
-## 5. Feature 4: Early-Warning Student Retention Risk Scorer
-- **Objective**: Prevent course debarment and academic probation by identifying at-risk students 4 to 6 weeks before final examinations.
-- **Algorithmic Model**: Combines attendance trend regressions, unsubmitted coursework counts, and continuous assessment scores into an advisory risk index.
-- **Ethical Safeguard**: Scores are purely advisory indicators for student counseling; they never trigger automated punitive sanctions.
+## 4. AI Prompting Pattern (Master Chapter 7.4)
+The standard prompt composition follows the strict sequential pipeline:
+```
+System Policy -> Role/Permission Summary -> Retrieved Context -> User Question -> Response Constraints
+```
+The response must be concise, avoid fabricating missing facts, explicitly state when information is unavailable, and cite or name the institutional source where the implementation supports it.
+
+---
+
+## 5. AI Evaluation (Master Chapter 7.5)
+
+| Metric | Definition | Target Direction |
+|---|---|---|
+| **Groundedness** | Percentage of factual answer content supported by retrieved context | Higher |
+| **Task success** | Percentage of evaluated prompts that satisfy the intended user task | Higher |
+| **False-answer rate** | Rate of confident answers unsupported by authorized data | Lower |
+| **Human acceptance** | Reviewer rating of generated questions/classifications | Higher |
+| **Latency** | Time from request to useful response | Lower |
+| **Permission safety** | Unauthorized data exposure in adversarial tests | **Zero tolerance** |
+
+---
+
+## 6. AI Safety Rule (Master Chapter 7)
+> [!CAUTION]
+> **AI SAFETY RULE**  
+> No AI feature should silently change a student record, publish grades, impose a disciplinary action, or disclose private information. High-impact actions remain deterministic and human-approved.

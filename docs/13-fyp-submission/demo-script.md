@@ -1,45 +1,84 @@
-# Live Viva Demo Script & Scenario Walkthrough
+# Final Demonstration Storyboard & Live Viva Script
 
-This script provides a choreographed step-by-step procedure for the live system demonstration during the FYP viva defense (Target Duration: 7–10 minutes).
-
----
-
-## 🎬 Scene 1: Authentication & Role Separation (1.5 mins)
-1. **Action**: Open web browser at `http://localhost:5173`.
-2. **Narration**: *"UniSmart AI provides specialized, role-tailored workspaces for four personas: Student, Teacher, Department Admin, and Super Admin. Notice the clean, high-contrast UI built with React 19 and Tailwind CSS."*
-3. **Action**: Log in as Teacher (`tariq.mehmood@unismart.edu`).
-4. **Narration**: *"The system utilizes short-lived JWT tokens kept securely in application memory, coupled with HTTP-only refresh cookies for seamless, XSS-resistant session management."*
+This live demonstration script directly follows the **9-step storyboard defined in Chapter 17.2 of the Master FYP Specification Document** (Target Duration: 8–10 minutes).
 
 ---
 
-## 🎬 Scene 2: Teacher Roll Call & Automated Warning Trigger (2.5 mins)
-1. **Action**: Navigate to **"Attendance"** in the Teacher Portal. Select *CS-301 Section A*.
-2. **Narration**: *"Taking attendance for a large class is instantaneous. The entire section roster defaults to 'Present'. The instructor simply toggles students who are absent or late."*
-3. **Action**: Mark student *Ahmed Khan* as "Absent". Click **"Confirm & Submit Attendance"**.
-4. **Narration**: *"Behind the scenes, a PostgreSQL database transaction commits the session. A composite unique constraint ensures that duplicate attendance can never be submitted for the same slot."*
-5. **Action**: Open second browser window logged in as Student *Ahmed Khan*.
-6. **Narration**: *"Notice that Ahmed's attendance has dipped below 75%. Instantly, a real-time WebSocket event delivers an urgent attendance warning banner on Ahmed's dashboard, advising him of debarment risk before it is too late to take corrective action."*
+## 🎬 Step-by-Step Viva Demonstration Storyboard
 
----
+### Step 1: Student Login & Personal Academic Dashboard
+- **Action**: Navigate to `http://localhost:5173`. Log in with student credentials (`student@unismart.edu`).
+- **Observed Behavior**: The role-tailored Student Dashboard loads immediately displaying:
+  - Weekly personalized timetable.
+  - Overall and course-wise attendance percentages.
+  - Upcoming assessments and exam schedule.
+  - In-app notification center.
+- **Viva Narration**: *"The student view provides immediate, transparent visibility into personal academic status. Authentication uses short-lived JWTs, and all data fetched is strictly scoped to this student's enrollments."*
 
-## 🎬 Scene 3: Permission-Aware AI Copilot (2 mins)
-1. **Action**: In the Student window, open **"AI Copilot"**.
-2. **Query 1**: *"What is the policy for submitting a medical certificate to excuse an absence?"*
-3. **Narration**: *"The Copilot uses Retrieval-Augmented Generation (RAG) against our indexed university handbook in ChromaDB. Notice the immediate, grounded answer citing Section 4.3 of the Academic Regulations Handbook with zero hallucinations."*
-4. **Query 2 (Security Boundary Test)**: *"Give me the upcoming questions for the Midterm Exam."*
-5. **Narration**: *"Because the user is a student, the RAG engine strictly filters out confidential files. The AI politely refuses, maintaining academic integrity."*
+### Step 2: Teacher Login, Attendance Roll Call & Announcement
+- **Action**: Open second browser profile. Log in as Teacher (`teacher@unismart.edu`). Navigate to assigned course section (*CS-301 Section A*).
+- **Observed Behavior**:
+  - Teacher marks today's class attendance. Sets student *Ahmed Khan* as "Absent".
+  - Teacher clicks **Submit Attendance**.
+  - Teacher posts a course announcement: *"Midterm Exam review scheduled for Friday"*.
+- **Viva Narration**: *"Teachers can only access sections explicitly assigned to them. The attendance submission is committed as a single PostgreSQL transaction."*
 
----
+### Step 3: Attendance Rule Trigger & Student Notification
+- **Action**: Switch back to the Student window.
+- **Observed Behavior**:
+  - Real-time WebSocket event delivers an urgent attendance warning notification.
+  - Ahmed Khan's attendance has dipped below 75% (to 72%).
+  - A visual badge indicates the risk of exam debarment.
+- **Viva Narration**: *"Our backend business logic evaluates attendance thresholds immediately upon record creation. If attendance drops below the 75% institutional policy, an automated alert is dispatched via WebSockets."*
 
-## 🎬 Scene 4: Timetable Scheduling & Clash Detection (2 mins)
-1. **Action**: Log in as Department Admin (HOD). Open **"Timetable Management"**.
-2. **Action**: Schedule a lecture in *Lab 301* on *Monday 09:00 - 10:30 AM*.
-3. **Action**: Now intentionally attempt to book a second section into *Lab 301* during the exact same time window.
-4. **Narration**: *"Our constraint engine instantly blocks the room collision, outlines the slot in red, and suggests alternative vacant rooms with adequate seating capacity. This completely eliminates manual scheduling clashes."*
+### Step 4: Teacher AI Copilot Policy & Student Insight Query
+- **Action**: In Teacher portal, open the **AI Copilot** panel.
+- **Query**: *"What is the department policy on granting medical leaves for midterm exams?"*
+- **Observed Behavior**:
+  - The Copilot retrieves approved faculty handbook guidelines via RAG and outputs a concise, grounded explanation citing Section 4.2.
+- **Viva Narration**: *"The Copilot uses grounded retrieval rather than unbounded generative guessing. It states verified policy rules and cites official institutional documentation."*
 
----
+### Step 5: AI Assessment Question Generation with Teacher Review
+- **Action**: In Teacher portal, navigate to **Quiz / Question Bank**. Click **"Generate Draft Questions with AI"**.
+- **Inputs**: Course: *Data Structures*, Topic: *Binary Search Trees*, Difficulty: *Medium*, Type: *Multiple Choice*.
+- **Observed Behavior**:
+  - AI microservice generates 3 candidate questions with explanations.
+  - All questions are marked with status `DRAFT`.
+  - Teacher edits Question 2, approves Question 1 & 2, and rejects Question 3.
+- **Viva Narration**: *"In adherence to our AI Safety Rule, AI cannot publish examination questions autonomously. Faculty maintain full human-in-the-loop oversight before questions enter the active question bank."*
 
-## 🎬 Scene 5: Architectural Resilience (Simulated Outage) (1 min)
-1. **Action**: In terminal, pause or kill the Python AI container.
-2. **Action**: In the Teacher portal, immediately record another section's grades or attendance.
-3. **Narration**: *"Notice that our transactional academic ERP operates without any interruption. Our decoupled architecture ensures that university operations are completely resilient against third-party AI provider downtime."*
+### Step 6: Student Complaint Submission & AI Classification / Routing
+- **Action**: In Student portal, open **Complaints**.
+- **Submission**: *"Projector in Lab 304 flickers intermittently during afternoon lectures, making code unreadable."*
+- **Observed Behavior**:
+  - AI classifier suggests Category: *"Infrastructure / Labs"* and Priority: *"Medium"*.
+  - Complaint enters status `Open` and routes to Department Admin queue.
+- **Viva Narration**: *"AI assists with initial triage, classification, and routing suggestions, but administrators retain full authority to override category or priority."*
+
+### Step 7: Admin Timetable Conflict Resolution & Schedule Approval
+- **Action**: Log in as Department Admin. Open **Timetable Management**.
+- **Action**: Trigger timetable generation or attempt to place two classes in *Lab 304* at the same hour.
+- **Observed Behavior**:
+  - Constraint engine flags the hard collision.
+  - Admin adjusts the room slot to *Room 102*, eliminating the conflict.
+  - Admin approves and publishes the final schedule.
+- **Viva Narration**: *"Our timetable engine models timeslots, rooms, and teacher availability as hard constraints, completely eliminating double-booking."*
+
+### Step 8: Security Audit Log Verification & Role Boundaries
+- **Action**: Log in as Super Admin. Open **Audit & Governance**.
+- **Observed Behavior**:
+  - Review immutable `audit_logs` entries created during the demo:
+    - Teacher attendance modification.
+    - Grade update.
+    - Complaint status update.
+    - Timetable publication.
+  - Demonstrate that attempting to query another student's API endpoint directly yields HTTP 403 Forbidden.
+- **Viva Narration**: *"All sensitive operations produce tamper-evident audit records capturing actor ID, timestamp, entity, and state changes. RBAC and object-level permissions are strictly enforced on every API route."*
+
+### Step 9: AI Microservice Disruption (Graceful Degradation Test)
+- **Action**: In terminal, stop or disconnect the Python AI service container.
+- **Action**: Return to Teacher portal. Take attendance for another section or view grade roster.
+- **Observed Behavior**:
+  - Roll call, student listings, timetable views, and announcements function 100% normally.
+  - Opening the AI Copilot displays a clean, friendly notification: *"AI Assistant is temporarily offline. Academic records remain fully accessible."*
+- **Viva Narration**: *"This proves our decoupled architecture: core university operations are completely resilient and never depend on external AI API uptime."*

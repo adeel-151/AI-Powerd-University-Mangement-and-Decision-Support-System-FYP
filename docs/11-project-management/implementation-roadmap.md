@@ -1,49 +1,63 @@
-# Implementation Roadmap (6-Phase Plan)
+# Implementation Roadmap & 20-Week Project Plan
 
-## 1. Roadmap Overview
-
-```
-Phase 1: Foundations & Architecture  ====>
-Phase 2: Identity & Academic Model   ========>
-Phase 3: Core Academic Workflows     ============>
-Phase 4: Operations & Scheduling     ================>
-Phase 5: AI Microservice & RAG       ====================>
-Phase 6: Quality, Viva & Delivery    ========================>
-```
+This document establishes the official project timeline, weekly engineering rhythm, and MVP priorities for **UniSmart AI**, strictly reflecting **Chapter 15 of the Master FYP Specification Document**.
 
 ---
 
-## 2. Detailed Phase Breakdown
+## 1. Suggested 20-Week Schedule (Master Chapter 15.1)
 
-### Phase 1: Foundations & Workspace Setup (Weeks 1–3)
-- Project directory structure setup and npm workspaces configuration.
-- PostgreSQL database cluster initialization, pool setup, and connection testing.
-- Base React 19 + Tailwind v4 + shadcn setup and standard API client.
+| Weeks | Phase | Deliverables |
+|---|---|---|
+| **1–2** | Discovery & Requirements | Problem definition, stakeholders, use cases, SRS baseline |
+| **3** | Architecture & UX | ERD, API plan, UI wireframes, security model |
+| **4–5** | Foundation | React app, Node.js/Express service, PostgreSQL, auth/RBAC |
+| **6–8** | Academic Core | Students, teachers, departments, courses, sections, enrollments |
+| **9–10** | Attendance & Assessments | Attendance, assignments, quizzes, results |
+| **11** | Timetable & Rooms | Schedules, conflict detection, admin workflow |
+| **12** | Complaints & Notifications | Service desk, WebSockets, announcements |
+| **13–15** | AI Layer | Copilot, question generation, classifier, selected analytics/prediction |
+| **16** | Analytics & Reports | Dashboards, filters, exports |
+| **17** | Security & QA | Pen-testing-style checks, performance, bug fixing |
+| **18** | Deployment | Staging, backups, monitoring, final demo dataset |
+| **19** | Documentation | Final report, diagrams, user manual, technical manual |
+| **20** | Defense Preparation | Presentation, live demo script, viva questions, contingency demo |
 
-### Phase 2: Identity, RBAC & University Hierarchy (Weeks 4–7)
-- Dual-token JWT authentication (access in memory, refresh in HTTP-only cookie).
-- University organizational tree: Faculties, Departments, Programs, Sessions, Courses, Sections, Rooms.
-- Role-based route guards and baseline layout shells for 4 user personas.
+---
 
-### Phase 3: Core Academic Workflows (Weeks 8–12)
-- Student course enrollment and section allocation.
-- Section roll call interface with composite unique constraint preventing duplicates.
-- Cumulative attendance calculation and automated threshold alerts (< 75%).
-- Assignment creation, file submission uploader, and grading.
-- Exam scheduling, marks entry, and GPA/CGPA computation engine.
+## 2. Weekly Engineering Rhythm (Master Chapter 15.2)
+- **Day 1**: Requirements analysis and task breakdown.
+- **Days 2–4**: Implementation of targeted phase features.
+- **Day 5**: Automated testing, documentation synchronization, and demo checkpoint.
+- **End of Week**: Update risk register, sprint backlog, and architecture notes.
 
-### Phase 4: Timetable Scheduling & Operations (Weeks 13–16)
-- Timetable builder with automated collision detection (room and teacher overlaps).
-- Student complaint submission, status tracking, and resolution audit trail.
-- Persistent notifications and real-time WebSocket event broadcasting.
+---
 
-### Phase 5: AI Microservice & Decision Support (Weeks 17–20)
-- Python FastAPI microservice architecture setup.
-- Permission-aware RAG Copilot with ChromaDB and regulatory handbook embeddings.
-- Bloom's Taxonomy Question Generator with mandatory teacher review workflow.
-- NLP complaint classification and early-warning retention risk scoring.
+## 3. MVP Priority Framework (Master Chapter 15.3)
 
-### Phase 6: Final QA, Documentation & FYP Defense (Weeks 21–24)
-- Automated integration and security test suite execution.
-- User manuals, technical documentation, and final report compilation.
-- Live demo script rehearsal and FYP defense viva preparation.
+### P0 (MUST HAVE)
+- Authentication and Role-Based Access Control (RBAC).
+- University organizational structure (faculties, departments, programs, courses, sections, rooms).
+- Student, teacher, enrollment records.
+- Attendance recording and threshold calculation.
+- Course assessments, grading, and examination records.
+- Complaints lodging and lifecycle tracking.
+- System notifications and announcements.
+- Analytics basics.
+- AI University Copilot with grounded institutional knowledge.
+- Teacher-reviewed question draft generation.
+- Immutable security audit logs.
+
+### P1 (SHOULD HAVE)
+- Timetable optimization and automated constraint conflict resolution.
+- AI complaint classification and department queue routing.
+- Attendance risk prediction band and early warning insights.
+- Advanced exportable reports.
+- File evidence attachments for complaints and assignments.
+- Richer AI retrieval across syllabi and regulatory notices.
+
+### P2 (NICE TO HAVE)
+- Progressive Web App (PWA) with offline support.
+- Multilingual AI assistant support (English and Urdu).
+- Advanced course and learning resource recommendation engine.
+- External calendar synchronization (Google Calendar / iCal).
+- Email and SMS provider notifications.

@@ -1,37 +1,27 @@
-# Problem Statement
+# Problem Statement and Opportunity
 
-## 1. Background & Context
-University operations are inherently complex, involving thousands of students, hundreds of faculty members, diverse academic departments, and strict regulatory standards (e.g. Higher Education Commission, accreditation councils). Each semester entails managing courses, section allocations, enrollments, attendance records, continuous assessments, midterms, finals, timetable scheduling, student grievances, and university compliance.
-
----
-
-## 2. Specific Identified Problems
-
-### Problem 1: Information Silos and Fragmented Workflows
-- **Symptom**: Universities often use multiple disconnected software systems: one for admissions, another for attendance, paper sheets or Google Drive for assignments, Excel sheets for grade calculations, and physical complaint boxes for grievances.
-- **Impact**: High data redundancy, transcription errors between systems, delayed grade publication, and frustration among students and faculty.
-
-### Problem 2: Late Identification of At-Risk Students
-- **Symptom**: Students whose attendance falls below the mandatory 75% examination eligibility limit or whose GPA slips dangerously are typically identified only at the end of the semester during exam clearance.
-- **Impact**: High failure and dropout rates, missed opportunities for academic counseling, and student debarment controversies.
-
-### Problem 3: Heavy Administrative Workload on Faculty
-- **Symptom**: Teachers dedicate an inordinate proportion of their working hours to repetitive clerical chores: manual roll calls, formatting exam papers, searching question archives, and answering repetitive student queries regarding course logistics.
-- **Impact**: Decreased research output, instructor burnout, and reduced time available for personalized student mentorship.
-
-### Problem 4: Timetable Scheduling Conflicts and Resource Inefficiencies
-- **Symptom**: Manual or semi-manual timetable planning across departments often results in room collisions (two classes allocated to the same laboratory), instructor time overlaps, and unbalanced room capacity utilization.
-- **Impact**: Disrupted lectures, emergency room reallocations, and under-utilized campus infrastructure.
-
-### Problem 5: Lack of Real-Time Decision Support for Department Leadership
-- **Symptom**: Heads of Departments (HODs) and Deans lack unified, drill-down dashboards that display real-time department metrics: attendance averages by section, syllabus coverage pace, unaddressed student complaints, and grade distribution curves.
-- **Impact**: Reactive rather than proactive governance, leading to unaddressed student grievances and unmonitored academic decay.
-
-### Problem 6: Insecure and Unregulated AI Adoption
-- **Symptom**: When students and teachers attempt to use modern AI independently (e.g., public ChatGPT), they expose private institutional documents and student PII, risk hallucinated academic policies, and lack role-based boundaries.
-- **Impact**: Breach of academic integrity, data leakage, and unreliable advice given to students regarding degree requirements.
+This document establishes the problem domain, opportunities, and core engineering challenge for **UniSmart AI**, strictly reflecting **Chapter 3 of the Master FYP Specification Document**.
 
 ---
 
-## 3. The Core Challenge
-The central challenge is to engineer an integrated, secure, and resilient system that unifies all core academic operations into an intuitive multi-role platform while embedding AI as a **strictly governed, permission-bounded, and advisory decision-support assistant**.
+## 1. Problem Statement (Master Chapter 3.1)
+The project addresses the common institutional problem of fragmented university workflows. Students may need separate channels for timetables, attendance, announcements, assessments, and complaints. Teachers may duplicate records across spreadsheets and messaging platforms. Administrators may lack a unified dashboard for attendance trends, student performance, complaint resolution, and operational status. These gaps create delays, inconsistent records, avoidable manual work, and limited visibility.
+
+---
+
+## 2. Opportunity (Master Chapter 3.2)
+
+| Current Pain Point | UniSmart AI Response | Measurable Indicator |
+|---|---|---|
+| **Fragmented information** | Centralized role-based portal | Fewer steps to complete common tasks |
+| **Manual attendance monitoring** | Automated thresholds + risk insights | Reduction in manual monitoring effort |
+| **Timetable conflicts** | Constraint-based timetable assistant | Conflict count before/after optimization |
+| **Repeated student queries** | Grounded AI University Copilot | Answer usefulness / resolution rate |
+| **Unstructured complaints** | AI classification + routing | Correct-category and routing rate |
+| **Limited institutional insight** | Analytics dashboards + alerts | Time required to identify risk patterns |
+| **Weak traceability** | Audit logs | Percentage of sensitive actions logged |
+
+---
+
+## 3. Research / Engineering Challenge (Master Chapter 3.3)
+The engineering challenge is to combine transactional software with AI capabilities without sacrificing correctness. CRUD workflows are deterministic; AI outputs are probabilistic. The system therefore separates authoritative records from generated suggestions, uses permissions before retrieval, validates actions on the Node.js/Express backend, and records important AI interactions for review.
