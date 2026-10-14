@@ -1,0 +1,22 @@
+graph TD
+    subgraph Users ["University Stakeholders"]
+        Student["Student<br/>(Learner)"]
+        Teacher["Teacher<br/>(Faculty)"]
+        DeptAdmin["Department Admin<br/>(HOD / Coordinator)"]
+        SuperAdmin["Super Admin<br/>(Registrar / IT Admin)"]
+    end
+
+    UniSmart["UniSmart AI System<br/>[Software System]<br/>Integrated University Management & Decision Support Platform"]
+
+    subgraph External ["External Services"]
+        LLMProvider["External LLM Provider<br/>(OpenAI / Azure OpenAI)"]
+        EmailService["SMTP / Email Gateway<br/>(Notifications)"]
+    end
+
+    Student -->|"Views timetable, attendance, submits assignments, asks AI copilot"| UniSmart
+    Teacher -->|"Takes attendance, creates assessments, reviews AI question drafts"| UniSmart
+    DeptAdmin -->|"Manages timetable, resolves complaints, monitors at-risk students"| UniSmart
+    SuperAdmin -->|"Configures academic structure, inspects audit logs, manages RBAC"| UniSmart
+
+    UniSmart -->|"Infers policy answers & generates assessment drafts"| LLMProvider
+    UniSmart -->|"Dispatches urgent email alerts & password resets"| EmailService

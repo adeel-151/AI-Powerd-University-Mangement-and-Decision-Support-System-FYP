@@ -1,0 +1,48 @@
+graph TD
+    subgraph ExpressApp ["Node.js + Express Backend Components"]
+        Router["API Router (v1)<br/>/api/v1/*"]
+        AuthMid["Auth & RBAC Middleware"]
+        ValMid["Validation Middleware (Joi/Zod)"]
+        
+        subgraph Controllers ["Controllers"]
+            AuthCtrl["Auth Controller"]
+            AttnCtrl["Attendance Controller"]
+            TimeCtrl["Timetable Controller"]
+            AssessCtrl["Assessments Controller"]
+            CompCtrl["Complaints Controller"]
+            AICtrl["AI Gateway Controller"]
+        end
+
+        subgraph Services ["Domain Services"]
+            AuthSvc["Auth Service"]
+            AttnSvc["Attendance Service"]
+            TimeSvc["Timetable Conflict Service"]
+            AssessSvc["Assessments & Grading Service"]
+            CompSvc["Complaints Service"]
+            AuditSvc["Audit Service"]
+            WSHub["WebSocket Event Hub"]
+        end
+
+        subgraph Repositories ["Data Repositories"]
+            UserRepo["User & Role Repo"]
+            AttnRepo["Attendance Repo"]
+            TimeRepo["Timetable Repo"]
+            AssessRepo["Assessments Repo"]
+            CompRepo["Complaints Repo"]
+            AuditRepo["Audit Log Repo"]
+        end
+    end
+
+    Router --> AuthMid --> ValMid
+    ValMid --> Controllers
+
+    AuthCtrl --> AuthSvc --> UserRepo
+    AttnCtrl --> AttnSvc --> AttnRepo
+    TimeCtrl --> TimeSvc --> TimeRepo
+    AssessCtrl --> AssessSvc --> AssessRepo
+    CompCtrl --> CompSvc --> CompRepo
+    AICtrl --> AuditSvc --> AuditRepo
+
+    AttnSvc -.-> WSHub
+    TimeSvc -.-> WSHub
+    CompSvc -.-> WSHub

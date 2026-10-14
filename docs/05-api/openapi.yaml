@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: UniSmart AI REST API
+  description: Official OpenAPI 3.0 specification for UniSmart AI University Management & Decision Support System.
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local Development Server
+  - url: https://unismart.edu/api/v1
+    description: Production Server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    StandardSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        requestId:
+          type: string
+          example: req_8f14a89c
+        data:
+          type: object
+        meta:
+          type: object
+
+    StandardErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        requestId:
+          type: string
+          example: req_8f14a89c
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: TIMETABLE_ROOM_CONFLICT
+            message:
+              type: string
+              example: Room Lab 301 is already booked during this slot.
+
+paths:
+  /auth/login:
+    post:
+      summary: User login
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardSuccessEnvelope'
+        '401':
+          description: Invalid credentials
+
+  /attendance/sessions:
+    post:
+      summary: Record section attendance
+      tags: [Attendance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sectionId, sessionDate, slotNumber, records]
+              properties:
+                sectionId:
+                  type: integer
+                sessionDate:
+                  type: string
+                  format: date
+                slotNumber:
+                  type: integer
+                topicCovered:
+                  type: string
+                records:
+                  type: array
+                  items:
+                    type: object
+                    required: [studentId, status]
+                    properties:
+                      studentId:
+                        type: integer
+                      status:
+                        type: string
+                        enum: [present, absent, late, excused]
+      responses:
+        '201':
+          description: Attendance session created
+        '409':
+          description: Attendance already marked for this session slot

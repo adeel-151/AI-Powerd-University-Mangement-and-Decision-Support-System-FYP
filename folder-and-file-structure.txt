@@ -1,0 +1,911 @@
+from pathlib import Path
+
+content = r"""UNISMART AI
+AI-POWERED UNIVERSITY MANAGEMENT & DECISION SUPPORT SYSTEM
+PROJECT FOLDER AND FILE STRUCTURE
+Technology: React.js + Tailwind CSS + shadcn/ui + Node.js + Express.js + PostgreSQL + Python FastAPI AI Service
+
+======================================================================
+1. ROOT REPOSITORY
+======================================================================
+
+unismart-ai/
+|
+|-- README.md
+|-- CONTRIBUTING.md
+|-- CHANGELOG.md
+|-- .gitignore
+|-- .editorconfig
+|-- .gitattributes
+|-- .env.example
+|-- docker-compose.yml
+|-- Dockerfile                  # Optional, if using a unified deployment image
+|-- package.json                # Root scripts/workspaces, if using npm workspaces
+|-- package-lock.json
+|
+|-- frontend/                   # React client application
+|-- backend/                    # Node.js + Express REST API
+|-- ai-service/                 # Python FastAPI AI service
+|-- database/                   # PostgreSQL migrations, seeds, and database docs
+|-- docs/                       # Complete project documentation
+|-- tests/                      # Cross-service and end-to-end tests
+|-- infrastructure/             # Deployment and operations configuration
+|-- scripts/                    # Development, maintenance, and release scripts
+|-- .github/                    # GitHub workflows and issue templates
+|
+======================================================================
+2. FRONTEND STRUCTURE (REACT + TAILWIND CSS)
+======================================================================
+
+frontend/
+|-- package.json
+|-- package-lock.json
+|-- index.html
+|-- vite.config.js
+|-- tailwind.config.js
+|-- postcss.config.js
+|-- components.json              # shadcn/ui configuration
+|-- .env.example
+|-- public/
+|   |-- favicon.ico
+|   |-- logo.svg
+|   |-- images/
+|   |-- fonts/
+|   `-- manifest.webmanifest     # Optional PWA manifest
+|
+`-- src/
+    |-- main.jsx                 # React entry point
+    |-- App.jsx                  # Root application component
+    |-- app/
+    |   |-- providers.jsx        # Global providers
+    |   |-- query-client.js      # TanStack Query configuration
+    |   |-- app-config.js
+    |   `-- error-boundary.jsx
+    |
+    |-- routes/
+    |   |-- index.jsx            # Route definitions
+    |   |-- public-routes.jsx
+    |   |-- protected-route.jsx
+    |   |-- role-route.jsx       # Role/permission-aware route guard
+    |   `-- route-paths.js
+    |
+    |-- layouts/
+    |   |-- public-layout.jsx
+    |   |-- auth-layout.jsx
+    |   |-- dashboard-layout.jsx
+    |   |-- student-layout.jsx
+    |   |-- teacher-layout.jsx
+    |   |-- department-admin-layout.jsx
+    |   `-- super-admin-layout.jsx
+    |
+    |-- pages/
+    |   |-- public/
+    |   |   |-- landing-page.jsx
+    |   |   |-- login-page.jsx
+    |   |   |-- forgot-password-page.jsx
+    |   |   `-- reset-password-page.jsx
+    |   |-- student/
+    |   |   |-- dashboard-page.jsx
+    |   |   |-- profile-page.jsx
+    |   |   |-- courses-page.jsx
+    |   |   |-- timetable-page.jsx
+    |   |   |-- attendance-page.jsx
+    |   |   |-- assignments-page.jsx
+    |   |   |-- assessments-page.jsx
+    |   |   |-- exams-results-page.jsx
+    |   |   |-- complaints-page.jsx
+    |   |   |-- notifications-page.jsx
+    |   |   `-- ai-copilot-page.jsx
+    |   |-- teacher/
+    |   |   |-- dashboard-page.jsx
+    |   |   |-- courses-page.jsx
+    |   |   |-- sections-page.jsx
+    |   |   |-- attendance-page.jsx
+    |   |   |-- assignments-page.jsx
+    |   |   |-- question-bank-page.jsx
+    |   |   |-- exams-results-page.jsx
+    |   |   |-- student-insights-page.jsx
+    |   |   |-- announcements-page.jsx
+    |   |   `-- ai-copilot-page.jsx
+    |   |-- department-admin/
+    |   |   |-- dashboard-page.jsx
+    |   |   |-- students-page.jsx
+    |   |   |-- teachers-page.jsx
+    |   |   |-- courses-sections-page.jsx
+    |   |   |-- timetable-management-page.jsx
+    |   |   |-- complaints-page.jsx
+    |   |   |-- analytics-page.jsx
+    |   |   `-- reports-page.jsx
+    |   `-- super-admin/
+    |       |-- dashboard-page.jsx
+    |       |-- users-roles-page.jsx
+    |       |-- faculties-departments-page.jsx
+    |       |-- programs-courses-page.jsx
+    |       |-- academic-sessions-page.jsx
+    |       |-- audit-logs-page.jsx
+    |       |-- system-health-page.jsx
+    |       |-- ai-governance-page.jsx
+    |       `-- settings-page.jsx
+    |
+    |-- features/                # Feature-based frontend modules
+    |   |-- auth/
+    |   |   |-- components/
+    |   |   |-- hooks/
+    |   |   |-- services/
+    |   |   |-- schemas/
+    |   |   `-- utils/
+    |   |-- users/
+    |   |-- students/
+    |   |-- teachers/
+    |   |-- university-structure/
+    |   |   |-- faculties/
+    |   |   |-- departments/
+    |   |   |-- programs/
+    |   |   |-- courses/
+    |   |   |-- sections/
+    |   |   `-- rooms/
+    |   |-- enrollments/
+    |   |-- attendance/
+    |   |-- assessments/
+    |   |-- assignments/
+    |   |-- question-bank/
+    |   |-- exams-results/
+    |   |-- timetable/
+    |   |-- complaints/
+    |   |-- announcements/
+    |   |-- notifications/
+    |   |-- analytics/
+    |   |-- ai-copilot/
+    |   |-- ai-question-generator/
+    |   `-- audit-logs/
+    |
+    |-- components/
+    |   |-- ui/                  # Reusable shadcn/ui components
+    |   |-- common/
+    |   |   |-- page-header.jsx
+    |   |   |-- data-table.jsx
+    |   |   |-- confirm-dialog.jsx
+    |   |   |-- loading-state.jsx
+    |   |   |-- empty-state.jsx
+    |   |   |-- error-state.jsx
+    |   |   `-- pagination.jsx
+    |   |-- forms/
+    |   |-- charts/
+    |   |-- navigation/
+    |   |-- notifications/
+    |   `-- ai/
+    |
+    |-- hooks/
+    |   |-- use-auth.js
+    |   |-- use-permissions.js
+    |   |-- use-debounce.js
+    |   |-- use-websocket.js
+    |   `-- use-pagination.js
+    |
+    |-- services/
+    |   |-- api-client.js        # Axios/fetch wrapper
+    |   |-- auth-service.js
+    |   |-- websocket-client.js
+    |   `-- upload-service.js
+    |
+    |-- store/
+    |   |-- auth-store.js        # Lightweight client state, if needed
+    |   `-- ui-store.js
+    |
+    |-- lib/
+    |   |-- utils.js
+    |   |-- date-time.js
+    |   |-- permissions.js
+    |   `-- constants.js
+    |
+    |-- schemas/                 # Frontend form schemas (e.g. Zod)
+    |-- assets/
+    |-- styles/
+    |   |-- index.css
+    |   `-- print.css
+    `-- tests/
+        |-- components/
+        |-- features/
+        `-- routes/
+
+Frontend conventions:
+- Pages compose feature components; they should not contain large amounts of business logic.
+- TanStack Query manages server state and caching.
+- API calls go through the centralized API client.
+- Frontend route guards improve navigation UX but are NOT a security boundary.
+- All sensitive authorization must also be enforced by the backend.
+
+======================================================================
+3. BACKEND STRUCTURE (NODE.JS + EXPRESS.JS + POSTGRESQL)
+======================================================================
+
+backend/
+|-- package.json
+|-- package-lock.json
+|-- .env.example
+|-- nodemon.json
+|-- eslint.config.js
+|-- README.md
+|
+`-- src/
+    |-- server.js                # Starts HTTP server and WebSocket server
+    |-- app.js                   # Express app, middleware, and routes
+    |
+    |-- config/
+    |   |-- env.js               # Validates environment variables
+    |   |-- database.js          # PostgreSQL pool/client configuration
+    |   |-- cors.js
+    |   |-- logger.js
+    |   |-- security.js
+    |   |-- rate-limits.js
+    |   `-- ai-service.js        # AI service URL/client settings
+    |
+    |-- routes/
+    |   |-- index.js             # Mounts versioned API routes
+    |   `-- v1/
+    |       |-- auth.routes.js
+    |       |-- users.routes.js
+    |       |-- students.routes.js
+    |       |-- teachers.routes.js
+    |       |-- faculties.routes.js
+    |       |-- departments.routes.js
+    |       |-- programs.routes.js
+    |       |-- courses.routes.js
+    |       |-- sections.routes.js
+    |       |-- rooms.routes.js
+    |       |-- academic-sessions.routes.js
+    |       |-- enrollments.routes.js
+    |       |-- attendance.routes.js
+    |       |-- assignments.routes.js
+    |       |-- submissions.routes.js
+    |       |-- questions.routes.js
+    |       |-- exams.routes.js
+    |       |-- results.routes.js
+    |       |-- timetable.routes.js
+    |       |-- complaints.routes.js
+    |       |-- announcements.routes.js
+    |       |-- notifications.routes.js
+    |       |-- analytics.routes.js
+    |       |-- ai.routes.js
+    |       |-- audit-logs.routes.js
+    |       `-- health.routes.js
+    |
+    |-- modules/                 # Main modular business domains
+    |   |-- auth/
+    |   |-- users/
+    |   |-- students/
+    |   |-- teachers/
+    |   |-- university/
+    |   |   |-- faculties/
+    |   |   |-- departments/
+    |   |   |-- programs/
+    |   |   |-- courses/
+    |   |   |-- sections/
+    |   |   `-- rooms/
+    |   |-- academic-sessions/
+    |   |-- enrollments/
+    |   |-- attendance/
+    |   |-- assessments/
+    |   |   |-- assignments/
+    |   |   |-- submissions/
+    |   |   |-- questions/
+    |   |   `-- grading/
+    |   |-- exams/
+    |   |-- results/
+    |   |-- timetable/
+    |   |-- complaints/
+    |   |-- announcements/
+    |   |-- notifications/
+    |   |-- analytics/
+    |   |-- ai/
+    |   `-- audit/
+    |
+    |   # Recommended contents inside each substantial module:
+    |   # module-name/
+    |   # |-- module.routes.js        Optional if routes are colocated
+    |   # |-- module.controller.js    HTTP request/response handling
+    |   # |-- module.service.js       Business rules and use cases
+    |   # |-- module.repository.js    SQL/database access
+    |   # |-- module.validation.js    Request validation schemas
+    |   # |-- module.dto.js           Input/output data shaping
+    |   |-- module.constants.js
+    |   `-- module.test.js
+    |
+    |-- middleware/
+    |   |-- authenticate.js       # Verify session/access token
+    |   |-- authorize-role.js     # Role-level access checks
+    |   |-- authorize-permission.js
+    |   |-- validate-request.js
+    |   |-- error-handler.js
+    |   |-- not-found.js
+    |   |-- request-id.js
+    |   |-- rate-limit.js
+    |   |-- security-headers.js
+    |   `-- upload-validation.js
+    |
+    |-- repositories/             # Shared/common data-access helpers only
+    |-- services/                 # Cross-module services only
+    |   |-- email.service.js      # Optional email provider
+    |   |-- file-storage.service.js
+    |   |-- websocket.service.js
+    |   |-- audit.service.js
+    |   `-- ai-client.service.js
+    |
+    |-- database/
+    |   |-- pool.js
+    |   |-- transaction.js
+    |   `-- query-helpers.js
+    |
+    |-- websocket/
+    |   |-- index.js
+    |   |-- authenticate-socket.js
+    |   `-- notification-events.js
+    |
+    |-- jobs/                     # Optional scheduled/background jobs
+    |   |-- attendance-threshold.job.js
+    |   |-- notification-cleanup.job.js
+    |   `-- report-generation.job.js
+    |
+    |-- utils/
+    |   |-- api-response.js
+    |   |-- async-handler.js
+    |   |-- pagination.js
+    |   |-- password.js
+    |   `-- token.js
+    |
+    |-- constants/
+    |   |-- roles.js
+    |   |-- permissions.js
+    |   |-- complaint-statuses.js
+    |   `-- academic-statuses.js
+    |
+    |-- validators/
+    |-- errors/
+    |   |-- app-error.js
+    |   `-- error-codes.js
+    |
+    `-- tests/
+        |-- unit/
+        |-- integration/
+        |-- api/
+        |-- security/
+        `-- fixtures/
+
+Backend request flow:
+HTTP request -> route -> authentication -> authorization -> validation ->
+controller -> service (business rules) -> repository/SQL -> PostgreSQL ->
+standard response envelope. Log sensitive actions through audit services.
+
+Important:
+- Controllers must stay thin; business logic belongs in services.
+- Repositories own SQL queries and database access.
+- Use parameterized SQL queries; never concatenate untrusted input into SQL.
+- Use transactions for multi-step operations that must succeed or fail together.
+- Check object-level permissions (for example, whether a teacher owns a section).
+- Keep DTOs/responses separate from raw database rows.
+- The database is PostgreSQL; do not add MongoDB/Mongoose.
+
+======================================================================
+4. AI SERVICE STRUCTURE (PYTHON + FASTAPI)
+======================================================================
+
+ai-service/
+|-- pyproject.toml               # Or requirements.txt; choose one dependency manager
+|-- requirements.txt             # Optional if using pyproject.toml instead
+|-- .env.example
+|-- Dockerfile
+|-- README.md
+|
+|-- app/
+|   |-- main.py                  # FastAPI application entry point
+|   |-- core/
+|   |   |-- config.py
+|   |   |-- logging.py
+|   |   `-- security.py          # Service-to-service authentication
+|   |
+|   |-- api/
+|   |   |-- router.py
+|   |   `-- v1/
+|   |       |-- health.py
+|   |       |-- copilot.py
+|   |       |-- question_generator.py
+|   |       |-- complaint_classifier.py
+|   |       |-- attendance_risk.py
+|   |       |-- performance_insights.py
+|   |       `-- timetable_assistant.py
+|   |
+|   |-- schemas/                 # Pydantic request/response models
+|   |   |-- copilot.py
+|   |   |-- question.py
+|   |   |-- complaint.py
+|   |   `-- risk.py
+|   |
+|   |-- services/
+|   |   |-- llm_service.py       # Provider abstraction
+|   |   |-- copilot_service.py
+|   |   |-- question_generation_service.py
+|   |   |-- complaint_classification_service.py
+|   |   |-- risk_scoring_service.py
+|   |   |-- performance_insight_service.py
+|   |   `-- timetable_assistance_service.py
+|   |
+|   |-- prompts/
+|   |   |-- copilot_system.txt
+|   |   |-- question_generation.txt
+|   |   |-- complaint_classification.txt
+|   |   `-- performance_insights.txt
+|   |
+|   |-- retrieval/
+|   |   |-- document_loader.py
+|   |   |-- text_chunker.py
+|   |   |-- embeddings.py
+|   |   |-- retriever.py
+|   |   |-- context_builder.py
+|   |   `-- source_attribution.py
+|   |
+|   |-- providers/
+|   |   |-- base_provider.py
+|   |   `-- selected_llm_provider.py
+|   |
+|   |-- evaluation/
+|   |   |-- datasets/
+|   |   |-- groundedness.py
+|   |   |-- task_success.py
+|   |   |-- safety_cases.py
+|   |   `-- run_evaluation.py
+|   |
+|   |-- utils/
+|   |   |-- logging_utils.py
+|   |   `-- response_validation.py
+|   |
+|   `-- tests/
+|       |-- test_health.py
+|       |-- test_copilot.py
+|       |-- test_question_generation.py
+|       `-- test_permission_safety.py
+|
+`-- data/
+    |-- approved_documents/       # Only approved/synthetic documents; avoid secrets
+    `-- evaluation_samples/       # Synthetic evaluation examples
+
+AI service rules:
+- The Node.js backend authenticates users and decides which records/documents may be retrieved.
+- Send the AI service only the minimum authorized context it needs.
+- The AI service must not independently query unrestricted university data.
+- Validate AI response schemas and handle provider timeouts/errors.
+- AI-generated questions stay drafts until a teacher approves them.
+- Risk scores are advisory and must not trigger punitive actions automatically.
+- The core university platform must continue working if the AI service is unavailable.
+- Do not put AI provider keys in frontend code.
+
+======================================================================
+5. POSTGRESQL DATABASE STRUCTURE
+======================================================================
+
+database/
+|-- README.md
+|-- schema/
+|   |-- 00_extensions.sql
+|   |-- 01_users_roles_permissions.sql
+|   |-- 02_faculties_departments.sql
+|   |-- 03_programs_academic_sessions.sql
+|   |-- 04_students_teachers.sql
+|   |-- 05_courses_sections_rooms.sql
+|   |-- 06_enrollments.sql
+|   |-- 07_attendance.sql
+|   |-- 08_assignments_submissions.sql
+|   |-- 09_questions_exams_results.sql
+|   |-- 10_timetable.sql
+|   |-- 11_complaints_status_history.sql
+|   |-- 12_announcements_notifications.sql
+|   |-- 13_ai_conversations_messages.sql
+|   |-- 14_audit_logs.sql
+|   `-- 15_indexes_constraints.sql
+|
+|-- migrations/
+|   |-- 0001_create_users.sql
+|   |-- 0002_create_roles_permissions.sql
+|   |-- 0003_create_university_structure.sql
+|   `-- ...                    # Ordered, incremental schema changes
+|
+|-- seeds/
+|   |-- 001_roles_permissions.sql
+|   |-- 002_demo_faculties_departments.sql
+|   |-- 003_demo_courses_sections.sql
+|   |-- 004_demo_users.sql
+|   `-- 005_demo_academic_data.sql
+|
+|-- diagrams/
+|   |-- erd.mmd                 # Mermaid ER diagram source
+|   `-- relationships.txt
+|
+`-- backups/
+    `-- README.md               # Backup instructions only; do not commit real backups
+
+Core PostgreSQL entities from the project proposal:
+users, roles, permissions, students, teachers, faculties, departments, programs,
+academic_sessions, courses, sections, rooms, enrollments, attendance_sessions,
+attendance_records, assignments, submissions, questions, exams, results,
+timetable_slots, complaints, complaint_status_history, announcements,
+notifications, ai_conversations, ai_messages, and audit_logs.
+
+Database rules:
+- Use primary keys, foreign keys, unique constraints, check constraints, and indexes.
+- Add created_at and updated_at where appropriate.
+- Prevent duplicate attendance entries with a suitable composite unique constraint.
+- Use transactions for consistent multi-table updates.
+- Keep migration files as the authoritative, version-controlled schema history.
+- Never commit production data, passwords, access tokens, or private backups.
+
+======================================================================
+6. DOCUMENTATION FOLDER (COMPLETE PROJECT DOCUMENTATION)
+======================================================================
+
+docs/
+|-- README.md                    # Documentation index and reading order
+|
+|-- 01-project-overview/
+|   |-- project-proposal.md
+|   |-- problem-statement.md
+|   |-- aims-objectives.md
+|   |-- scope-and-limitations.md
+|   |-- stakeholders.md
+|   `-- assumptions-and-constraints.md
+|
+|-- 02-requirements/
+|   |-- software-requirements-specification.md
+|   |-- functional-requirements.md
+|   |-- non-functional-requirements.md
+|   |-- use-cases.md
+|   |-- user-stories.md
+|   |-- acceptance-criteria.md
+|   `-- requirements-traceability-matrix.xlsx
+|
+|-- 03-architecture/
+|   |-- system-architecture.md
+|   |-- frontend-architecture.md
+|   |-- backend-architecture.md
+|   |-- ai-service-architecture.md
+|   |-- request-lifecycle.md
+|   |-- architecture-decisions.md
+|   `-- diagrams/
+|       |-- system-context.mmd
+|       |-- container-diagram.mmd
+|       |-- component-diagram.mmd
+|       `-- deployment-diagram.mmd
+|
+|-- 04-database/
+|   |-- database-design.md
+|   |-- data-dictionary.xlsx
+|   |-- entity-relationship-diagram.mmd
+|   |-- relationships.md
+|   |-- constraints-and-indexes.md
+|   |-- migration-guide.md
+|   `-- backup-and-restore.md
+|
+|-- 05-api/
+|   |-- api-overview.md
+|   |-- authentication-endpoints.md
+|   |-- students-and-teachers.md
+|   |-- academic-management.md
+|   |-- attendance-and-assessments.md
+|   |-- timetable-and-complaints.md
+|   |-- notifications-and-analytics.md
+|   |-- ai-endpoints.md
+|   |-- error-codes.md
+|   `-- openapi.yaml
+|
+|-- 06-ai/
+|   |-- ai-feature-specification.md
+|   |-- university-copilot-rag.md
+|   |-- permission-aware-retrieval.md
+|   |-- prompt-design.md
+|   |-- human-review-policy.md
+|   |-- ai-evaluation-plan.md
+|   `-- privacy-and-safety.md
+|
+|-- 07-security/
+|   |-- authentication-and-sessions.md
+|   |-- role-permission-matrix.md
+|   |-- authorization-rules.md
+|   |-- threat-model.md
+|   |-- privacy-and-data-retention.md
+|   `-- audit-logging.md
+|
+|-- 08-ui-ux/
+|   |-- design-system.md
+|   |-- navigation-by-role.md
+|   |-- wireframes.md
+|   |-- accessibility.md
+|   `-- screen-inventory.md
+|
+|-- 09-testing/
+|   |-- test-strategy.md
+|   |-- test-plan.md
+|   |-- test-cases.xlsx
+|   |-- api-testing.md
+|   |-- security-testing.md
+|   |-- ai-evaluation-results.md
+|   `-- user-acceptance-testing.md
+|
+|-- 10-deployment-operations/
+|   |-- local-setup.md
+|   |-- environment-variables.md
+|   |-- deployment-guide.md
+|   |-- monitoring-and-logging.md
+|   |-- backup-and-recovery.md
+|   `-- troubleshooting.md
+|
+|-- 11-project-management/
+|   |-- implementation-roadmap.md
+|   |-- milestones.md
+|   |-- task-board-guidelines.md
+|   |-- risk-register.md
+|   `-- meeting-notes/
+|
+|-- 12-user-manual/
+|   |-- student-guide.md
+|   |-- teacher-guide.md
+|   |-- department-admin-guide.md
+|   `-- super-admin-guide.md
+|
+|-- 13-fyp-submission/
+|   |-- final-report-outline.md
+|   |-- presentation-outline.md
+|   |-- demo-script.md
+|   |-- viva-questions.md
+|   |-- evaluation-evidence.md
+|   `-- final-acceptance-checklist.md
+|
+`-- references/
+    |-- technical-references.md
+    `-- glossary.md
+
+Documentation guidance:
+- Keep documentation aligned with the actual implemented system.
+- Mark planned features as planned; do not document them as completed.
+- Store diagrams as editable source files where practical.
+- Do not put passwords, API keys, real student records, or other secrets in documentation.
+- Use Markdown for readable, version-controlled technical documents; use PDF for final submission exports.
+
+======================================================================
+7. TESTING STRUCTURE
+======================================================================
+
+tests/
+|-- README.md
+|-- fixtures/
+|   |-- users.fixture.js
+|   |-- academic-data.fixture.js
+|   `-- synthetic-student-records.json
+|
+|-- integration/
+|   |-- auth-flow.test.js
+|   |-- student-enrollment.test.js
+|   |-- attendance-flow.test.js
+|   |-- assessment-results.test.js
+|   |-- complaint-flow.test.js
+|   `-- notification-flow.test.js
+|
+|-- e2e/
+|   |-- student-workflow.spec.js
+|   |-- teacher-workflow.spec.js
+|   |-- admin-workflow.spec.js
+|   `-- ai-copilot-workflow.spec.js
+|
+|-- security/
+|   |-- role-boundaries.test.js
+|   |-- object-level-access.test.js
+|   |-- invalid-token.test.js
+|   |-- rate-limits.test.js
+|   `-- ai-data-boundaries.test.js
+|
+`-- performance/
+    `-- critical-api-load-test.js
+
+Testing targets include:
+- Login and session handling.
+- Students cannot read another student's private records.
+- Teachers can manage attendance only for assigned sections.
+- Duplicate attendance for a session/student is rejected.
+- Attendance thresholds generate the expected notifications.
+- AI-generated assessment questions remain drafts pending approval.
+- Complaint classifications can be overridden by authorized staff.
+- Sensitive actions produce audit events.
+- WebSocket messages are sent only to authorized recipients.
+- Core workflows degrade gracefully when the AI service is down.
+
+======================================================================
+8. INFRASTRUCTURE AND AUTOMATION
+======================================================================
+
+infrastructure/
+|-- docker/
+|   |-- frontend.Dockerfile
+|   |-- backend.Dockerfile
+|   `-- ai-service.Dockerfile
+|
+|-- nginx/
+|   `-- nginx.conf               # Optional reverse proxy for self-hosted deployments
+|
+|-- deployment/
+|   |-- frontend-deployment.md
+|   |-- backend-deployment.md
+|   |-- ai-service-deployment.md
+|   `-- postgres-managed-service.md
+|
+`-- monitoring/
+    |-- health-checks.md
+    `-- alerting.md
+
+.github/
+|-- workflows/
+|   |-- frontend-ci.yml
+|   |-- backend-ci.yml
+|   |-- ai-service-ci.yml
+|   `-- test-all.yml
+|
+`-- ISSUE_TEMPLATE/
+    |-- bug-report.md
+    `-- feature-request.md
+
+scripts/
+|-- dev-setup.sh
+|-- dev-setup.ps1                # Windows PowerShell setup
+|-- db-migrate.sh
+|-- db-seed.sh
+|-- run-tests.sh
+|-- lint-all.sh
+`-- create-demo-data.js
+
+======================================================================
+9. ENVIRONMENT VARIABLES
+======================================================================
+
+Keep real .env files local and out of Git. Commit only example files with placeholder values.
+
+Root .env.example (if root orchestration needs variables):
+- NODE_ENV
+- FRONTEND_URL
+- BACKEND_URL
+
+frontend/.env.example:
+- VITE_API_BASE_URL
+- VITE_WS_URL
+
+backend/.env.example:
+- PORT
+- NODE_ENV
+- DATABASE_URL
+- JWT_ACCESS_SECRET
+- JWT_REFRESH_SECRET
+- ACCESS_TOKEN_TTL
+- REFRESH_TOKEN_TTL
+- FRONTEND_ORIGIN
+- AI_SERVICE_URL
+- AI_SERVICE_SECRET
+- LOG_LEVEL
+- STORAGE_PROVIDER
+- STORAGE_BUCKET
+- STORAGE_REGION
+- STORAGE_ACCESS_KEY
+- STORAGE_SECRET_KEY
+
+ai-service/.env.example:
+- APP_ENV
+- AI_SERVICE_SECRET
+- LLM_PROVIDER
+- LLM_API_KEY
+- LLM_MODEL
+- REQUEST_TIMEOUT_SECONDS
+- LOG_LEVEL
+
+Use the exact variable names consistently in code and documentation. Use a secret manager or hosting-platform environment settings for deployed services. Never expose backend or AI secrets through VITE_ variables.
+
+======================================================================
+10. IMPORTANT IMPLEMENTATION CONVENTIONS
+======================================================================
+
+1. Architecture
+   - Frontend: React components, pages, feature modules, hooks, and API client.
+   - Backend: routes/controllers, services, repositories, validation, middleware.
+   - Database: PostgreSQL with migrations, constraints, and relational integrity.
+   - AI: separate FastAPI service called by the backend through a narrow contract.
+   - Real-time events: authenticated WebSocket connection; PostgreSQL remains source of truth.
+
+2. Authorization
+   - Roles: Student, Teacher, Department Admin, Super Admin.
+   - Enforce access on the server for every protected operation.
+   - Apply object-level checks in addition to role checks.
+   - Filter AI retrieval context according to the current user's permissions.
+
+3. API conventions
+   - Prefix endpoints with /api/v1.
+   - Use resource-based URLs and consistent HTTP methods.
+   - Return a consistent JSON envelope, including request IDs.
+   - Validate request bodies, query parameters, and route parameters.
+   - Paginate list endpoints.
+
+4. Database conventions
+   - Use parameterized SQL and explicit migrations.
+   - Use foreign keys and constraints to prevent inconsistent records.
+   - Use transactions for related multi-table changes.
+   - Index measured, frequent query patterns.
+   - Use synthetic data for development and demos unless data use is authorized.
+
+5. AI conventions
+   - Begin with grounded Copilot Q&A and teacher-reviewed question drafting.
+   - Add complaint classification, risk insights, and timetable assistance as modular features.
+   - Record relevant AI activity metadata without unnecessarily retaining sensitive prompt content.
+   - Clearly label generated suggestions and predictions.
+   - Never allow AI to make final high-impact academic or disciplinary decisions.
+
+6. Code quality
+   - Use consistent naming and formatting.
+   - Keep functions focused and modules cohesive.
+   - Add tests for business rules and authorization boundaries.
+   - Update documentation as behavior changes.
+   - Avoid creating empty files for every planned feature; add modules incrementally.
+
+======================================================================
+11. RECOMMENDED BUILD ORDER
+======================================================================
+
+Phase 1: Repository and foundations
+- Create repository, branch strategy, frontend, backend, AI service, database, and docs folders.
+- Configure linting, formatting, environment examples, and local development.
+- Create PostgreSQL migrations and connection handling.
+
+Phase 2: Authentication and university structure
+- Implement login/logout/session handling and role-based authorization.
+- Create users, roles, faculties, departments, programs, courses, sections, and rooms.
+- Add initial synthetic seed data and tests.
+
+Phase 3: Core academic workflows
+- Implement student/teacher profiles and enrollments.
+- Build role-specific dashboards using real API data.
+- Implement attendance and threshold notifications.
+- Implement assignments, assessments, exams, and results.
+
+Phase 4: Administration and communication
+- Implement timetable conflict detection.
+- Implement complaints, announcements, notifications, and WebSockets.
+- Add audit logs and baseline analytics.
+
+Phase 5: AI integration
+- Build the AI service contract and health checks.
+- Implement permission-aware Copilot retrieval.
+- Add teacher-reviewed question generation.
+- Add optional complaint classification and selected risk/timetable assistance.
+- Evaluate groundedness, task success, safety, and latency.
+
+Phase 6: Quality and delivery
+- Complete integration, end-to-end, security, and usability tests.
+- Configure deployment, monitoring, and database backups.
+- Finish user manuals, technical documentation, final report, demo script, and viva preparation.
+
+======================================================================
+12. FINAL NOTES
+======================================================================
+
+This structure is a detailed implementation blueprint for the UniSmart AI project described in the project proposal. It is intentionally modular: not every file must be created on day one. Start with the foundation and P0 workflows, then add modules as they are implemented.
+
+The selected database is PostgreSQL, not MongoDB. The main application uses React.js + Node.js + Express.js, while AI orchestration is isolated in a Python FastAPI service. The documentation folder is part of the repository and should be maintained throughout development.
+
+Suggested first files to create:
+1. README.md
+2. docs/README.md
+3. docs/01-project-overview/project-proposal.md
+4. docs/02-requirements/software-requirements-specification.md
+5. docs/03-architecture/system-architecture.md
+6. database/README.md
+7. backend/src/app.js
+8. backend/src/server.js
+9. frontend/src/main.jsx
+10. ai-service/app/main.py
+"""
+
+out = Path("/mnt/data/UniSmart_AI_Project_Folder_Structure.txt")
+out.write_text(content, encoding="utf-8")
+print(f"Created: {out}")
+print(f"Size: {out.stat().st_size:,} bytes")

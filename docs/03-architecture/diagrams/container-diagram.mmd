@@ -1,0 +1,22 @@
+graph TD
+    User["University User<br/>(Student / Teacher / Admin)"]
+
+    subgraph UniSmartContainers ["UniSmart AI System Boundary"]
+        Frontend["Single Page Application<br/>[React 19 + Vite + Tailwind v4]<br/>Interactive UI across four role dashboards"]
+        Backend["API Application Server<br/>[Node.js + Express.js]<br/>Business logic, RBAC, WebSockets, Transactions"]
+        Database[("Relational Database<br/>[PostgreSQL 15+]<br/>28 tables, ACID constraints, audit logs")]
+        AIService["AI Microservice<br/>[Python 3.11 + FastAPI]<br/>RAG, ChromaDB, Question Gen, Risk Scoring"]
+        VectorDB[("Vector Storage<br/>[ChromaDB]<br/>Indexed institutional regulations & embeddings")]
+    end
+
+    ExternalLLM["External LLM Provider<br/>[OpenAI API]"]
+
+    User -->|"Uses web browser via HTTPS"| Frontend
+    Frontend -->|"JSON REST API calls via HTTPS"| Backend
+    Frontend <-->|"Real-time events via WSS"| Backend
+
+    Backend -->|"Parameterized SQL via TCP 5432/5433"| Database
+    Backend -->|"Internal HTTP requests via TCP 8000"| AIService
+
+    AIService -->|"Reads & writes vector embeddings"| VectorDB
+    AIService -->|"Generates completions via HTTPS"| ExternalLLM

@@ -1,0 +1,113 @@
+erDiagram
+    USERS ||--o| STUDENTS : "profiles"
+    USERS ||--o| TEACHERS : "profiles"
+    USERS ||--o{ USER_ROLES : "assigned"
+    ROLES ||--o{ USER_ROLES : "has"
+    ROLES ||--o{ ROLE_PERMISSIONS : "includes"
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : "belongs"
+
+    FACULTIES ||--o{ DEPARTMENTS : "contains"
+    DEPARTMENTS ||--o{ PROGRAMS : "offers"
+    DEPARTMENTS ||--o{ TEACHERS : "employs"
+    DEPARTMENTS ||--o{ COURSES : "owns"
+    PROGRAMS ||--o{ STUDENTS : "enrolls"
+
+    COURSES ||--o{ SECTIONS : "instantiates"
+    ACADEMIC_SESSIONS ||--o{ SECTIONS : "runs"
+    TEACHERS ||--o{ SECTIONS : "instructs"
+
+    STUDENTS ||--o{ ENROLLMENTS : "registers"
+    SECTIONS ||--o{ ENROLLMENTS : "has"
+
+    SECTIONS ||--o{ ATTENDANCE_SESSIONS : "holds"
+    ATTENDANCE_SESSIONS ||--o{ ATTENDANCE_RECORDS : "records"
+    STUDENTS ||--o{ ATTENDANCE_RECORDS : "evaluated_in"
+
+    SECTIONS ||--o{ ASSIGNMENTS : "posts"
+    ASSIGNMENTS ||--o{ SUBMISSIONS : "receives"
+    STUDENTS ||--o{ SUBMISSIONS : "submits"
+
+    SECTIONS ||--o{ EXAMS : "conducts"
+    EXAMS ||--o{ RESULTS : "evaluates"
+    STUDENTS ||--o{ RESULTS : "receives"
+
+    SECTIONS ||--o{ TIMETABLE_SLOTS : "scheduled_in"
+    ROOMS ||--o{ TIMETABLE_SLOTS : "hosts"
+
+    STUDENTS ||--o{ COMPLAINTS : "files"
+    COMPLAINTS ||--o{ COMPLAINT_STATUS_HISTORY : "tracks"
+
+    USERS ||--o{ ANNOUNCEMENTS : "authors"
+    USERS ||--o{ NOTIFICATIONS : "receives"
+    USERS ||--o{ AUDIT_LOGS : "triggers"
+
+    USERS ||--o{ AI_CONVERSATIONS : "starts"
+    AI_CONVERSATIONS ||--o{ AI_MESSAGES : "contains"
+
+    USERS {
+        bigint id PK
+        string email UK
+        string password_hash
+        string first_name
+        string last_name
+        boolean is_active
+        timestamp created_at
+    }
+
+    STUDENTS {
+        bigint id PK
+        bigint user_id FK
+        string roll_number UK
+        string registration_no UK
+        bigint program_id FK
+        int current_semester
+        numeric cgpa
+    }
+
+    TEACHERS {
+        bigint id PK
+        bigint user_id FK
+        string employee_id UK
+        bigint department_id FK
+        string designation
+    }
+
+    COURSES {
+        bigint id PK
+        string course_code UK
+        string title
+        int credit_hours
+        bigint department_id FK
+    }
+
+    SECTIONS {
+        bigint id PK
+        string section_name
+        bigint course_id FK
+        bigint session_id FK
+        bigint teacher_id FK
+    }
+
+    ATTENDANCE_SESSIONS {
+        bigint id PK
+        bigint section_id FK
+        bigint teacher_id FK
+        date session_date
+        int slot_number
+    }
+
+    ATTENDANCE_RECORDS {
+        bigint id PK
+        bigint session_id FK
+        bigint student_id FK
+        string status
+    }
+
+    TIMETABLE_SLOTS {
+        bigint id PK
+        bigint section_id FK
+        bigint room_id FK
+        string day_of_week
+        time start_time
+        time end_time
+    }

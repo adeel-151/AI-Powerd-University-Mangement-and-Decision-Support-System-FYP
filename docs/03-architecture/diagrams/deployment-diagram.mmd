@@ -1,0 +1,39 @@
+graph TD
+    subgraph ClientDevice ["Client Tier (User Machine)"]
+        Browser["Modern Web Browser<br/>(Chrome / Firefox / Edge / Safari)<br/>React 19 SPA running in browser runtime"]
+    end
+
+    subgraph HostServer ["Application Infrastructure (Host Server / Docker Compose)"]
+        NginxProxy["Nginx Web Server / Reverse Proxy<br/>Port 80 / 443<br/>SSL Termination & Static Asset Hosting"]
+
+        subgraph BackendNode ["Node.js Container"]
+            NodeService["Express API & WebSocket Server<br/>Port 5000"]
+        end
+
+        subgraph PythonContainer ["AI Service Container"]
+            FastAPIService["Python FastAPI Microservice<br/>Port 8000"]
+            ChromaStorage[("Local ChromaDB Volume<br/>/app/data/vector_store")]
+        end
+
+        subgraph DBContainer ["Database Container"]
+            PostgresServer[("PostgreSQL 15+ Server<br/>Port 5432/5433")]
+            DataVolume[("Persistent Data Volume<br/>/var/lib/postgresql/data")]
+        end
+    end
+
+    subgraph CloudAI ["Cloud Intelligence"]
+        OpenAICloud["OpenAI API Service<br/>GPT-4o / GPT-3.5 Embeddings"]
+    end
+
+    Browser -->|"HTTPS (Port 443)"| NginxProxy
+    Browser <-->|"WSS (Port 443)"| NginxProxy
+
+    NginxProxy -->|"Proxy /api to localhost:5000"| NodeService
+    NginxProxy -->|"Proxy /ws to localhost:5000"| NodeService
+
+    NodeService -->|"Internal HTTP to localhost:8000"| FastAPIService
+    NodeService -->|"TCP Connection to PostgreSQL"| PostgresServer
+
+    FastAPIService -->|"Vector read/write"| ChromaStorage
+    FastAPIService -->|"HTTPS API Calls"| OpenAICloud
+    PostgresServer -->|"Persists data"| DataVolume
