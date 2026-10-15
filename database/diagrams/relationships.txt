@@ -1,0 +1,154 @@
+======================================================================
+UNISMART AI — RELATIONAL ENTITY RELATIONSHIPS & CARDINALITY MAP
+PostgreSQL 16+ Relational Schema Specification (3NF Verified)
+======================================================================
+
+1. CARDINALITIES & ASSOCIATIONS
+----------------------------------------------------------------------
+[1:1 Relationships]
+- users (1) <------------> (0..1) students
+  FK: students.user_id -> users.id (ON DELETE CASCADE, UNIQUE)
+- users (1) <------------> (0..1) teachers
+  FK: teachers.user_id -> users.id (ON DELETE CASCADE, UNIQUE)
+
+[1:N Relationships]
+- faculties (1) <--------> (N) departments
+  FK: departments.faculty_id -> faculties.id (ON DELETE RESTRICT)
+- departments (1) <------> (N) programs
+  FK: programs.department_id -> departments.id (ON DELETE RESTRICT)
+- departments (1) <------> (N) courses
+  FK: courses.department_id -> departments.id (ON DELETE RESTRICT)
+- departments (1) <------> (N) teachers
+  FK: teachers.department_id -> departments.id (ON DELETE RESTRICT)
+- programs (1) <---------> (N) students
+  FK: students.program_id -> programs.id (ON DELETE RESTRICT)
+- academic_sessions (1) -> (N) sections
+  FK: sections.session_id -> academic_sessions.id (ON DELETE RESTRICT)
+- courses (1) <----------> (N) sections
+  FK: sections.course_id -> courses.id (ON DELETE RESTRICT)
+- teachers (1) <---------> (N) sections
+  FK: sections.teacher_id -> teachers.id (ON DELETE SET NULL)
+- sections (1) <---------> (N) enrollments
+  FK: enrollments.section_id -> sections.id (ON DELETE RESTRICT)
+- students (1) <---------> (N) enrollments
+  FK: enrollments.student_id -> students.id (ON DELETE RESTRICT)
+- sections (1) <---------> (N) attendance_sessions
+  FK: attendance_sessions.section_id -> sections.id (ON DELETE RESTRICT)
+- attendance_sessions (1)> (N) attendance_records
+  FK: attendance_records.session_id -> attendance_sessions.id (ON DELETE CASCADE)
+- students (1) <---------> (N) attendance_records
+  FK: attendance_records.student_id -> students.id (ON DELETE RESTRICT)
+- sections (1) <---------> (N) assignments
+  FK: assignments.section_id -> sections.id (ON DELETE CASCADE)
+- assignments (1) <------> (N) submissions
+  FK: submissions.assignment_id -> assignments.id (ON DELETE CASCADE)
+- students (1) <---------> (N) submissions
+  FK: submissions.student_id -> students.id (ON DELETE RESTRICT)
+- courses (1) <----------> (N) questions
+  FK: questions.course_id -> courses.id (ON DELETE CASCADE)
+- sections (1) <---------> (N) exams
+  FK: exams.section_id -> sections.id (ON DELETE CASCADE)
+- exams (1) <------------> (N) results
+  FK: results.exam_id -> exams.id (ON DELETE CASCADE)
+- students (1) <---------> (N) results
+  FK: results.student_id -> students.id (ON DELETE RESTRICT)
+- sections (1) <---------> (N) timetable_slots
+  FK: timetable_slots.section_id -> sections.id (ON DELETE CASCADE)
+- rooms (1) <------------> (N) timetable_slots
+  FK: timetable_slots.room_id -> rooms.id (ON DELETE RESTRICT)
+- students (1) <---------> (N) complaints
+  FK: complaints.student_id -> students.id (ON DELETE CASCADE)
+- departments (1) <------> (N) complaints
+  FK: complaints.department_id -> departments.id (ON DELETE SET NULL)
+- complaints (1) <-------> (N) complaint_status_history
+  FK: complaint_status_history.complaint_id -> complaints.id (ON DELETE CASCADE)
+- users (1) <------------> (N) announcements
+  FK: announcements.author_id -> users.id (ON DELETE RESTRICT)
+- users (1) <------------> (N) notifications
+  FK: notifications.user_id -> users.id (ON DELETE CASCADE)
+- users (1) <------------> (N) ai_conversations
+  FK: ai_conversations.user_id -> users.id (ON DELETE CASCADE)
+- ai_conversations (1) <-> (N) ai_messages
+  FK: ai_messages.conversation_id -> ai_conversations.id (ON DELETE CASCADE)
+- students (1) <---------> (N) ai_risk_assessments
+  FK: ai_risk_assessments.student_id -> students.id (ON DELETE CASCADE)
+- sections (1) <---------> (N) ai_risk_assessments
+  FK: ai_risk_assessments.section_id -> sections.id (ON DELETE CASCADE)
+- users (1) <------------> (N) audit_logs
+  FK: audit_logs.actor_id -> users.id (ON DELETE SET NULL)
+
+[M:N Relationships via Junction Tables]
+- users (M) <------------> (N) roles via user_roles
+  PK: (user_id, role_id)
+- roles (M) <------------> (N) permissions via role_permissions
+  PK: (role_id, permission_id)
+- courses (M) <----------> (N) courses via course_prerequisites
+  PK: (course_id, prerequisite_course_id)
+- students (M) <---------> (N) sections via enrollments
+  UK: (student_id, section_id)
+
+
+2. REFERENTIAL INTEGRITY & DELETION ACTIONS MATRIX
+----------------------------------------------------------------------
+Parent Table           Child Table               Foreign Key             ON DELETE      Rationale
+------------------------------------------------------------------------------------------------------------------------
+users                  students                  user_id                 CASCADE        Student profile dies with user
+users                  teachers                  user_id                 CASCADE        Teacher profile dies with user
+users                  user_roles                user_id                 CASCADE        Revoke roles upon user removal
+roles                  user_roles                role_id                 RESTRICT       Cannot drop role in active use
+roles                  role_permissions          role_id                 CASCADE        Remove mappings if role deleted
+permissions            role_permissions          permission_id           CASCADE        Remove mappings if perm deleted
+faculties              departments               faculty_id              RESTRICT       Cannot delete faculty with active depts
+departments            programs                  department_id           RESTRICT       Cannot delete dept with active programs
+departments            courses                   department_id           RESTRICT       Cannot delete dept with active courses
+departments            teachers                  department_id           RESTRICT       Cannot delete dept with active teachers
+programs               students                  program_id              RESTRICT       Students must have valid program
+academic_sessions      sections                  session_id              RESTRICT       Cannot drop semester with sections
+courses                sections                  course_id               RESTRICT       Cannot drop course with active sections
+courses                course_prerequisites      course_id               CASCADE        Prereq requirement drops with course
+courses                course_prerequisites      prerequisite_course_id  RESTRICT       Cannot drop course if required by others
+teachers               sections                  teacher_id              SET NULL       Section persists, teacher unassigned
+rooms                  timetable_slots           room_id                 RESTRICT       Cannot delete room with classes
+sections               enrollments               section_id              RESTRICT       Protects transcript history
+students               enrollments               student_id              RESTRICT       Protects transcript history
+sections               attendance_sessions       section_id              RESTRICT       Retains historical roll call
+attendance_sessions    attendance_records        session_id              CASCADE        Deleting roll call cascades to records
+students               attendance_records        student_id              RESTRICT       Student cannot be dropped if records exist
+sections               assignments               section_id              CASCADE        Coursework belongs to section
+assignments            submissions               assignment_id           CASCADE        Submissions belong to assignment
+students               submissions               student_id              RESTRICT       Transcript integrity
+sections               exams                     section_id              CASCADE        Exams belong to section
+exams                  results                   exam_id                 CASCADE        Exam results belong to exam
+students               results                   student_id              RESTRICT       Student cannot be dropped if results exist
+sections               timetable_slots           section_id              CASCADE        Slots belong to section
+students               complaints                student_id              CASCADE        Complaints belong to student
+complaints             complaint_status_history  complaint_id            CASCADE        Status history cascades with complaint
+users                  notifications             user_id                 CASCADE        Alerts cascade with user
+users                  ai_conversations          user_id                 CASCADE        Conversations cascade with user
+ai_conversations       ai_messages               conversation_id         CASCADE        Messages cascade with conversation
+users                  audit_logs                actor_id                SET NULL       Audit logs immutable and preserved
+
+
+3. NORMALIZATION RIGOR & PROOF
+----------------------------------------------------------------------
+1NF (First Normal Form):
+- All relations contain atomic, non-decomposable values in every tuple.
+- No repeating groups or comma-separated lists (e.g. multi-role users normalized into user_roles).
+- Unique primary keys established across every table.
+
+2NF (Second Normal Form):
+- Meets 1NF.
+- Every non-prime attribute is fully functionally dependent on the entire primary key.
+- No partial key dependencies in any composite key tables (user_roles, role_permissions,
+  course_prerequisites, enrollments, attendance_records, submissions, results).
+
+3NF (Third Normal Form):
+- Meets 2NF.
+- Every non-prime attribute is non-transitively dependent on the primary key.
+- Separate tables created for faculties, departments, and programs instead of embedding
+  faculty names inside students or courses.
+
+BCNF (Boyce-Codd Normal Form):
+- For every functional dependency X -> Y, X is a superkey.
+- Guaranteed across all operational tables.
+======================================================================
