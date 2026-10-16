@@ -6,6 +6,8 @@ import DashboardLayout from '../layouts/dashboard-layout';
 // Pages
 import LoginPage from '../pages/auth/login-page';
 import AdminDashboard from '../pages/super-admin/admin-dashboard';
+import StudentsPage from '../pages/super-admin/students-page';
+import TeachersPage from '../pages/super-admin/teachers-page';
 import TeacherDashboard from '../pages/teacher/teacher-dashboard';
 import StudentDashboard from '../pages/student/student-dashboard';
 
@@ -49,8 +51,8 @@ export default function AppRoutes() {
         }
       >
         <Route index element={<AdminDashboard />} />
-        <Route path="students" element={<AdminDashboard />} />
-        <Route path="teachers" element={<AdminDashboard />} />
+        <Route path="students" element={<StudentsPage />} />
+        <Route path="teachers" element={<TeachersPage />} />
         <Route path="academics" element={<AdminDashboard />} />
         <Route path="timetable" element={<AdminDashboard />} />
         <Route path="ai-analytics" element={<AdminDashboard />} />
