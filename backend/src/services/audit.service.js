@@ -18,21 +18,21 @@ class AuditService {
    * @param {import('express').Request|null} params.req - Express request object for IP and user agent
    * @param {import('pg').PoolClient|null} params.client - Optional transaction client
    */
-  static async log({
-    actorId = null,
-    action,
-    entityName,
-    entityId = null,
-    oldValues = null,
-    newValues = null,
-    req = null,
-    client = null,
-  }) {
+  static async log(params = {}) {
     try {
-      const ipAddress = req
+      const actorId = params.actorId !== undefined ? params.actorId : (params.userId !== undefined ? params.userId : null);
+      const action = params.action;
+      const entityName = params.entityName || params.resource || 'system';
+      const entityId = params.entityId !== undefined ? params.entityId : (params.resourceId !== undefined ? params.resourceId : null);
+      const oldValues = params.oldValues || null;
+      const newValues = params.newValues || params.details || null;
+      const req = params.req;
+      const client = params.client;
+
+      const ipAddress = params.ipAddress || (req
         ? req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || null
-        : null;
-      const userAgent = req ? req.headers['user-agent'] || null : null;
+        : null);
+      const userAgent = params.userAgent || (req ? req.headers['user-agent'] || null : null);
 
       const sql = `
         INSERT INTO audit_logs (

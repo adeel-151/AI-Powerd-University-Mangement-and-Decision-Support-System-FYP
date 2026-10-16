@@ -1,0 +1,184 @@
+const ComplaintsRepository = require('./complaints.repository');
+const StudentsRepository = require('../students/students.repository');
+const AuditService = require('../../services/audit.service');
+const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
+const { ROLES } = require('../../constants/roles');
+
+class ComplaintsService {
+  static async listComplaints(query, currentUser) {
+    const page = parseInt(query.page, 10) || 1;
+    const limit = parseInt(query.limit, 10) || 20;
+    const offset = (page - 1) * limit;
+
+    let targetStudentId = query.studentId;
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      const student = await StudentsRepository.findByUserId(currentUser.id);
+      if (!student) {
+        throw new NotFoundError('No student profile associated with authenticated account.');
+      }
+      targetStudentId = student.id;
+    }
+
+    const [complaints, total] = await Promise.all([
+      ComplaintsRepository.listAll({
+        limit,
+        offset,
+        status: query.status,
+        category: query.category,
+        priority: query.priority,
+        departmentId: query.departmentId,
+        studentId: targetStudentId,
+        assignedTo: query.assignedTo,
+        search: query.search,
+      }),
+      ComplaintsRepository.countAll({
+        status: query.status,
+        category: query.category,
+        priority: query.priority,
+        departmentId: query.departmentId,
+        studentId: targetStudentId,
+        assignedTo: query.assignedTo,
+        search: query.search,
+      }),
+    ]);
+
+    return {
+      complaints,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  static async getComplaintById(id, currentUser) {
+    const complaint = await ComplaintsRepository.findById(id);
+    if (!complaint) {
+      throw new NotFoundError(`Grievance ticket with ID ${id} not found.`);
+    }
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (complaint.studentUserId !== currentUser.id) {
+        throw new AuthorizationError('You are only authorized to view your own grievance tickets.');
+      }
+    }
+
+    const history = await ComplaintsRepository.getStatusHistory(id);
+
+    return {
+      ...complaint,
+      statusHistory: history,
+    };
+  }
+
+  static async createComplaint(data, currentUser, req) {
+    let studentId = data.studentId;
+
+    if (
+      !studentId ||
+      (currentUser && currentUser.roles.includes(ROLES.STUDENT))
+    ) {
+      const studentProfile = await StudentsRepository.findByUserId(currentUser.id);
+      if (!studentProfile) {
+        throw new NotFoundError('No student profile found for authenticated account.');
+      }
+      studentId = studentProfile.id;
+    }
+
+    // AI Automated Triage Analysis
+    const textCorpus = `${data.title} ${data.description}`.toLowerCase();
+    let predictedCategory = data.category;
+    let urgencyScore = 0.5;
+    let priority = data.priority || 'medium';
+
+    if (textCorpus.includes('harass') || textCorpus.includes('threat') || textCorpus.includes('danger')) {
+      predictedCategory = 'harassment';
+      urgencyScore = 0.95;
+      priority = 'urgent';
+    } else if (textCorpus.includes('grade') || textCorpus.includes('marks') || textCorpus.includes('paper')) {
+      predictedCategory = 'examination';
+      urgencyScore = 0.65;
+    } else if (textCorpus.includes('water') || textCorpus.includes('ac') || textCorpus.includes('bench') || textCorpus.includes('electricity')) {
+      predictedCategory = 'facilities';
+      urgencyScore = 0.45;
+    }
+
+    const complaint = await ComplaintsRepository.create({
+      studentId,
+      departmentId: data.departmentId,
+      category: data.category,
+      title: data.title,
+      description: data.description,
+      priority,
+      aiPredictedCategory: predictedCategory,
+      aiUrgencyScore: urgencyScore,
+    });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'COMPLAINT_SUBMIT',
+      resource: 'complaints',
+      resourceId: complaint.id,
+      details: {
+        studentId,
+        category: data.category,
+        priority,
+        predictedCategory,
+        urgencyScore,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return ComplaintsRepository.findById(complaint.id);
+  }
+
+  static async updateStatus(id, updateData, currentUser, req) {
+    const existing = await ComplaintsRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundError(`Grievance ticket with ID ${id} not found.`);
+    }
+
+    const updated = await ComplaintsRepository.updateStatus(id, {
+      status: updateData.status,
+      assignedTo: updateData.assignedTo !== undefined ? updateData.assignedTo : existing.assignedTo,
+      resolutionNotes: updateData.resolutionNotes !== undefined ? updateData.resolutionNotes : existing.resolutionNotes,
+    });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'COMPLAINT_STATUS_UPDATE',
+      resource: 'complaints',
+      resourceId: id,
+      details: {
+        oldStatus: existing.status,
+        newStatus: updateData.status,
+        assignedTo: updateData.assignedTo,
+        resolutionNotes: updateData.resolutionNotes,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return ComplaintsRepository.findById(id);
+  }
+
+  static async getSummaryStats() {
+    return ComplaintsRepository.getSummaryStats();
+  }
+}
+
+module.exports = ComplaintsService;

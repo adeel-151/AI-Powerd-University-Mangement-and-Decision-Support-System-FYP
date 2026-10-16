@@ -22,6 +22,13 @@ const questionsRoutes = require('../../modules/assessments/questions/questions.r
 const examsRoutes = require('../../modules/exams/exams.routes');
 const resultsRoutes = require('../../modules/results/results.routes');
 
+const complaintsRoutes = require('../../modules/complaints/complaints.routes');
+const announcementsRoutes = require('../../modules/announcements/announcements.routes');
+const notificationsRoutes = require('../../modules/notifications/notifications.routes');
+const analyticsRoutes = require('../../modules/analytics/analytics.routes');
+const aiRoutes = require('../../modules/ai/ai.routes');
+const auditLogsRoutes = require('../../modules/audit/audit.routes');
+
 const router = express.Router();
 
 // System Health
@@ -54,12 +61,12 @@ router.use('/questions', questionsRoutes);
 router.use('/exams', examsRoutes);
 router.use('/results', resultsRoutes);
 
-// Upcoming Phase Modules:
-// router.use('/complaints', complaintsRoutes);
-// router.use('/announcements', announcementsRoutes);
-// router.use('/notifications', notificationsRoutes);
-// router.use('/analytics', analyticsRoutes);
-// router.use('/ai', aiRoutes);
-// router.use('/audit-logs', auditLogsRoutes);
+// Communication, Grievances, Analytics & AI Services (Phase 6)
+router.use('/complaints', complaintsRoutes);
+router.use('/announcements', announcementsRoutes);
+router.use('/notifications', notificationsRoutes);
+router.use('/analytics', analyticsRoutes);
+router.use('/ai', aiRoutes);
+router.use('/audit-logs', auditLogsRoutes);
 
 module.exports = router;

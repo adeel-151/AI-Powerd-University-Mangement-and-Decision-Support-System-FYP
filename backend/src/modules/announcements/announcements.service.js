@@ -1,0 +1,151 @@
+const AnnouncementsRepository = require('./announcements.repository');
+const AuditService = require('../../services/audit.service');
+const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
+const { ROLES } = require('../../constants/roles');
+
+class AnnouncementsService {
+  static async listAnnouncements(query, currentUser) {
+    const page = parseInt(query.page, 10) || 1;
+    const limit = parseInt(query.limit, 10) || 20;
+    const offset = (page - 1) * limit;
+
+    let targetAudience = query.targetAudience;
+    if (!targetAudience && currentUser) {
+      if (currentUser.roles.includes(ROLES.STUDENT)) {
+        targetAudience = 'students';
+      } else if (currentUser.roles.includes(ROLES.TEACHER)) {
+        targetAudience = 'teachers';
+      }
+    }
+
+    const [announcements, total] = await Promise.all([
+      AnnouncementsRepository.listAll({
+        limit,
+        offset,
+        targetAudience,
+        priority: query.priority,
+        search: query.search,
+        activeOnly: true,
+      }),
+      AnnouncementsRepository.countAll({
+        targetAudience,
+        priority: query.priority,
+        search: query.search,
+        activeOnly: true,
+      }),
+    ]);
+
+    return {
+      announcements,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  static async getAnnouncementById(id) {
+    const announcement = await AnnouncementsRepository.findById(id);
+    if (!announcement) {
+      throw new NotFoundError(`Announcement with ID ${id} not found.`);
+    }
+    return announcement;
+  }
+
+  static async createAnnouncement(data, currentUser, req) {
+    const created = await AnnouncementsRepository.create({
+      authorId: currentUser.id,
+      targetAudience: data.targetAudience,
+      targetId: data.targetId,
+      title: data.title,
+      content: data.content,
+      priority: data.priority,
+      isPublished: data.isPublished,
+      expiresAt: data.expiresAt,
+    });
+
+    await AuditService.log({
+      userId: currentUser.id,
+      action: 'ANNOUNCEMENT_PUBLISH',
+      resource: 'announcements',
+      resourceId: created.id,
+      details: {
+        title: data.title,
+        targetAudience: data.targetAudience,
+        priority: data.priority,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return AnnouncementsRepository.findById(created.id);
+  }
+
+  static async updateAnnouncement(id, data, currentUser, req) {
+    const existing = await AnnouncementsRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundError(`Announcement with ID ${id} not found.`);
+    }
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (existing.authorId !== currentUser.id) {
+        throw new AuthorizationError('You can only modify announcements authored by you.');
+      }
+    }
+
+    const updated = await AnnouncementsRepository.update(id, data);
+
+    await AuditService.log({
+      userId: currentUser.id,
+      action: 'ANNOUNCEMENT_UPDATE',
+      resource: 'announcements',
+      resourceId: id,
+      details: { updatedFields: Object.keys(data) },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return AnnouncementsRepository.findById(id);
+  }
+
+  static async deleteAnnouncement(id, currentUser, req) {
+    const existing = await AnnouncementsRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundError(`Announcement with ID ${id} not found.`);
+    }
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (existing.authorId !== currentUser.id) {
+        throw new AuthorizationError('You can only delete announcements authored by you.');
+      }
+    }
+
+    await AnnouncementsRepository.delete(id);
+
+    await AuditService.log({
+      userId: currentUser.id,
+      action: 'ANNOUNCEMENT_DELETE',
+      resource: 'announcements',
+      resourceId: id,
+      details: { title: existing.title },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return { id };
+  }
+}
+
+module.exports = AnnouncementsService;
