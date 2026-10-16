@@ -18,6 +18,10 @@ import TeacherAttendancePage from '../pages/teacher/teacher-attendance-page';
 import TeacherAssessmentsPage from '../pages/teacher/teacher-assessments-page';
 import TeacherQuestionsPage from '../pages/teacher/teacher-questions-page';
 import StudentDashboard from '../pages/student/student-dashboard';
+import StudentCoursesPage from '../pages/student/student-courses-page';
+import StudentAttendancePage from '../pages/student/student-attendance-page';
+import StudentResultsPage from '../pages/student/student-results-page';
+import StudentComplaintsPage from '../pages/student/student-complaints-page';
 
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
@@ -93,10 +97,10 @@ export default function AppRoutes() {
         }
       >
         <Route index element={<StudentDashboard />} />
-        <Route path="courses" element={<StudentDashboard />} />
-        <Route path="attendance" element={<StudentDashboard />} />
-        <Route path="results" element={<StudentDashboard />} />
-        <Route path="complaints" element={<StudentDashboard />} />
+        <Route path="courses" element={<StudentCoursesPage />} />
+        <Route path="attendance" element={<StudentAttendancePage />} />
+        <Route path="results" element={<StudentResultsPage />} />
+        <Route path="complaints" element={<StudentComplaintsPage />} />
       </Route>
 
       {/* Catch-all Fallback */}
