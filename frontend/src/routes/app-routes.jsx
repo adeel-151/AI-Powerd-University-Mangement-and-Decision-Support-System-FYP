@@ -8,6 +8,8 @@ import LoginPage from '../pages/auth/login-page';
 import AdminDashboard from '../pages/super-admin/admin-dashboard';
 import StudentsPage from '../pages/super-admin/students-page';
 import TeachersPage from '../pages/super-admin/teachers-page';
+import AcademicsPage from '../pages/super-admin/academics-page';
+import SystemPage from '../pages/super-admin/system-page';
 import TeacherDashboard from '../pages/teacher/teacher-dashboard';
 import StudentDashboard from '../pages/student/student-dashboard';
 
@@ -53,10 +55,10 @@ export default function AppRoutes() {
         <Route index element={<AdminDashboard />} />
         <Route path="students" element={<StudentsPage />} />
         <Route path="teachers" element={<TeachersPage />} />
-        <Route path="academics" element={<AdminDashboard />} />
+        <Route path="academics" element={<AcademicsPage />} />
         <Route path="timetable" element={<AdminDashboard />} />
         <Route path="ai-analytics" element={<AdminDashboard />} />
-        <Route path="system" element={<AdminDashboard />} />
+        <Route path="system" element={<SystemPage />} />
       </Route>
 
       {/* Teacher / Faculty Portal */}
