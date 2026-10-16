@@ -1,0 +1,538 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import { useAuthStore } from '../../store/auth.store';
+import { toast } from 'sonner';
+import {
+  FileQuestion,
+  Sparkles,
+  BookOpen,
+  BrainCircuit,
+  Plus,
+  Search,
+  Filter,
+  CheckCircle2,
+  Trash2,
+  Copy,
+  Layers,
+  ChevronRight,
+  Printer,
+  X,
+  Loader2,
+  Zap,
+} from 'lucide-react';
+
+const BLOOM_LEVELS = [
+  { id: 'Remember', label: '1. Remember', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
+  { id: 'Understand', label: '2. Understand', color: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
+  { id: 'Apply', label: '3. Apply', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
+  { id: 'Analyze', label: '4. Analyze', color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
+  { id: 'Evaluate', label: '5. Evaluate', color: 'text-purple-400 bg-purple-500/10 border-purple-500/20' },
+  { id: 'Create', label: '6. Create', color: 'text-rose-400 bg-rose-500/10 border-rose-500/20' },
+];
+
+export default function TeacherQuestionsPage() {
+  const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+
+  const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'bank'
+  const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [selectedBloomFilter, setSelectedBloomFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // AI Generator Form
+  const [aiForm, setAiForm] = useState({
+    courseId: '',
+    topic: 'Binary Search Trees and AVL Rotations',
+    bloomLevel: 'Apply',
+    difficulty: 'medium',
+    count: 3,
+  });
+
+  // Generated Items Container
+  const [generatedBatch, setGeneratedBatch] = useState(null);
+
+  // 1. Fetch Courses for Select
+  const { data: coursesData } = useQuery({
+    queryKey: ['courses-list-all'],
+    queryFn: async () => {
+      const res = await api.get('/courses?limit=50');
+      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+    },
+  });
+
+  const courses = coursesData || [];
+
+  // Set default course once loaded
+  if (courses.length > 0 && !aiForm.courseId) {
+    setAiForm((prev) => ({ ...prev, courseId: String(courses[0].id) }));
+  }
+
+  // 2. Fetch Question Bank Items
+  const { data: questionsData, isLoading: isLoadingQuestions } = useQuery({
+    queryKey: ['questions-bank', selectedCourseId, selectedBloomFilter],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (selectedCourseId) params.append('courseId', selectedCourseId);
+      if (selectedBloomFilter !== 'all') params.append('bloomTaxonomyLevel', selectedBloomFilter);
+      const res = await api.get(`/questions?${params.toString()}`);
+      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+    },
+  });
+
+  const questions = questionsData || [];
+
+  // Mutation: Generate Questions via AI
+  const generateQuestionsMutation = useMutation({
+    mutationFn: async (payload) => {
+      const body = {
+        courseId: Number(payload.courseId),
+        topic: payload.topic,
+        bloomLevel: payload.bloomLevel,
+        difficulty: payload.difficulty,
+        count: Number(payload.count),
+      };
+      return api.post('/ai/generate-questions', body);
+    },
+    onSuccess: (res) => {
+      const resultData = res.data || res;
+      setGeneratedBatch(resultData);
+      toast.success(
+        `Generated ${resultData.totalGenerated || resultData.questions?.length || 3} questions according to Bloom's taxonomy!`
+      );
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to generate questions via AI');
+    },
+  });
+
+  // Mutation: Save Generated Question to Bank
+  const saveToBankMutation = useMutation({
+    mutationFn: async (q) => {
+      const body = {
+        courseId: Number(generatedBatch.courseId || aiForm.courseId),
+        questionText: q.questionText,
+        questionType: q.questionType || 'mcq',
+        bloomTaxonomyLevel: q.bloomTaxonomyLevel || aiForm.bloomLevel,
+        difficulty: q.difficulty || aiForm.difficulty,
+        options: q.options || null,
+        correctAnswer: q.correctAnswer || null,
+        explanation: q.explanation || null,
+        isAiGenerated: true,
+      };
+      return api.post('/questions', body);
+    },
+    onSuccess: () => {
+      toast.success('Question added to institutional question bank!');
+      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to add question to bank');
+    },
+  });
+
+  // Mutation: Delete Question
+  const deleteQuestionMutation = useMutation({
+    mutationFn: async (id) => {
+      return api.delete(`/questions/${id}`);
+    },
+    onSuccess: () => {
+      toast.success('Question deleted from bank.');
+      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to delete question');
+    },
+  });
+
+  const handleGenerateSubmit = (e) => {
+    e.preventDefault();
+    if (!aiForm.courseId) {
+      toast.error('Please select a course.');
+      return;
+    }
+    generateQuestionsMutation.mutate(aiForm);
+  };
+
+  const filteredQuestions = questions.filter((q) => {
+    if (!searchQuery) return true;
+    const term = searchQuery.toLowerCase();
+    return (
+      q.questionText?.toLowerCase().includes(term) ||
+      q.courseCode?.toLowerCase().includes(term) ||
+      q.bloomTaxonomyLevel?.toLowerCase().includes(term)
+    );
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+              Cognitive AI Engine
+            </span>
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              Bloom's Revised Taxonomy
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Bloom's Taxonomy AI Question Generator
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Synthesize balanced examination items categorized by cognitive hierarchy from Knowledge to Creation.
+          </p>
+        </div>
+
+        <button
+          onClick={() => window.print()}
+          className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer self-start sm:self-auto"
+        >
+          <Printer className="w-3.5 h-3.5 text-muted-foreground" />
+          <span>Print Question Paper</span>
+        </button>
+      </div>
+
+      {/* Tabs Switcher */}
+      <div className="flex items-center gap-2 border-b border-border pb-2">
+        <button
+          onClick={() => setActiveTab('generator')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+            activeTab === 'generator'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+        >
+          <BrainCircuit className="w-4 h-4 text-purple-400" />
+          <span>AI Synthesis Studio</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('bank')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+            activeTab === 'bank'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+        >
+          <FileQuestion className="w-4 h-4" />
+          <span>Question Bank Catalog ({questions.length})</span>
+        </button>
+      </div>
+
+      {activeTab === 'generator' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Config Panel (5 cols) */}
+          <div className="lg:col-span-5 glass-card p-6 rounded-2xl space-y-5">
+            <div className="flex items-center gap-2 pb-3 border-b border-border">
+              <Zap className="w-5 h-5 text-purple-400" />
+              <h3 className="font-bold text-base text-foreground">Synthesis Parameters</h3>
+            </div>
+
+            <form onSubmit={handleGenerateSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1">
+                  Target Course <span className="text-destructive">*</span>
+                </label>
+                <select
+                  required
+                  value={aiForm.courseId}
+                  onChange={(e) => setAiForm({ ...aiForm, courseId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                >
+                  <option value="">-- Select Course --</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.courseCode} - {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1">
+                  Curriculum Topic or Concept <span className="text-destructive">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Asymptotic Complexity, Amortized Analysis"
+                  value={aiForm.topic}
+                  onChange={(e) => setAiForm({ ...aiForm, topic: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1">
+                  Cognitive Target (Bloom's Revised Taxonomy)
+                </label>
+                <select
+                  value={aiForm.bloomLevel}
+                  onChange={(e) => setAiForm({ ...aiForm, bloomLevel: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                >
+                  {BLOOM_LEVELS.map((lvl) => (
+                    <option key={lvl.id} value={lvl.id}>
+                      {lvl.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-foreground mb-1">
+                    Difficulty Level
+                  </label>
+                  <select
+                    value={aiForm.difficulty}
+                    onChange={(e) => setAiForm({ ...aiForm, difficulty: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                  >
+                    <option value="easy">Easy (Foundational)</option>
+                    <option value="medium">Medium (Moderate)</option>
+                    <option value="hard">Hard (Rigorous)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-foreground mb-1">
+                    Number of Items
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="5"
+                    value={aiForm.count}
+                    onChange={(e) => setAiForm({ ...aiForm, count: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40 font-mono"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={generateQuestionsMutation.isPending}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {generateQuestionsMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                <span>Synthesize Questions</span>
+              </button>
+            </form>
+          </div>
+
+          {/* Right Results Panel (7 cols) */}
+          <div className="lg:col-span-7 space-y-4">
+            {generateQuestionsMutation.isPending ? (
+              <div className="glass-card rounded-2xl p-16 flex flex-col items-center justify-center gap-3">
+                <Loader2 className="w-10 h-10 text-purple-400 animate-spin" />
+                <p className="text-sm font-semibold text-foreground">
+                  AI Cognitive Engine is formulating question items...
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Applying pedagogical constraints for {aiForm.bloomLevel} evaluation.
+                </p>
+              </div>
+            ) : !generatedBatch ? (
+              <div className="glass-card rounded-2xl p-16 text-center space-y-3">
+                <BrainCircuit className="w-12 h-12 text-muted-foreground/30 mx-auto" />
+                <h3 className="font-bold text-base text-foreground">Awaiting Synthesis Query</h3>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                  Configure your course, syllabus topic, and Bloom's cognitive target on the left to
+                  generate structured examination items.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground">
+                    Generated {generatedBatch.questions?.length} Items for{' '}
+                    <span className="text-foreground">{generatedBatch.topic}</span>
+                  </span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 font-semibold">
+                    Cognitive: {aiForm.bloomLevel}
+                  </span>
+                </div>
+
+                {generatedBatch.questions?.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="glass-card p-5 rounded-2xl space-y-3 hover:border-purple-500/40 transition-all"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-xs font-black px-2 py-0.5 rounded-md bg-muted font-mono">
+                        Q{idx + 1}
+                      </span>
+                      <div className="flex-1">
+                        <p className="text-xs font-bold text-foreground leading-relaxed">
+                          {q.questionText}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border shrink-0 ${
+                          BLOOM_LEVELS.find((b) => b.id === q.bloomTaxonomyLevel)?.color ||
+                          'text-purple-400 bg-purple-500/10'
+                        }`}
+                      >
+                        {q.bloomTaxonomyLevel}
+                      </span>
+                    </div>
+
+                    {/* MCQ Options */}
+                    {Array.isArray(q.options) && (
+                      <div className="space-y-1.5 pl-6 pt-1">
+                        {q.options.map((opt, oIdx) => (
+                          <div
+                            key={oIdx}
+                            className={`p-2 rounded-xl text-xs border ${
+                              opt === q.correctAnswer
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500 font-semibold'
+                                : 'bg-background/40 border-border text-muted-foreground'
+                            }`}
+                          >
+                            {opt}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Explanation */}
+                    {q.explanation && (
+                      <div className="text-[11px] text-muted-foreground bg-muted/40 p-2.5 rounded-xl border border-border/60">
+                        <span className="font-semibold text-foreground">Rationale: </span>
+                        {q.explanation}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-border/60">
+                      <button
+                        onClick={() => saveToBankMutation.mutate(q)}
+                        disabled={saveToBankMutation.isPending}
+                        className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add to Question Bank</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Question Bank Catalog View */
+        <div className="space-y-4">
+          <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search question bank by keyword..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedCourseId}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+              >
+                <option value="">All Courses</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.courseCode} - {c.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedBloomFilter}
+                onChange={(e) => setSelectedBloomFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+              >
+                <option value="all">All Bloom Levels</option>
+                {BLOOM_LEVELS.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {isLoadingQuestions ? (
+            <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+              Loading question bank items...
+            </div>
+          ) : filteredQuestions.length === 0 ? (
+            <div className="glass-card rounded-2xl p-12 text-center">
+              <FileQuestion className="w-12 h-12 text-muted-foreground/30 mx-auto mb-2" />
+              <h3 className="text-base font-bold text-foreground">No Questions Found</h3>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
+                Synthesize questions with the AI generator tab or adjust the filter parameters.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredQuestions.map((q) => (
+                <div
+                  key={q.id}
+                  className="glass-card p-4 rounded-2xl space-y-2 hover:border-primary/40 transition-all"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-primary">{q.courseCode}</span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
+                          BLOOM_LEVELS.find((b) => b.id === q.bloomTaxonomyLevel)?.color ||
+                          'text-purple-400 bg-purple-500/10'
+                        }`}
+                      >
+                        {q.bloomTaxonomyLevel}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted uppercase text-muted-foreground">
+                        {q.difficulty}
+                      </span>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        if (confirm('Delete this question item from the institutional bank?')) {
+                          deleteQuestionMutation.mutate(q.id);
+                        }
+                      }}
+                      className="p-1 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <p className="text-xs font-semibold text-foreground">{q.questionText}</p>
+
+                  {q.correctAnswer && (
+                    <div className="text-[11px] text-emerald-500 font-semibold bg-emerald-500/5 p-2 rounded-lg border border-emerald-500/20">
+                      Answer: {q.correctAnswer}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

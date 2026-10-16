@@ -13,6 +13,10 @@ import TimetablePage from '../pages/super-admin/timetable-page';
 import AiAnalyticsPage from '../pages/super-admin/ai-analytics-page';
 import SystemPage from '../pages/super-admin/system-page';
 import TeacherDashboard from '../pages/teacher/teacher-dashboard';
+import TeacherClassesPage from '../pages/teacher/teacher-classes-page';
+import TeacherAttendancePage from '../pages/teacher/teacher-attendance-page';
+import TeacherAssessmentsPage from '../pages/teacher/teacher-assessments-page';
+import TeacherQuestionsPage from '../pages/teacher/teacher-questions-page';
 import StudentDashboard from '../pages/student/student-dashboard';
 
 function IndexRedirect() {
@@ -73,10 +77,10 @@ export default function AppRoutes() {
         }
       >
         <Route index element={<TeacherDashboard />} />
-        <Route path="classes" element={<TeacherDashboard />} />
-        <Route path="attendance" element={<TeacherDashboard />} />
-        <Route path="assessments" element={<TeacherDashboard />} />
-        <Route path="questions" element={<TeacherDashboard />} />
+        <Route path="classes" element={<TeacherClassesPage />} />
+        <Route path="attendance" element={<TeacherAttendancePage />} />
+        <Route path="assessments" element={<TeacherAssessmentsPage />} />
+        <Route path="questions" element={<TeacherQuestionsPage />} />
       </Route>
 
       {/* Student Portal */}
