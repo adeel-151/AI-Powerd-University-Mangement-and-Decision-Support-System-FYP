@@ -8,11 +8,13 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const { requireFeatureFlag } = require('../../middleware/feature-flag');
 const { ROLES } = require('../../constants/roles');
 
 const router = express.Router();
 
 router.use(authenticate);
+router.use(requireFeatureFlag('ai_decision_support'));
 
 // List user's AI conversations
 router.get('/conversations', AiController.listConversations);

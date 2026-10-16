@@ -61,6 +61,8 @@ htmlcov/
 database/data/
 *.sql.bak
 database/backups/*.sql
+database/backups/*.json
+!database/backups/.gitkeep
 
 # Uploads
 uploads/

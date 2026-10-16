@@ -275,7 +275,8 @@ class EnrollmentsService {
       }
     }
 
-    let { finalNumericScore, grade, gradePoints } = gradeData;
+    const { finalNumericScore } = gradeData;
+    let { grade, gradePoints } = gradeData;
 
     // Auto-calculate grade and grade points if not explicitly overridden
     if (!grade || gradePoints === undefined) {

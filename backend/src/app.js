@@ -12,6 +12,8 @@ const routes = require('./routes');
 const errorHandler = require('./middleware/error-handler');
 const notFound = require('./middleware/not-found');
 const requestId = require('./middleware/request-id');
+const { idempotency } = require('./middleware/idempotency');
+const { metricsCollector } = require('./middleware/metrics.middleware');
 
 const app = express();
 
@@ -24,7 +26,13 @@ app.use(cors({
   origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Request-ID',
+    'Idempotency-Key',
+    'X-Idempotency-Key',
+  ],
 }));
 
 // Rate limiting
@@ -44,11 +52,17 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 app.use(compression());
 
+// Idempotency protection for mutating requests
+app.use(idempotency());
+
 // Request ID middleware
 app.use(requestId);
 
 // Logging
 app.use(morgan('dev'));
+
+// Metrics collection
+app.use(metricsCollector);
 
 // Health check
 app.get('/health', (_req, res) => {

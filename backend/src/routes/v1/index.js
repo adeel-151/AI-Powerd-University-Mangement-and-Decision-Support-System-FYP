@@ -28,6 +28,9 @@ const notificationsRoutes = require('../../modules/notifications/notifications.r
 const analyticsRoutes = require('../../modules/analytics/analytics.routes');
 const aiRoutes = require('../../modules/ai/ai.routes');
 const auditLogsRoutes = require('../../modules/audit/audit.routes');
+const featureFlagsRoutes = require('../../modules/system/feature-flags.routes');
+const metricsRoutes = require('../../modules/system/metrics.routes');
+const webhooksRoutes = require('../../modules/webhooks/webhooks.routes');
 
 const router = express.Router();
 
@@ -68,5 +71,10 @@ router.use('/notifications', notificationsRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/ai', aiRoutes);
 router.use('/audit-logs', auditLogsRoutes);
+
+// Enterprise System Management & Observability
+router.use('/system/feature-flags', featureFlagsRoutes);
+router.use('/metrics', metricsRoutes);
+router.use('/webhooks', webhooksRoutes);
 
 module.exports = router;

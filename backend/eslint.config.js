@@ -5,8 +5,9 @@ export default [
   {
     languageOptions: {
       ecmaVersion: 2024,
-      sourceType: 'module',
+      sourceType: 'commonjs',
       globals: {
+        // Node.js Globals
         process: 'readonly',
         console: 'readonly',
         __dirname: 'readonly',
@@ -16,6 +17,21 @@ export default [
         setInterval: 'readonly',
         clearTimeout: 'readonly',
         clearInterval: 'readonly',
+        require: 'readonly',
+        module: 'readonly',
+        exports: 'writable',
+        global: 'readonly',
+
+        // Jest Testing Globals
+        describe: 'readonly',
+        test: 'readonly',
+        it: 'readonly',
+        expect: 'readonly',
+        beforeEach: 'readonly',
+        afterEach: 'readonly',
+        beforeAll: 'readonly',
+        afterAll: 'readonly',
+        jest: 'readonly',
       },
     },
     rules: {
