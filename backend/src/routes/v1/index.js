@@ -16,6 +16,12 @@ const enrollmentsRoutes = require('../../modules/enrollments/enrollments.routes'
 const attendanceRoutes = require('../../modules/attendance/attendance.routes');
 const timetableRoutes = require('../../modules/timetable/timetable.routes');
 
+const assignmentsRoutes = require('../../modules/assessments/assignments/assignments.routes');
+const submissionsRoutes = require('../../modules/assessments/submissions/submissions.routes');
+const questionsRoutes = require('../../modules/assessments/questions/questions.routes');
+const examsRoutes = require('../../modules/exams/exams.routes');
+const resultsRoutes = require('../../modules/results/results.routes');
+
 const router = express.Router();
 
 // System Health
@@ -41,12 +47,14 @@ router.use('/enrollments', enrollmentsRoutes);
 router.use('/attendance', attendanceRoutes);
 router.use('/timetable', timetableRoutes);
 
+// Coursework, Question Bank & Examinations (Phase 5)
+router.use('/assignments', assignmentsRoutes);
+router.use('/submissions', submissionsRoutes);
+router.use('/questions', questionsRoutes);
+router.use('/exams', examsRoutes);
+router.use('/results', resultsRoutes);
+
 // Upcoming Phase Modules:
-// router.use('/assignments', assignmentsRoutes);
-// router.use('/submissions', submissionsRoutes);
-// router.use('/questions', questionsRoutes);
-// router.use('/exams', examsRoutes);
-// router.use('/results', resultsRoutes);
 // router.use('/complaints', complaintsRoutes);
 // router.use('/announcements', announcementsRoutes);
 // router.use('/notifications', notificationsRoutes);
