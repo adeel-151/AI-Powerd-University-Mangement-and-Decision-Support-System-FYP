@@ -2,6 +2,7 @@
 UniSmart AI Service - API Router
 """
 from fastapi import APIRouter
+from app.api.v1 import copilot, questions, complaints, risk
 
 api_router = APIRouter()
 
@@ -16,12 +17,8 @@ async def api_health():
     }
 
 
-# TODO: Mount AI endpoint routers as they are implemented
-# from app.api.v1 import copilot, question_generator, complaint_classifier
-# from app.api.v1 import attendance_risk, performance_insights, timetable_assistant
-# api_router.include_router(copilot.router, prefix="/copilot", tags=["Copilot"])
-# api_router.include_router(question_generator.router, prefix="/questions", tags=["Question Generation"])
-# api_router.include_router(complaint_classifier.router, prefix="/complaints", tags=["Complaint Classification"])
-# api_router.include_router(attendance_risk.router, prefix="/risk", tags=["Attendance Risk"])
-# api_router.include_router(performance_insights.router, prefix="/insights", tags=["Performance Insights"])
-# api_router.include_router(timetable_assistant.router, prefix="/timetable", tags=["Timetable Assistant"])
+# Mount AI endpoint routers
+api_router.include_router(copilot.router, prefix="/copilot", tags=["Copilot"])
+api_router.include_router(questions.router, prefix="/questions", tags=["Bloom Question Generation"])
+api_router.include_router(complaints.router, prefix="/complaints", tags=["Complaint NLP Triage"])
+api_router.include_router(risk.router, prefix="/risk", tags=["Student Risk Intelligence"])

@@ -1,0 +1,25 @@
+"""
+Copilot Schemas
+"""
+from pydantic import BaseModel, Field
+from typing import List, Dict, Optional, Any
+
+
+class CopilotChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000, description="User query or question")
+    conversation_id: Optional[str] = Field(None, description="Optional ongoing conversation identifier")
+    user_id: Optional[int] = Field(None, description="Requesting user ID")
+    role: Optional[str] = Field("student", description="Role of the user (student, teacher, admin)")
+
+
+class KnowledgeSource(BaseModel):
+    doc: str
+    section: str
+
+
+class CopilotChatResponse(BaseModel):
+    success: bool = True
+    conversation_id: Optional[str] = None
+    reply: str
+    sources: List[KnowledgeSource] = []
+    latency_ms: int = 0
