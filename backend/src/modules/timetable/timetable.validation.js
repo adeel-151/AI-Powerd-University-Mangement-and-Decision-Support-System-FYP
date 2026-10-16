@@ -1,0 +1,58 @@
+const Joi = require('joi');
+
+const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/;
+
+const createSlotSchema = Joi.object({
+  sectionId: Joi.number().integer().positive().required().messages({
+    'any.required': 'Section ID is required',
+  }),
+  roomId: Joi.number().integer().positive().required().messages({
+    'any.required': 'Room ID is required',
+  }),
+  dayOfWeek: Joi.string()
+    .valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+    .required()
+    .messages({
+      'any.required': 'Day of week is required',
+    }),
+  startTime: Joi.string().pattern(timeRegex).required().messages({
+    'any.required': 'Start time is required',
+    'string.pattern.base': 'Start time must be in HH:MM or HH:MM:SS format (24-hour)',
+  }),
+  endTime: Joi.string().pattern(timeRegex).required().messages({
+    'any.required': 'End time is required',
+    'string.pattern.base': 'End time must be in HH:MM or HH:MM:SS format (24-hour)',
+  }),
+});
+
+const updateSlotSchema = Joi.object({
+  roomId: Joi.number().integer().positive(),
+  dayOfWeek: Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'),
+  startTime: Joi.string().pattern(timeRegex),
+  endTime: Joi.string().pattern(timeRegex),
+}).min(1);
+
+const queryTimetableSchema = Joi.object({
+  sectionId: Joi.number().integer().positive(),
+  roomId: Joi.number().integer().positive(),
+  teacherId: Joi.number().integer().positive(),
+  dayOfWeek: Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'),
+  departmentId: Joi.number().integer().positive(),
+  sessionId: Joi.number().integer().positive(),
+});
+
+const queryWeeklyScheduleSchema = Joi.object({
+  sectionId: Joi.number().integer().positive(),
+  roomId: Joi.number().integer().positive(),
+  teacherId: Joi.number().integer().positive(),
+  studentId: Joi.number().integer().positive(),
+}).min(1).messages({
+  'object.min': 'At least one filter (sectionId, roomId, teacherId, or studentId) must be provided for weekly schedule',
+});
+
+module.exports = {
+  createSlotSchema,
+  updateSlotSchema,
+  queryTimetableSchema,
+  queryWeeklyScheduleSchema,
+};

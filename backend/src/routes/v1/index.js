@@ -10,12 +10,18 @@ const roomsRoutes = require('../../modules/university/rooms/rooms.routes');
 const coursesRoutes = require('../../modules/university/courses/courses.routes');
 const sectionsRoutes = require('../../modules/university/sections/sections.routes');
 
+const studentsRoutes = require('../../modules/students/students.routes');
+const teachersRoutes = require('../../modules/teachers/teachers.routes');
+const enrollmentsRoutes = require('../../modules/enrollments/enrollments.routes');
+const attendanceRoutes = require('../../modules/attendance/attendance.routes');
+const timetableRoutes = require('../../modules/timetable/timetable.routes');
+
 const router = express.Router();
 
 // System Health
 router.use('/health', healthRoutes);
 
-// Authentication & Users
+// Authentication & Users (Phase 2)
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
 
@@ -28,12 +34,14 @@ router.use('/rooms', roomsRoutes);
 router.use('/courses', coursesRoutes);
 router.use('/sections', sectionsRoutes);
 
-// Remaining Phase Modules:
-// router.use('/students', studentsRoutes);
-// router.use('/teachers', teachersRoutes);
-// router.use('/enrollments', enrollmentsRoutes);
-// router.use('/attendance', attendanceRoutes);
-// router.use('/timetable', timetableRoutes);
+// Profiles & Academic Operations (Phase 4)
+router.use('/students', studentsRoutes);
+router.use('/teachers', teachersRoutes);
+router.use('/enrollments', enrollmentsRoutes);
+router.use('/attendance', attendanceRoutes);
+router.use('/timetable', timetableRoutes);
+
+// Upcoming Phase Modules:
 // router.use('/assignments', assignmentsRoutes);
 // router.use('/submissions', submissionsRoutes);
 // router.use('/questions', questionsRoutes);

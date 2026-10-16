@@ -1,0 +1,276 @@
+const AttendanceRepository = require('./attendance.repository');
+const SectionsRepository = require('../university/sections/sections.repository');
+const TeachersRepository = require('../teachers/teachers.repository');
+const StudentsRepository = require('../students/students.repository');
+const AuditService = require('../../services/audit.service');
+const { withTransaction } = require('../../database/transaction');
+const { NotFoundError, ConflictError, AuthorizationError, ValidationError } = require('../../errors/app-error');
+const { ROLES } = require('../../constants/roles');
+
+class AttendanceService {
+  static async listSessions(query) {
+    const page = parseInt(query.page, 10) || 1;
+    const limit = parseInt(query.limit, 10) || 20;
+    const offset = (page - 1) * limit;
+
+    const [sessions, total] = await Promise.all([
+      AttendanceRepository.listSessions({
+        limit,
+        offset,
+        sectionId: query.sectionId,
+        teacherId: query.teacherId,
+        dateFrom: query.dateFrom,
+        dateTo: query.dateTo,
+      }),
+      AttendanceRepository.countSessions({
+        sectionId: query.sectionId,
+        teacherId: query.teacherId,
+        dateFrom: query.dateFrom,
+        dateTo: query.dateTo,
+      }),
+    ]);
+
+    return {
+      sessions,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  static async getSessionById(id) {
+    const session = await AttendanceRepository.findSessionById(id);
+    if (!session) {
+      throw new NotFoundError(`Attendance session with ID ${id} not found.`);
+    }
+
+    const records = await AttendanceRepository.getSessionRecords(id);
+    return {
+      ...session,
+      records,
+    };
+  }
+
+  static async createSession(data, currentUser, req) {
+    // 1. Verify section exists
+    const section = await SectionsRepository.findById(data.sectionId);
+    if (!section) {
+      throw new NotFoundError(`Section with ID ${data.sectionId} not found.`);
+    }
+
+    // 2. Resolve teacher ID
+    let teacherId = data.teacherId;
+    if (!teacherId) {
+      if (
+        currentUser &&
+        currentUser.roles.includes(ROLES.TEACHER) &&
+        !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+        !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+      ) {
+        const teacherProfile = await TeachersRepository.findByUserId(currentUser.id);
+        if (!teacherProfile) {
+          throw new NotFoundError('No faculty profile associated with authenticated account.');
+        }
+        teacherId = teacherProfile.id;
+      } else {
+        teacherId = section.teacherId;
+      }
+    }
+
+    if (!teacherId) {
+      throw new ValidationError('A designated teacher is required for conducting the attendance roll call.');
+    }
+
+    // Teacher authorization: ensure teacher is assigned to section or admin
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (section.teacherUserId !== currentUser.id) {
+        throw new AuthorizationError('You can only create attendance roll call sessions for your assigned sections.');
+      }
+    }
+
+    // 3. Check for existing session slot conflict
+    const existing = await AttendanceRepository.findSessionBySlot(data.sectionId, data.sessionDate, data.slotNumber);
+    if (existing) {
+      throw new ConflictError(
+        `An attendance session has already been recorded for section ${section.sectionName} on ${data.sessionDate} slot ${data.slotNumber}.`
+      );
+    }
+
+    const session = await AttendanceRepository.createSession({
+      sectionId: data.sectionId,
+      teacherId,
+      roomId: data.roomId,
+      sessionDate: data.sessionDate,
+      slotNumber: data.slotNumber,
+      topicCovered: data.topicCovered,
+    });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'ATTENDANCE_SESSION_CREATE',
+      resource: 'attendance_sessions',
+      resourceId: session.id,
+      details: {
+        sectionId: data.sectionId,
+        teacherId,
+        sessionDate: data.sessionDate,
+        slotNumber: data.slotNumber,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return AttendanceRepository.findSessionById(session.id);
+  }
+
+  static async updateSession(id, data, currentUser, req) {
+    const existing = await AttendanceRepository.findSessionById(id);
+    if (!existing) {
+      throw new NotFoundError(`Attendance session with ID ${id} not found.`);
+    }
+
+    // Teacher authorization
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (existing.teacherUserId !== currentUser.id) {
+        throw new AuthorizationError('You can only modify attendance sessions for your assigned classes.');
+      }
+    }
+
+    const updated = await AttendanceRepository.updateSession(id, data);
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'ATTENDANCE_SESSION_UPDATE',
+      resource: 'attendance_sessions',
+      resourceId: id,
+      details: { updatedFields: Object.keys(data) },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return updated;
+  }
+
+  static async deleteSession(id, currentUser, req) {
+    const existing = await AttendanceRepository.findSessionById(id);
+    if (!existing) {
+      throw new NotFoundError(`Attendance session with ID ${id} not found.`);
+    }
+
+    // Admins only
+    if (
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      throw new AuthorizationError('Only department or university administrators can delete attendance sessions.');
+    }
+
+    await AttendanceRepository.deleteSession(id);
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'ATTENDANCE_SESSION_DELETE',
+      resource: 'attendance_sessions',
+      resourceId: id,
+      details: { sectionId: existing.sectionId, date: existing.sessionDate },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return { id };
+  }
+
+  static async submitAttendanceRecords(sessionId, records, currentUser, req) {
+    const session = await AttendanceRepository.findSessionById(sessionId);
+    if (!session) {
+      throw new NotFoundError(`Attendance session with ID ${sessionId} not found.`);
+    }
+
+    // Teacher authorization
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (session.teacherUserId !== currentUser.id) {
+        throw new AuthorizationError('You are only authorized to mark attendance for your assigned sections.');
+      }
+    }
+
+    let savedRecords;
+    await withTransaction(async (client) => {
+      savedRecords = await AttendanceRepository.upsertAttendanceRecords(sessionId, records, client);
+    });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'ATTENDANCE_RECORDS_SUBMIT',
+      resource: 'attendance_sessions',
+      resourceId: sessionId,
+      details: { totalRecorded: records.length },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return savedRecords;
+  }
+
+  static async getSectionAttendanceSummary(sectionId) {
+    const section = await SectionsRepository.findById(sectionId);
+    if (!section) {
+      throw new NotFoundError(`Section with ID ${sectionId} not found.`);
+    }
+    const summary = await AttendanceRepository.getSectionAttendanceSummary(sectionId);
+    return {
+      sectionId,
+      sectionName: section.sectionName,
+      courseCode: section.courseCode,
+      courseTitle: section.courseTitle,
+      studentAttendance: summary,
+    };
+  }
+
+  static async getStudentAttendanceSummary(studentId, sessionId, currentUser) {
+    const student = await StudentsRepository.findById(studentId);
+    if (!student) {
+      throw new NotFoundError(`Student profile with ID ${studentId} not found.`);
+    }
+
+    // Role check for student
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.TEACHER)
+    ) {
+      if (student.userId !== currentUser.id) {
+        throw new AuthorizationError('You are only authorized to view your own attendance summary.');
+      }
+    }
+
+    const summary = await AttendanceRepository.getStudentAttendanceSummary(studentId, sessionId);
+    return {
+      studentId,
+      studentName: student.fullName,
+      rollNumber: student.rollNumber,
+      attendance: summary,
+    };
+  }
+}
+
+module.exports = AttendanceService;

@@ -1,0 +1,299 @@
+const { query } = require('../../database/pool');
+
+class StudentsRepository {
+  static async listAll({ limit, offset, programId, departmentId, semester, status, search } = {}) {
+    let sql = `
+      SELECT 
+        s.id,
+        s.user_id AS "userId",
+        u.first_name AS "firstName",
+        u.last_name AS "lastName",
+        u.first_name || ' ' || u.last_name AS "fullName",
+        u.email,
+        u.phone_number AS "phoneNumber",
+        u.avatar_url AS "avatarUrl",
+        s.roll_number AS "rollNumber",
+        s.registration_no AS "registrationNo",
+        s.program_id AS "programId",
+        p.name AS "programName",
+        p.code AS "programCode",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        s.current_semester AS "currentSemester",
+        s.cgpa,
+        s.admission_date AS "admissionDate",
+        s.status,
+        s.created_at AS "createdAt",
+        s.updated_at AS "updatedAt"
+      FROM students s
+      JOIN users u ON u.id = s.user_id
+      JOIN programs p ON p.id = s.program_id
+      JOIN departments d ON d.id = p.department_id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (programId) {
+      sql += ` AND s.program_id = $${paramIndex++}`;
+      params.push(programId);
+    }
+    if (departmentId) {
+      sql += ` AND d.id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (semester) {
+      sql += ` AND s.current_semester = $${paramIndex++}`;
+      params.push(semester);
+    }
+    if (status) {
+      sql += ` AND s.status = $${paramIndex++}`;
+      params.push(status);
+    }
+    if (search) {
+      sql += ` AND (
+        s.roll_number ILIKE $${paramIndex} OR 
+        s.registration_no ILIKE $${paramIndex} OR 
+        u.first_name ILIKE $${paramIndex} OR 
+        u.last_name ILIKE $${paramIndex} OR 
+        u.email ILIKE $${paramIndex}
+      )`;
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    sql += ` ORDER BY s.roll_number ASC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
+    params.push(limit, offset);
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async countAll({ programId, departmentId, semester, status, search } = {}) {
+    let sql = `
+      SELECT COUNT(s.id)::int AS total
+      FROM students s
+      JOIN users u ON u.id = s.user_id
+      JOIN programs p ON p.id = s.program_id
+      JOIN departments d ON d.id = p.department_id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (programId) {
+      sql += ` AND s.program_id = $${paramIndex++}`;
+      params.push(programId);
+    }
+    if (departmentId) {
+      sql += ` AND d.id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (semester) {
+      sql += ` AND s.current_semester = $${paramIndex++}`;
+      params.push(semester);
+    }
+    if (status) {
+      sql += ` AND s.status = $${paramIndex++}`;
+      params.push(status);
+    }
+    if (search) {
+      sql += ` AND (
+        s.roll_number ILIKE $${paramIndex} OR 
+        s.registration_no ILIKE $${paramIndex} OR 
+        u.first_name ILIKE $${paramIndex} OR 
+        u.last_name ILIKE $${paramIndex} OR 
+        u.email ILIKE $${paramIndex}
+      )`;
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    const result = await query(sql, params);
+    return result.rows[0].total;
+  }
+
+  static async findById(id) {
+    const sql = `
+      SELECT 
+        s.id,
+        s.user_id AS "userId",
+        u.first_name AS "firstName",
+        u.last_name AS "lastName",
+        u.first_name || ' ' || u.last_name AS "fullName",
+        u.email,
+        u.phone_number AS "phoneNumber",
+        u.avatar_url AS "avatarUrl",
+        u.is_active AS "isUserActive",
+        s.roll_number AS "rollNumber",
+        s.registration_no AS "registrationNo",
+        s.program_id AS "programId",
+        p.name AS "programName",
+        p.code AS "programCode",
+        p.total_semesters AS "programTotalSemesters",
+        p.total_credits AS "programTotalCredits",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        f.id AS "facultyId",
+        f.name AS "facultyName",
+        s.current_semester AS "currentSemester",
+        s.cgpa,
+        s.admission_date AS "admissionDate",
+        s.status,
+        s.created_at AS "createdAt",
+        s.updated_at AS "updatedAt"
+      FROM students s
+      JOIN users u ON u.id = s.user_id
+      JOIN programs p ON p.id = s.program_id
+      JOIN departments d ON d.id = p.department_id
+      JOIN faculties f ON f.id = d.faculty_id
+      WHERE s.id = $1
+    `;
+    const result = await query(sql, [id]);
+    return result.rows[0] || null;
+  }
+
+  static async findByUserId(userId) {
+    const sql = `
+      SELECT 
+        s.id,
+        s.user_id AS "userId",
+        s.roll_number AS "rollNumber",
+        s.registration_no AS "registrationNo",
+        s.program_id AS "programId",
+        p.name AS "programName",
+        p.code AS "programCode",
+        d.name AS "departmentName",
+        s.current_semester AS "currentSemester",
+        s.cgpa,
+        s.admission_date AS "admissionDate",
+        s.status
+      FROM students s
+      JOIN programs p ON p.id = s.program_id
+      JOIN departments d ON d.id = p.department_id
+      WHERE s.user_id = $1
+    `;
+    const result = await query(sql, [userId]);
+    return result.rows[0] || null;
+  }
+
+  static async findByRollNumber(rollNumber) {
+    const sql = `SELECT id, roll_number FROM students WHERE LOWER(roll_number) = LOWER($1)`;
+    const result = await query(sql, [rollNumber]);
+    return result.rows[0] || null;
+  }
+
+  static async findByRegistrationNo(registrationNo) {
+    const sql = `SELECT id, registration_no FROM students WHERE LOWER(registration_no) = LOWER($1)`;
+    const result = await query(sql, [registrationNo]);
+    return result.rows[0] || null;
+  }
+
+  static async create({ userId, rollNumber, registrationNo, programId, currentSemester, cgpa, admissionDate, status }, client) {
+    const sql = `
+      INSERT INTO students (user_id, roll_number, registration_no, program_id, current_semester, cgpa, admission_date, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING id, user_id AS "userId", roll_number AS "rollNumber", registration_no AS "registrationNo", 
+                program_id AS "programId", current_semester AS "currentSemester", cgpa, 
+                admission_date AS "admissionDate", status, created_at AS "createdAt"
+    `;
+    const params = [
+      userId,
+      rollNumber,
+      registrationNo,
+      programId,
+      currentSemester || 1,
+      cgpa || 0.0,
+      admissionDate || new Date().toISOString().split('T')[0],
+      status || 'active',
+    ];
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, params);
+    return result.rows[0];
+  }
+
+  static async update(id, fields, client) {
+    const setClauses = [];
+    const params = [id];
+    let index = 2;
+
+    if (fields.programId !== undefined) {
+      setClauses.push(`program_id = $${index++}`);
+      params.push(fields.programId);
+    }
+    if (fields.currentSemester !== undefined) {
+      setClauses.push(`current_semester = $${index++}`);
+      params.push(fields.currentSemester);
+    }
+    if (fields.cgpa !== undefined) {
+      setClauses.push(`cgpa = $${index++}`);
+      params.push(fields.cgpa);
+    }
+    if (fields.status !== undefined) {
+      setClauses.push(`status = $${index++}`);
+      params.push(fields.status);
+    }
+    if (fields.admissionDate !== undefined) {
+      setClauses.push(`admission_date = $${index++}`);
+      params.push(fields.admissionDate);
+    }
+
+    if (setClauses.length === 0) return null;
+
+    const sql = `
+      UPDATE students
+      SET ${setClauses.join(', ')}
+      WHERE id = $1
+      RETURNING id, user_id AS "userId", roll_number AS "rollNumber", registration_no AS "registrationNo",
+                program_id AS "programId", current_semester AS "currentSemester", cgpa,
+                admission_date AS "admissionDate", status, updated_at AS "updatedAt"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, params);
+    return result.rows[0] || null;
+  }
+
+  static async getAcademicSummary(studentId) {
+    const sql = `
+      SELECT 
+        s.id AS "studentId",
+        s.roll_number AS "rollNumber",
+        s.cgpa,
+        s.current_semester AS "currentSemester",
+        COUNT(e.id)::int AS "totalEnrollments",
+        COUNT(e.id) FILTER (WHERE e.status = 'completed')::int AS "completedCourses",
+        COALESCE(SUM(c.credit_hours) FILTER (WHERE e.status = 'completed' AND e.grade NOT IN ('F', 'W', 'I')), 0)::int AS "earnedCredits",
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'enrollmentId', e.id,
+              'courseCode', c.course_code,
+              'courseTitle', c.title,
+              'creditHours', c.credit_hours,
+              'sectionName', sec.section_name,
+              'sessionName', ses.name,
+              'sessionCode', ses.code,
+              'status', e.status,
+              'finalNumericScore', e.final_numeric_score,
+              'grade', e.grade,
+              'gradePoints', e.grade_points
+            ) ORDER BY ses.start_date DESC, c.course_code ASC
+          ) FILTER (WHERE e.id IS NOT NULL),
+          '[]'
+        ) AS enrollments
+      FROM students s
+      LEFT JOIN enrollments e ON e.student_id = s.id
+      LEFT JOIN sections sec ON sec.id = e.section_id
+      LEFT JOIN courses c ON c.id = sec.course_id
+      LEFT JOIN academic_sessions ses ON ses.id = sec.session_id
+      WHERE s.id = $1
+      GROUP BY s.id
+    `;
+    const result = await query(sql, [studentId]);
+    return result.rows[0] || null;
+  }
+}
+
+module.exports = StudentsRepository;

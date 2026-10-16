@@ -1,0 +1,294 @@
+const { query } = require('../../database/pool');
+
+class TimetableRepository {
+  static async listSlots({ sectionId, roomId, teacherId, dayOfWeek, departmentId, sessionId } = {}) {
+    let sql = `
+      SELECT 
+        ts.id,
+        ts.section_id AS "sectionId",
+        sec.section_name AS "sectionName",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        c.credit_hours AS "creditHours",
+        ts.room_id AS "roomId",
+        r.room_number AS "roomNumber",
+        r.building,
+        r.capacity AS "roomCapacity",
+        sec.teacher_id AS "teacherId",
+        u.first_name || ' ' || u.last_name AS "teacherName",
+        ses.id AS "sessionId",
+        ses.name AS "sessionName",
+        ts.day_of_week AS "dayOfWeek",
+        ts.start_time AS "startTime",
+        ts.end_time AS "endTime",
+        ts.created_at AS "createdAt",
+        ts.updated_at AS "updatedAt"
+      FROM timetable_slots ts
+      JOIN sections sec ON sec.id = ts.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN academic_sessions ses ON ses.id = sec.session_id
+      JOIN rooms r ON r.id = ts.room_id
+      LEFT JOIN teachers t ON t.id = sec.teacher_id
+      LEFT JOIN users u ON u.id = t.user_id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (sectionId) {
+      sql += ` AND ts.section_id = $${paramIndex++}`;
+      params.push(sectionId);
+    }
+    if (roomId) {
+      sql += ` AND ts.room_id = $${paramIndex++}`;
+      params.push(roomId);
+    }
+    if (teacherId) {
+      sql += ` AND sec.teacher_id = $${paramIndex++}`;
+      params.push(teacherId);
+    }
+    if (dayOfWeek) {
+      sql += ` AND ts.day_of_week = $${paramIndex++}`;
+      params.push(dayOfWeek);
+    }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      sql += ` AND sec.session_id = $${paramIndex++}`;
+      params.push(sessionId);
+    }
+
+    sql += ` ORDER BY 
+      CASE ts.day_of_week
+        WHEN 'monday' THEN 1
+        WHEN 'tuesday' THEN 2
+        WHEN 'wednesday' THEN 3
+        WHEN 'thursday' THEN 4
+        WHEN 'friday' THEN 5
+        WHEN 'saturday' THEN 6
+        WHEN 'sunday' THEN 7
+      END,
+      ts.start_time ASC
+    `;
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async findById(id) {
+    const sql = `
+      SELECT 
+        ts.id,
+        ts.section_id AS "sectionId",
+        sec.section_name AS "sectionName",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        ts.room_id AS "roomId",
+        r.room_number AS "roomNumber",
+        r.building,
+        sec.teacher_id AS "teacherId",
+        t.user_id AS "teacherUserId",
+        u.first_name || ' ' || u.last_name AS "teacherName",
+        ts.day_of_week AS "dayOfWeek",
+        ts.start_time AS "startTime",
+        ts.end_time AS "endTime",
+        ts.created_at AS "createdAt",
+        ts.updated_at AS "updatedAt"
+      FROM timetable_slots ts
+      JOIN sections sec ON sec.id = ts.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN rooms r ON r.id = ts.room_id
+      LEFT JOIN teachers t ON t.id = sec.teacher_id
+      LEFT JOIN users u ON u.id = t.user_id
+      WHERE ts.id = $1
+    `;
+    const result = await query(sql, [id]);
+    return result.rows[0] || null;
+  }
+
+  static async findCollisions({ roomId, teacherId, sectionId, dayOfWeek, startTime, endTime, excludeSlotId }) {
+    const collisions = [];
+
+    // 1. Room collision
+    const roomSql = `
+      SELECT ts.id, r.room_number AS "roomNumber", ts.start_time AS "startTime", ts.end_time AS "endTime"
+      FROM timetable_slots ts
+      JOIN rooms r ON r.id = ts.room_id
+      WHERE ts.room_id = $1
+        AND ts.day_of_week = $2
+        AND ($3::time < ts.end_time AND $4::time > ts.start_time)
+        AND ts.id <> COALESCE($5, 0)
+    `;
+    const roomRes = await query(roomSql, [roomId, dayOfWeek, startTime, endTime, excludeSlotId || 0]);
+    if (roomRes.rows.length > 0) {
+      collisions.push({
+        type: 'ROOM_COLLISION',
+        message: `Room ${roomRes.rows[0].roomNumber} is already occupied between ${roomRes.rows[0].startTime} and ${roomRes.rows[0].endTime} on ${dayOfWeek}.`,
+      });
+    }
+
+    // 2. Teacher collision (if section has teacher assigned)
+    if (teacherId) {
+      const teacherSql = `
+        SELECT ts.id, u.first_name || ' ' || u.last_name AS "teacherName", ts.start_time AS "startTime", ts.end_time AS "endTime"
+        FROM timetable_slots ts
+        JOIN sections s ON s.id = ts.section_id
+        JOIN teachers t ON t.id = s.teacher_id
+        JOIN users u ON u.id = t.user_id
+        WHERE s.teacher_id = $1
+          AND ts.day_of_week = $2
+          AND ($3::time < ts.end_time AND $4::time > ts.start_time)
+          AND ts.id <> COALESCE($5, 0)
+      `;
+      const teacherRes = await query(teacherSql, [teacherId, dayOfWeek, startTime, endTime, excludeSlotId || 0]);
+      if (teacherRes.rows.length > 0) {
+        collisions.push({
+          type: 'TEACHER_COLLISION',
+          message: `Teacher ${teacherRes.rows[0].teacherName} is already scheduled for another class between ${teacherRes.rows[0].startTime} and ${teacherRes.rows[0].endTime} on ${dayOfWeek}.`,
+        });
+      }
+    }
+
+    // 3. Section collision (same section scheduled simultaneously)
+    const sectionSql = `
+      SELECT ts.id, sec.section_name AS "sectionName", ts.start_time AS "startTime", ts.end_time AS "endTime"
+      FROM timetable_slots ts
+      JOIN sections sec ON sec.id = ts.section_id
+      WHERE ts.section_id = $1
+        AND ts.day_of_week = $2
+        AND ($3::time < ts.end_time AND $4::time > ts.start_time)
+        AND ts.id <> COALESCE($5, 0)
+    `;
+    const sectionRes = await query(sectionSql, [sectionId, dayOfWeek, startTime, endTime, excludeSlotId || 0]);
+    if (sectionRes.rows.length > 0) {
+      collisions.push({
+        type: 'SECTION_COLLISION',
+        message: `Section ${sectionRes.rows[0].sectionName} already has a slot scheduled between ${sectionRes.rows[0].startTime} and ${sectionRes.rows[0].endTime} on ${dayOfWeek}.`,
+      });
+    }
+
+    return collisions;
+  }
+
+  static async createSlot({ sectionId, roomId, dayOfWeek, startTime, endTime }, client) {
+    const sql = `
+      INSERT INTO timetable_slots (section_id, room_id, day_of_week, start_time, end_time)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id, section_id AS "sectionId", room_id AS "roomId", day_of_week AS "dayOfWeek",
+                start_time AS "startTime", end_time AS "endTime", created_at AS "createdAt"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [sectionId, roomId, dayOfWeek, startTime, endTime]);
+    return result.rows[0];
+  }
+
+  static async updateSlot(id, fields, client) {
+    const setClauses = [];
+    const params = [id];
+    let index = 2;
+
+    if (fields.roomId !== undefined) {
+      setClauses.push(`room_id = $${index++}`);
+      params.push(fields.roomId);
+    }
+    if (fields.dayOfWeek !== undefined) {
+      setClauses.push(`day_of_week = $${index++}`);
+      params.push(fields.dayOfWeek);
+    }
+    if (fields.startTime !== undefined) {
+      setClauses.push(`start_time = $${index++}`);
+      params.push(fields.startTime);
+    }
+    if (fields.endTime !== undefined) {
+      setClauses.push(`end_time = $${index++}`);
+      params.push(fields.endTime);
+    }
+
+    if (setClauses.length === 0) return null;
+
+    const sql = `
+      UPDATE timetable_slots
+      SET ${setClauses.join(', ')}
+      WHERE id = $1
+      RETURNING id, section_id AS "sectionId", room_id AS "roomId", day_of_week AS "dayOfWeek",
+                start_time AS "startTime", end_time AS "endTime", updated_at AS "updatedAt"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, params);
+    return result.rows[0] || null;
+  }
+
+  static async deleteSlot(id) {
+    const sql = `DELETE FROM timetable_slots WHERE id = $1 RETURNING id`;
+    const result = await query(sql, [id]);
+    return result.rows[0] || null;
+  }
+
+  static async getWeeklySchedule({ sectionId, roomId, teacherId, studentId }) {
+    let sql = `
+      SELECT 
+        ts.id,
+        ts.day_of_week AS "dayOfWeek",
+        ts.start_time AS "startTime",
+        ts.end_time AS "endTime",
+        sec.id AS "sectionId",
+        sec.section_name AS "sectionName",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        r.id AS "roomId",
+        r.room_number AS "roomNumber",
+        r.building,
+        u.first_name || ' ' || u.last_name AS "teacherName"
+      FROM timetable_slots ts
+      JOIN sections sec ON sec.id = ts.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN rooms r ON r.id = ts.room_id
+      LEFT JOIN teachers t ON t.id = sec.teacher_id
+      LEFT JOIN users u ON u.id = t.user_id
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (studentId) {
+      sql += ` JOIN enrollments e ON e.section_id = sec.id AND e.student_id = $${paramIndex++} AND e.status = 'enrolled'`;
+      params.push(studentId);
+    }
+
+    sql += ` WHERE 1=1`;
+
+    if (sectionId) {
+      sql += ` AND ts.section_id = $${paramIndex++}`;
+      params.push(sectionId);
+    }
+    if (roomId) {
+      sql += ` AND ts.room_id = $${paramIndex++}`;
+      params.push(roomId);
+    }
+    if (teacherId) {
+      sql += ` AND sec.teacher_id = $${paramIndex++}`;
+      params.push(teacherId);
+    }
+
+    sql += ` ORDER BY 
+      CASE ts.day_of_week
+        WHEN 'monday' THEN 1
+        WHEN 'tuesday' THEN 2
+        WHEN 'wednesday' THEN 3
+        WHEN 'thursday' THEN 4
+        WHEN 'friday' THEN 5
+        WHEN 'saturday' THEN 6
+        WHEN 'sunday' THEN 7
+      END,
+      ts.start_time ASC
+    `;
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+}
+
+module.exports = TimetableRepository;
