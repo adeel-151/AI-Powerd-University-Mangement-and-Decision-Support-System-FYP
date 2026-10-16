@@ -12,6 +12,7 @@ import AcademicsPage from '../pages/super-admin/academics-page';
 import TimetablePage from '../pages/super-admin/timetable-page';
 import AiAnalyticsPage from '../pages/super-admin/ai-analytics-page';
 import SystemPage from '../pages/super-admin/system-page';
+import AuditLogsPage from '../pages/super-admin/audit-logs-page';
 import TeacherDashboard from '../pages/teacher/teacher-dashboard';
 import TeacherClassesPage from '../pages/teacher/teacher-classes-page';
 import TeacherAttendancePage from '../pages/teacher/teacher-attendance-page';
@@ -69,6 +70,7 @@ export default function AppRoutes() {
         <Route path="timetable" element={<TimetablePage />} />
         <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="system" element={<SystemPage />} />
+        <Route path="audit-logs" element={<AuditLogsPage />} />
       </Route>
 
       {/* Teacher / Faculty Portal */}

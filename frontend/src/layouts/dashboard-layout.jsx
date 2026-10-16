@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 import { useThemeStore } from '../store/theme.store';
@@ -23,17 +23,36 @@ import {
   Bell,
   ChevronRight,
   ShieldAlert,
+  ShieldCheck,
+  Megaphone,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import CommandPalette from '../components/common/command-palette';
+import NotificationsPopover from '../components/common/notifications-popover';
+import AnnouncementsModal from '../components/common/announcements-modal';
 
 export default function DashboardLayout({ portalType = 'admin' }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isAnnouncementsModalOpen, setIsAnnouncementsModalOpen] = useState(false);
 
   const { user, logout } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Listen for Ctrl+K or Cmd+K
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -52,6 +71,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Timetable Scheduling', path: '/admin/timetable', icon: Calendar },
         { label: 'AI Risk Intelligence', path: '/admin/ai-analytics', icon: Sparkles, badge: 'AI' },
         { label: 'System & Metrics', path: '/admin/system', icon: Settings },
+        { label: 'Audit & Compliance Logs', path: '/admin/audit-logs', icon: ShieldCheck },
       ];
     }
     if (portalType === 'teacher') {
@@ -227,22 +247,26 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
           {/* Right Header Utilities */}
           <div className="flex items-center gap-3">
-            <div className="relative">
+            <button
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="relative flex items-center pl-9 pr-3 py-1.5 rounded-xl bg-card border border-border text-xs text-muted-foreground hover:border-primary/40 focus:ring-2 focus:ring-primary/20 outline-none w-56 transition-all text-left cursor-pointer"
+            >
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search portal (Ctrl+K)..."
-                className="pl-9 pr-4 py-1.5 rounded-xl bg-card border border-border text-xs focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none w-56 transition-all"
-              />
-            </div>
+              <span className="truncate">Search portal...</span>
+              <kbd className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-mono bg-muted text-muted-foreground border border-border">
+                Ctrl+K
+              </kbd>
+            </button>
 
             <button
-              onClick={() => toast.info('No new unread administrative notifications.')}
-              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors relative cursor-pointer"
+              onClick={() => setIsAnnouncementsModalOpen(true)}
+              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors cursor-pointer"
+              title="Campus Announcements"
             >
-              <Bell className="w-4 h-4" />
-              <span className="w-2 h-2 rounded-full bg-emerald-500 absolute top-1.5 right-1.5" />
+              <Megaphone className="w-4 h-4" />
             </button>
+
+            <NotificationsPopover />
 
             <div className="h-6 w-[1px] bg-border mx-1" />
 
@@ -258,6 +282,18 @@ export default function DashboardLayout({ portalType = 'admin' }) {
           <Outlet />
         </main>
       </div>
+
+      {/* Global Command Palette Modal */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+      />
+
+      {/* Campus Announcements Modal */}
+      <AnnouncementsModal
+        isOpen={isAnnouncementsModalOpen}
+        onClose={() => setIsAnnouncementsModalOpen(false)}
+      />
     </div>
   );
 }

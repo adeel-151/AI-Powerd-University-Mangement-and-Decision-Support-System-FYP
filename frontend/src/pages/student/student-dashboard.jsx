@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useAuthStore } from '../../store/auth.store';
 import {
   GraduationCap,
@@ -8,18 +9,20 @@ import {
   FileDown,
   Sparkles,
   CheckCircle,
+  QrCode,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import FeeChallanModal from '../../components/student/fee-challan-modal';
+import AdmitCardModal from '../../components/student/admit-card-modal';
 
 export default function StudentDashboard() {
   const { user } = useAuthStore();
+  const [isChallanModalOpen, setIsChallanModalOpen] = useState(false);
+  const [isAdmitCardModalOpen, setIsAdmitCardModalOpen] = useState(false);
 
-  const handleDownloadChallan = () => {
-    toast.success('Fee Challan PDF generated for Fall 2026!');
-  };
-
-  const handleDownloadTranscript = () => {
-    toast.success('Official Semester Grade Sheet PDF generated!');
+  const studentInfo = {
+    rollNumber: 'BSCS-F22-001',
+    fullName: `${user?.firstName || 'Adeel'} ${user?.lastName || 'Ahmad'}`,
   };
 
   return (
@@ -37,18 +40,18 @@ export default function StudentDashboard() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={handleDownloadChallan}
-            className="px-3 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+            onClick={() => setIsChallanModalOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Fee Challan Slip</span>
+            <span>Fee Challan (3-Copy)</span>
           </button>
           <button
-            onClick={handleDownloadTranscript}
+            onClick={() => setIsAdmitCardModalOpen(true)}
             className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
           >
-            <Award className="w-3.5 h-3.5" />
-            <span>Semester Result Card</span>
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Examination Admit Card</span>
           </button>
         </div>
       </div>
@@ -155,6 +158,20 @@ export default function StudentDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Printable Bank-Grade Fee Challan Modal */}
+      <FeeChallanModal
+        isOpen={isChallanModalOpen}
+        onClose={() => setIsChallanModalOpen(false)}
+        student={studentInfo}
+      />
+
+      {/* Official Examination Admit Card Modal */}
+      <AdmitCardModal
+        isOpen={isAdmitCardModalOpen}
+        onClose={() => setIsAdmitCardModalOpen(false)}
+        student={studentInfo}
+      />
     </div>
   );
 }
