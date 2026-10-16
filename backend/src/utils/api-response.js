@@ -28,24 +28,47 @@ class ApiResponse {
    * Send a paginated JSON response
    * @param {import('express').Response} res
    * @param {Array} items - List of items for current page
-   * @param {Object} pagination - { page, limit, totalItems, totalPages }
-   * @param {number} statusCode
+   * @param {Object} pagination - { page, limit, total, totalItems, totalPages }
+   * @param {string|number} [messageOrStatusCode=StatusCodes.OK]
+   * @param {number} [statusCode=StatusCodes.OK]
    */
-  static paginated(res, items = [], pagination = {}, statusCode = StatusCodes.OK) {
-    return res.status(statusCode).json({
+  static paginated(res, items = [], pagination = {}, messageOrStatusCode = StatusCodes.OK, statusCode = StatusCodes.OK) {
+    let message = 'Items retrieved successfully';
+    let code = StatusCodes.OK;
+
+    if (typeof messageOrStatusCode === 'number') {
+      code = messageOrStatusCode;
+    } else if (typeof messageOrStatusCode === 'string') {
+      message = messageOrStatusCode;
+      if (typeof statusCode === 'number') {
+        code = statusCode;
+      }
+    }
+
+    const total = Number(pagination.total || pagination.totalItems) || items.length;
+    const pageNum = Number(pagination.page) || 1;
+    const limitNum = Number(pagination.limit) || items.length;
+    const totalPagesNum = Number(pagination.totalPages) || (limitNum > 0 ? Math.ceil(total / limitNum) : 1);
+
+    const paginationMeta = {
+      page: pageNum,
+      limit: limitNum,
+      total,
+      totalItems: total,
+      totalPages: totalPagesNum,
+      hasNextPage: pageNum < totalPagesNum,
+      hasPrevPage: pageNum > 1,
+    };
+
+    return res.status(code).json({
       success: true,
+      message,
       data: items,
+      pagination: paginationMeta,
       meta: {
         requestId: res.req?.id || null,
         timestamp: new Date().toISOString(),
-        pagination: {
-          page: Number(pagination.page) || 1,
-          limit: Number(pagination.limit) || items.length,
-          totalItems: Number(pagination.totalItems) || items.length,
-          totalPages: Number(pagination.totalPages) || 1,
-          hasNextPage: (Number(pagination.page) || 1) < (Number(pagination.totalPages) || 1),
-          hasPrevPage: (Number(pagination.page) || 1) > 1,
-        },
+        pagination: paginationMeta,
       },
     });
   }
