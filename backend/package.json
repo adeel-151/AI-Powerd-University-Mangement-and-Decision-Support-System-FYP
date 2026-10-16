@@ -5,7 +5,7 @@
   "description": "UniSmart AI - Node.js + Express.js Backend API",
   "main": "src/server.js",
   "scripts": {
-    "dev": "nodemon src/server.js",
+    "dev": "nodemon",
     "start": "node src/server.js",
     "lint": "eslint src/",
     "test": "jest --coverage",
