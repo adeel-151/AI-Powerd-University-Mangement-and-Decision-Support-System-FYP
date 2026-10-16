@@ -140,7 +140,7 @@ class TeachersService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (teacher.userId !== currentUser.id) {
+      if (String(teacher.userId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only view your own assigned teaching sections.');
       }
     }

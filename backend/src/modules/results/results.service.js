@@ -275,7 +275,7 @@ class ResultsService {
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
       !currentUser.roles.includes(ROLES.TEACHER)
     ) {
-      if (student.userId !== currentUser.id) {
+      if (String(student.userId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only view your own examination results.');
       }
     }

@@ -258,7 +258,7 @@ class AttendanceService {
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
       !currentUser.roles.includes(ROLES.TEACHER)
     ) {
-      if (student.userId !== currentUser.id) {
+      if (String(student.userId) !== String(currentUser.id)) {
         throw new AuthorizationError('You are only authorized to view your own attendance summary.');
       }
     }
