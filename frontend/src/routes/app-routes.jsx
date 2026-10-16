@@ -9,6 +9,8 @@ import AdminDashboard from '../pages/super-admin/admin-dashboard';
 import StudentsPage from '../pages/super-admin/students-page';
 import TeachersPage from '../pages/super-admin/teachers-page';
 import AcademicsPage from '../pages/super-admin/academics-page';
+import TimetablePage from '../pages/super-admin/timetable-page';
+import AiAnalyticsPage from '../pages/super-admin/ai-analytics-page';
 import SystemPage from '../pages/super-admin/system-page';
 import TeacherDashboard from '../pages/teacher/teacher-dashboard';
 import StudentDashboard from '../pages/student/student-dashboard';
@@ -56,8 +58,8 @@ export default function AppRoutes() {
         <Route path="students" element={<StudentsPage />} />
         <Route path="teachers" element={<TeachersPage />} />
         <Route path="academics" element={<AcademicsPage />} />
-        <Route path="timetable" element={<AdminDashboard />} />
-        <Route path="ai-analytics" element={<AdminDashboard />} />
+        <Route path="timetable" element={<TimetablePage />} />
+        <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="system" element={<SystemPage />} />
       </Route>
 
