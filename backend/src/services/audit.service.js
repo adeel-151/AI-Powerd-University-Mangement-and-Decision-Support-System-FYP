@@ -18,21 +18,21 @@ class AuditService {
    * @param {import('express').Request|null} params.req - Express request object for IP and user agent
    * @param {import('pg').PoolClient|null} params.client - Optional transaction client
    */
-  static async log(params = {}) {
+  static async log(options = {}) {
     try {
-      const actorId = params.actorId !== undefined ? params.actorId : (params.userId !== undefined ? params.userId : null);
-      const action = params.action;
-      const entityName = params.entityName || params.resource || 'system';
-      const entityId = params.entityId !== undefined ? params.entityId : (params.resourceId !== undefined ? params.resourceId : null);
-      const oldValues = params.oldValues || null;
-      const newValues = params.newValues || params.details || null;
-      const req = params.req;
-      const client = params.client;
+      const actorId = options.actorId !== undefined ? options.actorId : (options.userId !== undefined ? options.userId : null);
+      const action = options.action;
+      const entityName = options.entityName || options.resource || 'system';
+      const entityId = options.entityId !== undefined ? options.entityId : (options.resourceId !== undefined ? options.resourceId : null);
+      const oldValues = options.oldValues || null;
+      const newValues = options.newValues || options.details || null;
+      const req = options.req;
+      const client = options.client;
 
-      const ipAddress = params.ipAddress || (req
+      const ipAddress = options.ipAddress || (req
         ? req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || null
         : null);
-      const userAgent = params.userAgent || (req ? req.headers['user-agent'] || null : null);
+      const userAgent = options.userAgent || (req ? req.headers['user-agent'] || null : null);
 
       const sql = `
         INSERT INTO audit_logs (
@@ -40,7 +40,7 @@ class AuditService {
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       `;
 
-      const params = [
+      const queryParams = [
         actorId,
         action,
         entityName,
@@ -52,9 +52,9 @@ class AuditService {
       ];
 
       if (client) {
-        await client.query(sql, params);
+        await client.query(sql, queryParams);
       } else {
-        await query(sql, params);
+        await query(sql, queryParams);
       }
     } catch (err) {
       // Audit failure should not crash the primary operational transaction, but must be logged
