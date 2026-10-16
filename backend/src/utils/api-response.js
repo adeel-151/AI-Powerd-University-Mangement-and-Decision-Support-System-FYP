@@ -1,36 +1,81 @@
 const { StatusCodes } = require('http-status-codes');
 
 /**
- * Standard API response envelope
+ * Standard API Response Builder
+ * Strictly complies with UniSmart AI Master Document Section 10.3
  */
 class ApiResponse {
-  static success(res, data = null, message = 'Success', statusCode = StatusCodes.OK, meta = {}) {
-    const response = {
+  /**
+   * Send a successful JSON response
+   * @param {import('express').Response} res
+   * @param {*} data - Payload data
+   * @param {number} statusCode - HTTP status code (default: 200 OK)
+   * @param {Object} meta - Optional additional metadata
+   */
+  static success(res, data = {}, statusCode = StatusCodes.OK, meta = {}) {
+    return res.status(statusCode).json({
       success: true,
+      data,
+      meta: {
+        requestId: res.req?.id || null,
+        timestamp: new Date().toISOString(),
+        ...meta,
+      },
+    });
+  }
+
+  /**
+   * Send a paginated JSON response
+   * @param {import('express').Response} res
+   * @param {Array} items - List of items for current page
+   * @param {Object} pagination - { page, limit, totalItems, totalPages }
+   * @param {number} statusCode
+   */
+  static paginated(res, items = [], pagination = {}, statusCode = StatusCodes.OK) {
+    return res.status(statusCode).json({
+      success: true,
+      data: items,
+      meta: {
+        requestId: res.req?.id || null,
+        timestamp: new Date().toISOString(),
+        pagination: {
+          page: Number(pagination.page) || 1,
+          limit: Number(pagination.limit) || items.length,
+          totalItems: Number(pagination.totalItems) || items.length,
+          totalPages: Number(pagination.totalPages) || 1,
+          hasNextPage: (Number(pagination.page) || 1) < (Number(pagination.totalPages) || 1),
+          hasPrevPage: (Number(pagination.page) || 1) > 1,
+        },
+      },
+    });
+  }
+
+  /**
+   * Send an error response envelope
+   * @param {import('express').Response} res
+   * @param {string} code - Machine-readable error code
+   * @param {string} message - Human-readable explanation
+   * @param {number} statusCode - HTTP status code
+   * @param {Object} details - Additional field errors or debug details
+   */
+  static error(res, code, message, statusCode = StatusCodes.INTERNAL_SERVER_ERROR, details = null) {
+    const errorBody = {
+      code,
       message,
-      ...(data !== null && { data }),
-      ...(Object.keys(meta).length > 0 && { meta }),
-      requestId: res.req?.id,
     };
-    return res.status(statusCode).json(response);
-  }
 
-  static created(res, data, message = 'Created successfully') {
-    return ApiResponse.success(res, data, message, StatusCodes.CREATED);
-  }
+    if (details && Object.keys(details).length > 0) {
+      errorBody.fields = details;
+    }
 
-  static paginated(res, data, pagination, message = 'Success') {
-    return ApiResponse.success(res, data, message, StatusCodes.OK, { pagination });
-  }
-
-  static error(res, message = 'Error', statusCode = StatusCodes.INTERNAL_SERVER_ERROR, errors = null) {
-    const response = {
+    return res.status(statusCode).json({
       success: false,
-      message,
-      ...(errors && { errors }),
-      requestId: res.req?.id,
-    };
-    return res.status(statusCode).json(response);
+      error: errorBody,
+      meta: {
+        requestId: res.req?.id || null,
+        timestamp: new Date().toISOString(),
+      },
+    });
   }
 }
 

@@ -1,21 +1,18 @@
 const express = require('express');
-const { StatusCodes } = require('http-status-codes');
+const healthRoutes = require('./health.routes');
+const authRoutes = require('../../modules/auth/auth.routes');
+const usersRoutes = require('../../modules/users/users.routes');
 
 const router = express.Router();
 
-// Health check for v1
-router.get('/health', (_req, res) => {
-  res.status(StatusCodes.OK).json({
-    success: true,
-    message: 'API v1 is operational',
-    version: 'v1',
-    timestamp: new Date().toISOString(),
-  });
-});
+// System Health
+router.use('/health', healthRoutes);
 
-// TODO: Mount module routes as they are implemented
-// router.use('/auth', authRoutes);
-// router.use('/users', usersRoutes);
+// Authentication & Identity
+router.use('/auth', authRoutes);
+router.use('/users', usersRoutes);
+
+// Subsequent Phase Routes:
 // router.use('/students', studentsRoutes);
 // router.use('/teachers', teachersRoutes);
 // router.use('/faculties', facultiesRoutes);
