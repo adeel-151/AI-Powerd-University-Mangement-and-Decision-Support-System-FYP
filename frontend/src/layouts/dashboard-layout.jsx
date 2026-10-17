@@ -176,42 +176,26 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         `}
       >
         {/* Top Branding (Fixed/Pinned) */}
-        <div className={`shrink-0 flex items-center border-b border-border/60 ${isSidebarOpen ? 'p-4 sm:p-5 justify-between' : 'p-3 justify-center'}`}>
-          {isSidebarOpen ? (
-            <>
-              <div className="flex items-center gap-3 overflow-hidden min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20">
-                  <GraduationCap className="w-6 h-6 shrink-0" />
-                </div>
-                <div className="transition-opacity duration-200 overflow-hidden min-w-0">
-                  <h1 className="font-extrabold text-lg tracking-tight leading-none truncate">
-                    UniSmart <span className="text-gradient-primary">AI</span>
-                  </h1>
-                  <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block">
-                    {roleLabel}
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={toggleSidebar}
-                className="hidden lg:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer shrink-0 ml-1"
-                title="Collapse sidebar (Ctrl+B)"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-              </button>
-            </>
-          ) : (
-            <div className="flex flex-col items-center gap-2">
-              <button
-                onClick={toggleSidebar}
-                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-primary/20 hover:scale-105 transition-all cursor-pointer relative group shrink-0"
-                title="Expand sidebar (Ctrl+B)"
-              >
-                <GraduationCap className="w-6 h-6 group-hover:opacity-0 transition-opacity shrink-0" />
-                <PanelLeftOpen className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-              </button>
+        <div className={`shrink-0 flex items-center border-b border-border/60 ${isSidebarOpen ? 'p-4 sm:p-5' : 'p-3 justify-center'}`}>
+          <NavLink
+            to={`/${portalType}`}
+            className="flex items-center gap-3 overflow-hidden min-w-0 group"
+            title="UniSmart AI Portal Home"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20 group-hover:scale-105 transition-transform">
+              <GraduationCap className="w-6 h-6 shrink-0" />
             </div>
-          )}
+            {isSidebarOpen && (
+              <div className="transition-opacity duration-200 overflow-hidden min-w-0">
+                <h1 className="font-extrabold text-lg tracking-tight leading-none truncate group-hover:text-primary transition-colors">
+                  UniSmart <span className="text-gradient-primary">AI</span>
+                </h1>
+                <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block">
+                  {roleLabel}
+                </span>
+              </div>
+            )}
+          </NavLink>
         </div>
 
         {/* Navigation Links (Independently scrollable with dedicated sidebar scrollbar) */}
