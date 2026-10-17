@@ -131,9 +131,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       : 'Undergraduate Student';
 
   return (
-    <div className="min-h-screen bg-background flex flex-col lg:flex-row text-foreground">
+    <div className="h-screen max-h-screen overflow-hidden bg-background flex flex-col lg:flex-row text-foreground">
       {/* Mobile Header */}
-      <header className="lg:hidden flex items-center justify-between p-4 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-50">
+      <header className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-50">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center text-white">
             <GraduationCap className="w-5 h-5" />
@@ -158,95 +158,102 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         </div>
       </header>
 
-      {/* Sidebar Navigation (Desktop & Mobile Drawer) */}
+      {/* Mobile Drawer Backdrop Overlay */}
+      {isMobileMenuOpen && (
+        <div
+          onClick={() => setIsMobileMenuOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 lg:hidden"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar Navigation (Desktop & Mobile Drawer) - Independently Scrollable */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 bg-card/95 backdrop-blur-xl border-r border-border transition-all duration-300 flex flex-col justify-between overflow-x-hidden
+        className={`fixed inset-y-0 left-0 z-40 bg-card/95 backdrop-blur-xl border-r border-border transition-all duration-300 flex flex-col h-full lg:h-screen lg:max-h-screen overflow-hidden shrink-0
           ${isSidebarOpen ? 'w-64' : 'w-20'}
-          ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-          lg:static lg:h-screen
+          ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'}
+          lg:static
         `}
       >
-        {/* Top Branding */}
-        <div className="overflow-x-hidden">
-          <div className={`flex items-center border-b border-border/60 ${isSidebarOpen ? 'p-4 sm:p-5 justify-between' : 'p-3 justify-center'}`}>
-            {isSidebarOpen ? (
-              <>
-                <div className="flex items-center gap-3 overflow-hidden min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20">
-                    <GraduationCap className="w-6 h-6 shrink-0" />
-                  </div>
-                  <div className="transition-opacity duration-200 overflow-hidden min-w-0">
-                    <h1 className="font-extrabold text-lg tracking-tight leading-none truncate">
-                      UniSmart <span className="text-gradient-primary">AI</span>
-                    </h1>
-                    <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block">
-                      {roleLabel}
-                    </span>
-                  </div>
+        {/* Top Branding (Fixed/Pinned) */}
+        <div className={`shrink-0 flex items-center border-b border-border/60 ${isSidebarOpen ? 'p-4 sm:p-5 justify-between' : 'p-3 justify-center'}`}>
+          {isSidebarOpen ? (
+            <>
+              <div className="flex items-center gap-3 overflow-hidden min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20">
+                  <GraduationCap className="w-6 h-6 shrink-0" />
                 </div>
-                <button
-                  onClick={toggleSidebar}
-                  className="hidden lg:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer shrink-0 ml-1"
-                  title="Collapse sidebar (Ctrl+B)"
-                >
-                  <PanelLeftClose className="w-4 h-4" />
-                </button>
-              </>
-            ) : (
-              <div className="flex flex-col items-center gap-2">
-                <button
-                  onClick={toggleSidebar}
-                  className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-primary/20 hover:scale-105 transition-all cursor-pointer relative group shrink-0"
-                  title="Expand sidebar (Ctrl+B)"
-                >
-                  <GraduationCap className="w-6 h-6 group-hover:opacity-0 transition-opacity shrink-0" />
-                  <PanelLeftOpen className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                </button>
+                <div className="transition-opacity duration-200 overflow-hidden min-w-0">
+                  <h1 className="font-extrabold text-lg tracking-tight leading-none truncate">
+                    UniSmart <span className="text-gradient-primary">AI</span>
+                  </h1>
+                  <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block">
+                    {roleLabel}
+                  </span>
+                </div>
               </div>
-            )}
-          </div>
-
-          {/* Navigation Links */}
-          <nav className={`space-y-1.5 overflow-y-auto overflow-x-hidden max-h-[calc(100vh-230px)] ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  title={!isSidebarOpen ? item.label : undefined}
-                  className={`relative flex items-center rounded-xl text-sm font-medium transition-all group cursor-pointer overflow-hidden
-                    ${isSidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center p-2 mx-auto w-10 h-10'}
-                    ${
-                      isActive
-                        ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                    }
-                  `}
-                >
-                  <Icon className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-110 ${isActive ? 'text-primary-foreground' : 'text-muted-foreground'}`} />
-                  {isSidebarOpen && (
-                    <span className="truncate flex-1">{item.label}</span>
-                  )}
-                  {isSidebarOpen && item.badge && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-accent/20 text-accent border border-accent/30 shrink-0">
-                      {item.badge}
-                    </span>
-                  )}
-                  {!isSidebarOpen && item.badge && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent border-2 border-card" />
-                  )}
-                </NavLink>
-              );
-            })}
-          </nav>
+              <button
+                onClick={toggleSidebar}
+                className="hidden lg:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer shrink-0 ml-1"
+                title="Collapse sidebar (Ctrl+B)"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-2">
+              <button
+                onClick={toggleSidebar}
+                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-primary/20 hover:scale-105 transition-all cursor-pointer relative group shrink-0"
+                title="Expand sidebar (Ctrl+B)"
+              >
+                <GraduationCap className="w-6 h-6 group-hover:opacity-0 transition-opacity shrink-0" />
+                <PanelLeftOpen className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* User Card & Logout Footer */}
-        <div className={`border-t border-border/60 space-y-2 overflow-x-hidden ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
+        {/* Navigation Links (Independently scrollable with dedicated sidebar scrollbar) */}
+        <nav className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden sidebar-scrollbar space-y-1.5 ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                onClick={() => setIsMobileMenuOpen(false)}
+                title={!isSidebarOpen ? item.label : undefined}
+                className={`relative flex items-center rounded-xl text-sm font-medium transition-all group cursor-pointer overflow-hidden
+                  ${isSidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center p-2 mx-auto w-10 h-10'}
+                  ${
+                    isActive
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                  }
+                `}
+              >
+                <Icon className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-110 ${isActive ? 'text-primary-foreground' : 'text-muted-foreground'}`} />
+                {isSidebarOpen && (
+                  <span className="truncate flex-1">{item.label}</span>
+                )}
+                {isSidebarOpen && item.badge && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-accent/20 text-accent border border-accent/30 shrink-0">
+                    {item.badge}
+                  </span>
+                )}
+                {!isSidebarOpen && item.badge && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent border-2 border-card" />
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        {/* User Card & Logout Footer (Fixed/Pinned at bottom) */}
+        <div className={`shrink-0 border-t border-border/60 space-y-2 overflow-x-hidden bg-card/50 ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
           <NavLink
             to={`/${portalType}/profile`}
             className={`flex items-center rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group overflow-hidden ${
@@ -296,10 +303,10 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        {/* Desktop Top Header Bar */}
-        <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card/40 backdrop-blur-md sticky top-0 z-30">
+      {/* Main Content Area - Independently Scrollable */}
+      <div className="flex-1 flex flex-col min-w-0 h-full lg:h-screen lg:max-h-screen overflow-hidden">
+        {/* Desktop Top Header Bar (Fixed / Pinned) */}
+        <header className="shrink-0 hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <button
               onClick={toggleSidebar}
@@ -348,9 +355,11 @@ export default function DashboardLayout({ portalType = 'admin' }) {
           </div>
         </header>
 
-        {/* Page Content Outlet */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-          <Outlet />
+        {/* Page Content Outlet (Independently scrollable with dedicated dashboard scrollbar) */}
+        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden dashboard-scrollbar p-4 sm:p-6 lg:p-8">
+          <div className="max-w-7xl w-full mx-auto space-y-6">
+            <Outlet />
+          </div>
         </main>
       </div>
 

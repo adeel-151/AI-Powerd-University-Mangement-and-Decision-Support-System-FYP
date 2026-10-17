@@ -132,6 +132,54 @@
   background: hsl(var(--muted-foreground) / 0.5);
 }
 
+/* Dedicated Sidebar Independent Scrollbar */
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+  border-radius: 9999px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.6);
+}
+
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.25) transparent;
+}
+
+/* Dedicated Main Dashboard Independent Scrollbar */
+.dashboard-scrollbar::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.dashboard-scrollbar::-webkit-scrollbar-track {
+  background: hsl(var(--muted) / 0.25);
+}
+
+.dashboard-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.35);
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--border) / 0.4);
+}
+
+.dashboard-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.7);
+}
+
+.dashboard-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.35) hsl(var(--muted) / 0.25);
+}
+
 /* Official University Document Print Styles (Fee Challan & Admit Card) */
 @media print {
   nav,
