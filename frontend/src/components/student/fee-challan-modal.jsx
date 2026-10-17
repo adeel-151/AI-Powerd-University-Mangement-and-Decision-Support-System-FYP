@@ -267,11 +267,13 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Program:</span>
-                      <span className="text-slate-800 font-medium">BS Computer Science</span>
+                      <span className="text-slate-800 font-medium">{student?.programName || 'BS Computer Science'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Semester:</span>
-                      <span className="text-slate-800 font-medium">Semester 5 (Fall 2026)</span>
+                      <span className="text-slate-800 font-medium">
+                        {student?.currentSemester ? `Semester ${student.currentSemester} (Fall 2026)` : 'Semester 5 (Fall 2026)'}
+                      </span>
                     </div>
                   </div>
                 </div>

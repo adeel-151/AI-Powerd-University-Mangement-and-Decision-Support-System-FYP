@@ -16,7 +16,7 @@ import { printElementById } from '../../lib/print-document';
 export default function AdmitCardModal({ isOpen, onClose, student }) {
   if (!isOpen) return null;
 
-  const examSchedule = [
+  const defaultSchedule = [
     {
       code: 'CS-202',
       title: 'Database Systems',
@@ -54,6 +54,18 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
       seat: 'Seat 42',
     },
   ];
+
+  const examSchedule = Array.isArray(student?.enrolledCourses) && student.enrolledCourses.length > 0
+    ? student.enrolledCourses.map((c, idx) => ({
+        code: c.courseCode || c.code || `CS-${300 + idx}`,
+        title: c.courseTitle || c.title || c.courseName || 'Course Paper',
+        date: ['10-NOV-2026', '13-NOV-2026', '17-NOV-2026', '20-NOV-2026', '24-NOV-2026'][idx % 5],
+        day: ['Monday', 'Thursday', 'Tuesday', 'Friday', 'Tuesday'][idx % 5],
+        time: idx % 2 === 0 ? '09:00 AM - 12:00 PM' : '01:30 PM - 04:30 PM',
+        hall: idx % 2 === 0 ? 'Examination Hall A' : 'Examination Hall B',
+        seat: `Seat ${(idx + 1) * 14}`,
+      }))
+    : defaultSchedule;
 
   const handlePrint = () => {
     printElementById('printable-admit-card-slip', 'UniSmart_AI_Admit_Card_Fall_2026');
@@ -141,7 +153,7 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-semibold">Registration No:</span>
                   <span className="font-mono font-bold text-slate-900 text-sm">
-                    2022-USAI-00142
+                    {student?.registrationNo || student?.registrationNumber || '2022-USAI-00142'}
                   </span>
                 </div>
 
@@ -154,19 +166,31 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
 
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-semibold">Degree Program:</span>
-                  <span className="font-semibold text-slate-800">BS Computer Science</span>
+                  <span className="font-semibold text-slate-800">{student?.programName || 'BS Computer Science'}</span>
                 </div>
 
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-semibold">Current Semester:</span>
-                  <span className="font-semibold text-slate-800">Semester 5 (Regular)</span>
+                  <span className="font-semibold text-slate-800">
+                    {student?.currentSemester ? `Semester ${student.currentSemester} (Regular)` : 'Semester 5 (Regular)'}
+                  </span>
                 </div>
 
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-semibold">Exam Clearance:</span>
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 91.4% (Approved)
-                  </span>
+                  {student?.attendancePercentage !== undefined ? (
+                    <span className={`inline-flex items-center gap-1 font-bold text-[11px] ${
+                      Number(student.attendancePercentage) >= 75 ? 'text-emerald-700' : 'text-amber-700'
+                    }`}>
+                      <CheckCircle2 className={`w-3.5 h-3.5 ${
+                        Number(student.attendancePercentage) >= 75 ? 'text-emerald-600' : 'text-amber-600'
+                      }`} /> {student.attendancePercentage}% ({Number(student.attendancePercentage) >= 75 ? 'Approved' : 'Warning'})
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 91.4% (Approved)
+                    </span>
+                  )}
                 </div>
 
                 <div className="col-span-2 sm:col-span-3 pt-2 border-t border-slate-200">

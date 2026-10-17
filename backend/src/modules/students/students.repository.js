@@ -132,7 +132,7 @@ class StudentsRepository {
         p.name AS "programName",
         p.code AS "programCode",
         p.total_semesters AS "programTotalSemesters",
-        p.total_credits AS "programTotalCredits",
+        p.total_credit_hours AS "programTotalCredits",
         d.id AS "departmentId",
         d.name AS "departmentName",
         d.code AS "departmentCode",
