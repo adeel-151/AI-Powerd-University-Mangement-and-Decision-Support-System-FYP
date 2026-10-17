@@ -2,19 +2,51 @@ const TimetableRepository = require('./timetable.repository');
 const SectionsRepository = require('../university/sections/sections.repository');
 const RoomsRepository = require('../university/rooms/rooms.repository');
 const StudentsRepository = require('../students/students.repository');
+const TeachersRepository = require('../teachers/teachers.repository');
 const AuditService = require('../../services/audit.service');
 const { NotFoundError, ConflictError, ValidationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
 class TimetableService {
-  static async listSlots(query) {
+  static async listSlots(query, currentUser) {
+    let studentId = query.studentId;
+    let teacherId = query.teacherId;
+
+    // If authenticated user is a student, automatically enforce their own student profile ID
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.TEACHER)
+    ) {
+      const studentProfile = await StudentsRepository.findByUserId(currentUser.id);
+      if (studentProfile) {
+        studentId = studentProfile.id;
+      }
+    }
+
+    // If authenticated user is a teacher, automatically enforce their own teacher profile ID
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      const teacherProfile = await TeachersRepository.findByUserId(currentUser.id);
+      if (teacherProfile) {
+        teacherId = teacherProfile.id;
+      }
+    }
+
     return TimetableRepository.listSlots({
       sectionId: query.sectionId,
       roomId: query.roomId,
-      teacherId: query.teacherId,
+      teacherId,
       dayOfWeek: query.dayOfWeek,
       departmentId: query.departmentId,
       sessionId: query.sessionId,
+      studentId,
     });
   }
 

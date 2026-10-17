@@ -36,6 +36,7 @@ const queryTimetableSchema = Joi.object({
   sectionId: Joi.number().integer().positive(),
   roomId: Joi.number().integer().positive(),
   teacherId: Joi.number().integer().positive(),
+  studentId: Joi.number().integer().positive(),
   dayOfWeek: Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'),
   departmentId: Joi.number().integer().positive(),
   sessionId: Joi.number().integer().positive(),

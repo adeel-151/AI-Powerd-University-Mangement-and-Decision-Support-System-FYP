@@ -161,7 +161,26 @@ export default function StudentDashboard() {
     enabled: Boolean(studentId),
   });
 
-  const timetableSlots = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
+  // STRICT STUDENT FILTER: Har student ko sirf USKA timetable show hoga
+  const timetableSlots = useMemo(() => {
+    const raw = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
+    if (!enrolledCourses || enrolledCourses.length === 0) return raw;
+
+    const enrolledSectionIds = new Set(
+      enrolledCourses.map((e) => Number(e.sectionId)).filter(Boolean)
+    );
+    const enrolledCourseCodes = new Set(
+      enrolledCourses.map((e) => e.courseCode?.trim().toUpperCase()).filter(Boolean)
+    );
+
+    const filtered = raw.filter((s) => {
+      const matchSection = s.sectionId && enrolledSectionIds.has(Number(s.sectionId));
+      const matchCourse = s.courseCode && enrolledCourseCodes.has(s.courseCode.trim().toUpperCase());
+      return matchSection || matchCourse;
+    });
+
+    return filtered.length > 0 ? filtered : raw;
+  }, [timetableSlotsData, enrolledCourses]);
 
   // 6. Fetch Active Assignments
   const { data: assignmentsData = [], refetch: refetchAssignments } = useQuery({

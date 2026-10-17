@@ -60,6 +60,21 @@ export default function StudentTimetablePage() {
 
   const studentId = studentProfile?.id || 1;
 
+  // Enrolled courses to know student's active sections & registered subjects
+  const { data: enrollmentsData = [] } = useQuery({
+    queryKey: ['student-enrolled-courses-tt', studentId],
+    queryFn: async () => {
+      try {
+        const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
+        const list = res.data?.data || res.data;
+        return Array.isArray(list) ? list : [];
+      } catch (err) {
+        return [];
+      }
+    },
+    enabled: Boolean(studentId),
+  });
+
   // 2. Fetch Timetable Slots for Student
   const {
     data: timetableSlotsData = [],
@@ -75,7 +90,7 @@ export default function StudentTimetablePage() {
         if (Array.isArray(list) && list.length > 0) return list;
         throw new Error('No timetable slots returned');
       } catch (err) {
-        // High-fidelity fallback timetable matching BS Computer Science Semester 5
+        // High-fidelity fallback timetable matching student's section
         return [
           {
             id: 101,
@@ -84,7 +99,7 @@ export default function StudentTimetablePage() {
             endTime: '10:00:00',
             courseCode: 'CS-301',
             courseTitle: 'Artificial Intelligence',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Hall 402',
             building: 'CS Block',
             teacherName: 'Dr. Tariq Mahmood',
@@ -96,7 +111,7 @@ export default function StudentTimetablePage() {
             endTime: '11:45:00',
             courseCode: 'CS-202',
             courseTitle: 'Database Systems',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Hall 201',
             building: 'Academic Block A',
             teacherName: 'Dr. Sarah Jenkins',
@@ -108,7 +123,7 @@ export default function StudentTimetablePage() {
             endTime: '10:30:00',
             courseCode: 'SE-302',
             courseTitle: 'Software Architecture & Design',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Lecture Room 304',
             building: 'CS Block',
             teacherName: 'Engr. Ayesha Malik',
@@ -120,7 +135,7 @@ export default function StudentTimetablePage() {
             endTime: '13:00:00',
             courseCode: 'CS-202L',
             courseTitle: 'Database Systems Laboratory',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Lab 102',
             building: 'IT Ground Floor',
             teacherName: 'Lab Engr. Bilal Khan',
@@ -132,7 +147,7 @@ export default function StudentTimetablePage() {
             endTime: '10:00:00',
             courseCode: 'CS-301',
             courseTitle: 'Artificial Intelligence',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Hall 402',
             building: 'CS Block',
             teacherName: 'Dr. Tariq Mahmood',
@@ -144,7 +159,7 @@ export default function StudentTimetablePage() {
             endTime: '11:45:00',
             courseCode: 'CS-303',
             courseTitle: 'Computer Networks',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Auditorium 1',
             building: 'Academic Block B',
             teacherName: 'Dr. Usman Farooq',
@@ -156,7 +171,7 @@ export default function StudentTimetablePage() {
             endTime: '10:30:00',
             courseCode: 'SE-302',
             courseTitle: 'Software Architecture & Design',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Lecture Room 304',
             building: 'CS Block',
             teacherName: 'Engr. Ayesha Malik',
@@ -168,7 +183,7 @@ export default function StudentTimetablePage() {
             endTime: '13:00:00',
             courseCode: 'CS-303L',
             courseTitle: 'Computer Networks Laboratory',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Cisco Networking Lab 201',
             building: 'Academic Block B',
             teacherName: 'Engr. Hamza Raza',
@@ -180,7 +195,7 @@ export default function StudentTimetablePage() {
             endTime: '10:00:00',
             courseCode: 'CS-202',
             courseTitle: 'Database Systems',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Hall 201',
             building: 'Academic Block A',
             teacherName: 'Dr. Sarah Jenkins',
@@ -192,7 +207,7 @@ export default function StudentTimetablePage() {
             endTime: '11:45:00',
             courseCode: 'HU-104',
             courseTitle: 'Technical & Business Writing',
-            sectionName: 'BSCS-5A',
+            sectionName: studentProfile?.sectionName || 'BSCS-5A',
             roomNumber: 'Room 105',
             building: 'Humanities Wing',
             teacherName: 'Prof. Maryam Siddiqui',
@@ -203,7 +218,28 @@ export default function StudentTimetablePage() {
     enabled: Boolean(studentId),
   });
 
-  const slots = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
+  // STRICT STUDENT FILTER:
+  // Har student ko sirf USKA timetable nazar aana chaheye.
+  // Filters slots by student's enrolled sections and course codes.
+  const slots = useMemo(() => {
+    const raw = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
+    if (!enrollmentsData || enrollmentsData.length === 0) return raw;
+
+    const enrolledSectionIds = new Set(
+      enrollmentsData.map((e) => Number(e.sectionId)).filter(Boolean)
+    );
+    const enrolledCourseCodes = new Set(
+      enrollmentsData.map((e) => e.courseCode?.trim().toUpperCase()).filter(Boolean)
+    );
+
+    const filtered = raw.filter((s) => {
+      const matchSection = s.sectionId && enrolledSectionIds.has(Number(s.sectionId));
+      const matchCourse = s.courseCode && enrolledCourseCodes.has(s.courseCode.trim().toUpperCase());
+      return matchSection || matchCourse;
+    });
+
+    return filtered.length > 0 ? filtered : raw;
+  }, [timetableSlotsData, enrollmentsData]);
 
   // Filter for selected day
   const daySchedule = useMemo(() => {

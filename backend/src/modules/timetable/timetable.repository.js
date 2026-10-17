@@ -1,7 +1,7 @@
 const { query } = require('../../database/pool');
 
 class TimetableRepository {
-  static async listSlots({ sectionId, roomId, teacherId, dayOfWeek, departmentId, sessionId } = {}) {
+  static async listSlots({ sectionId, roomId, teacherId, dayOfWeek, departmentId, sessionId, studentId } = {}) {
     let sql = `
       SELECT 
         ts.id,
@@ -31,10 +31,16 @@ class TimetableRepository {
       JOIN rooms r ON r.id = ts.room_id
       LEFT JOIN teachers t ON t.id = sec.teacher_id
       LEFT JOIN users u ON u.id = t.user_id
-      WHERE 1=1
     `;
     const params = [];
     let paramIndex = 1;
+
+    if (studentId) {
+      sql += ` JOIN enrollments e ON e.section_id = sec.id AND e.student_id = $${paramIndex++} AND e.status = 'enrolled'`;
+      params.push(studentId);
+    }
+
+    sql += ` WHERE 1=1`;
 
     if (sectionId) {
       sql += ` AND ts.section_id = $${paramIndex++}`;

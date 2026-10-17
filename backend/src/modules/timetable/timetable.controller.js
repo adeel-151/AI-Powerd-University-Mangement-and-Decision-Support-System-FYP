@@ -4,7 +4,7 @@ const asyncHandler = require('../../utils/async-handler');
 
 class TimetableController {
   static listSlots = asyncHandler(async (req, res) => {
-    const slots = await TimetableService.listSlots(req.query);
+    const slots = await TimetableService.listSlots(req.query, req.user);
     return ApiResponse.success(res, slots, 'Timetable slots retrieved successfully');
   });
 

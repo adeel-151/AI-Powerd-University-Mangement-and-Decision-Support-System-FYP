@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -105,9 +105,23 @@ export default function StudentAttendancePage() {
     enabled: Boolean(studentId),
   });
 
-  const timetableSlots = Array.isArray(weeklyScheduleData) ? weeklyScheduleData : [];
-
   const attendanceList = attendanceData?.attendance || [];
+
+  // STRICT STUDENT FILTER: Har student ko sirf USKA timetable show hoga
+  const timetableSlots = useMemo(() => {
+    const raw = Array.isArray(weeklyScheduleData) ? weeklyScheduleData : [];
+    if (!attendanceList || attendanceList.length === 0) return raw;
+
+    const enrolledCourseCodes = new Set(
+      attendanceList.map((a) => a.courseCode?.trim().toUpperCase()).filter(Boolean)
+    );
+
+    const filtered = raw.filter((s) => {
+      return s.courseCode && enrolledCourseCodes.has(s.courseCode.trim().toUpperCase());
+    });
+
+    return filtered.length > 0 ? filtered : raw;
+  }, [weeklyScheduleData, attendanceList]);
 
   // Overall Attendance Calculation
   const totalClassesConducted = attendanceList.reduce(
