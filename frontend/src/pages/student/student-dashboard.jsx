@@ -48,15 +48,11 @@ export default function StudentDashboard() {
   const [isAdmitCardModalOpen, setIsAdmitCardModalOpen] = useState(false);
   const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
 
-  // Day filter for timetable preview (default to today)
+  // Current day of week
   const currentDayName = useMemo(() => {
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     return days[new Date().getDay()];
   }, []);
-
-  const [selectedDay, setSelectedDay] = useState(
-    ['saturday', 'sunday'].includes(currentDayName) ? 'monday' : currentDayName
-  );
 
   // 1. Fetch Student Profile
   const {
@@ -267,12 +263,12 @@ export default function StudentDashboard() {
     };
   }, [numericCgpa]);
 
-  // Filter Timetable for Selected Day
-  const filteredSchedule = useMemo(() => {
+  // Today's classes count
+  const todayClassesCount = useMemo(() => {
     return timetableSlots.filter(
-      (slot) => slot.dayOfWeek?.toLowerCase() === selectedDay.toLowerCase()
-    );
-  }, [timetableSlots, selectedDay]);
+      (slot) => slot.dayOfWeek?.toLowerCase() === currentDayName.toLowerCase()
+    ).length;
+  }, [timetableSlots, currentDayName]);
 
   // Quick Refresh Handler
   const handleRefreshAll = () => {
@@ -592,96 +588,35 @@ export default function StudentDashboard() {
       </div>
 
       {/* ================================================================= */}
-      {/* SECTION 4: TODAY'S LECTURE TIMETABLE (Interactive Day Switcher)    */}
+      {/* SECTION 4: CLASSROOM TIMETABLE & LECTURE SCHEDULE (Compact Gateway) */}
       {/* ================================================================= */}
-      <div className="bento-card p-6 sm:p-7 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-border/80">
-          <div>
-            <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-primary" />
-              <h2 className="font-extrabold text-lg tracking-tight text-foreground">
-                Classroom Timetable & Weekly Schedule
-              </h2>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Select a weekday to view scheduled lectures, room numbers, and faculty allocations.
-            </p>
+      <div className="bento-card p-5 sm:p-6 bg-card/80 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Clock className="w-6 h-6" />
           </div>
-
-          {/* Day Selector Pill Tabs */}
-          <div className="flex items-center p-1 rounded-2xl bg-muted/60 border border-border text-xs font-semibold self-start sm:self-auto">
-            {['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].map((day) => {
-              const isActive = selectedDay.toLowerCase() === day;
-              const isToday = currentDayName.toLowerCase() === day;
-
-              return (
-                <button
-                  key={day}
-                  onClick={() => setSelectedDay(day)}
-                  className={`px-3 py-1.5 rounded-xl transition-all capitalize cursor-pointer text-center ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground font-bold shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <span>{day.slice(0, 3)}</span>
-                  {isToday && <span className="ml-1 text-[9px] text-amber-300 font-bold">●</span>}
-                </button>
-              );
-            })}
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <h3 className="font-extrabold text-base text-foreground">
+                Classroom Timetable & Weekly Schedule
+              </h3>
+              <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 capitalize">
+                {currentDayName} • {todayClassesCount} Lectures Today
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Detailed daily lecture matrix, classroom allocations, and laboratory sessions are organized on the dedicated Timetable page.
+            </p>
           </div>
         </div>
 
-        {/* Timetable Slots for Selected Day */}
-        {isLoadingTimetable ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-28 rounded-2xl bg-card border border-border animate-pulse" />
-            ))}
-          </div>
-        ) : filteredSchedule.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-muted/20 border border-dashed border-border space-y-2">
-            <Calendar className="w-8 h-8 text-muted-foreground mx-auto" />
-            <h4 className="text-sm font-bold text-foreground capitalize">
-              No Lectures Scheduled on {selectedDay}
-            </h4>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              No active classes for your section today. Take this opportunity for self-study, lab practice, or coursework revision.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredSchedule.map((slot, index) => (
-              <div
-                key={slot.id || index}
-                className="p-4 rounded-2xl bg-card border border-border/80 hover:border-primary/40 transition-all space-y-3 shadow-xs group flex flex-col justify-between"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
-                      {slot.startTime?.slice(0, 5)} - {slot.endTime?.slice(0, 5)}
-                    </span>
-                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
-                      {slot.sectionName || 'BSCS-5A'}
-                    </span>
-                  </div>
-
-                  <h4 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors leading-snug">
-                    {slot.courseCode}: {slot.courseTitle}
-                  </h4>
-                </div>
-
-                <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1.5 font-mono text-foreground font-medium">
-                    <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span>{slot.roomNumber} ({slot.building})</span>
-                  </span>
-                  <span className="truncate max-w-[120px] text-right">{slot.teacherName}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <button
+          onClick={() => navigate('/student/timetable')}
+          className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 shrink-0 transition-all cursor-pointer self-start sm:self-auto"
+        >
+          <span>Open Full Timetable ({timetableSlots.length} Slots)</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* ================================================================= */}
@@ -927,7 +862,18 @@ export default function StudentDashboard() {
       {/* ================================================================= */}
       {/* SECTION 7: FAST NAVIGATION FOOTER SHORTCUTS                       */}
       {/* ================================================================= */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
+        <button
+          onClick={() => navigate('/student/timetable')}
+          className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs"
+        >
+          <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 w-fit mb-2 group-hover:scale-105 transition-transform">
+            <Calendar className="w-4 h-4" />
+          </div>
+          <div className="text-xs font-bold text-foreground">Class Timetable</div>
+          <div className="text-[10px] text-muted-foreground">Weekly schedule & rooms</div>
+        </button>
+
         <button
           onClick={() => navigate('/student/courses')}
           className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs"
@@ -963,7 +909,7 @@ export default function StudentDashboard() {
 
         <button
           onClick={() => navigate('/student/complaints')}
-          className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs"
+          className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs col-span-2 sm:col-span-1"
         >
           <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 w-fit mb-2 group-hover:scale-105 transition-transform">
             <HelpCircle className="w-4 h-4" />

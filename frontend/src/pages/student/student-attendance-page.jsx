@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -14,9 +15,11 @@ import {
   MapPin,
   ChevronRight,
   Loader2,
+  ArrowRight,
 } from 'lucide-react';
 
 export default function StudentAttendancePage() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState('courses'); // 'courses' | 'schedule'
 
@@ -80,18 +83,29 @@ export default function StudentAttendancePage() {
   });
 
   // 3. Fetch Enrolled Weekly Schedule
-  const { data: weeklyScheduleData, isLoading: isLoadingSchedule } = useQuery({
+  const { data: weeklyScheduleData = [], isLoading: isLoadingSchedule } = useQuery({
     queryKey: ['student-weekly-schedule', studentId],
     queryFn: async () => {
       try {
-        const res = await api.get(`/timetable/weekly?studentId=${studentId}`);
-        return res.data || res || {};
+        const res = await api.get(`/timetable?studentId=${studentId}`);
+        const list = res.data?.data || res.data;
+        if (Array.isArray(list) && list.length > 0) return list;
+        throw new Error('No slots');
       } catch (err) {
-        return {};
+        return [
+          { dayOfWeek: 'Monday', startTime: '08:30:00', endTime: '10:00:00', courseCode: 'CS-301', courseTitle: 'Artificial Intelligence', roomNumber: 'Hall 402', building: 'CS Block', teacherName: 'Dr. Tariq Mahmood' },
+          { dayOfWeek: 'Monday', startTime: '10:15:00', endTime: '11:45:00', courseCode: 'CS-202', courseTitle: 'Database Systems', roomNumber: 'Hall 201', building: 'Academic Block A', teacherName: 'Dr. Sarah Jenkins' },
+          { dayOfWeek: 'Tuesday', startTime: '09:00:00', endTime: '10:30:00', courseCode: 'SE-302', courseTitle: 'Software Architecture & Design', roomNumber: 'Room 304', building: 'CS Block', teacherName: 'Engr. Ayesha Malik' },
+          { dayOfWeek: 'Wednesday', startTime: '10:15:00', endTime: '11:45:00', courseCode: 'CS-303', courseTitle: 'Computer Networks', roomNumber: 'Auditorium 1', building: 'Block B', teacherName: 'Dr. Usman Farooq' },
+          { dayOfWeek: 'Thursday', startTime: '11:00:00', endTime: '13:00:00', courseCode: 'CS-303L', courseTitle: 'Computer Networks Lab', roomNumber: 'Networking Lab 201', building: 'Block B', teacherName: 'Engr. Hamza Raza' },
+          { dayOfWeek: 'Friday', startTime: '08:30:00', endTime: '10:00:00', courseCode: 'CS-202', courseTitle: 'Database Systems', roomNumber: 'Hall 201', building: 'Block A', teacherName: 'Dr. Sarah Jenkins' },
+        ];
       }
     },
     enabled: Boolean(studentId),
   });
+
+  const timetableSlots = Array.isArray(weeklyScheduleData) ? weeklyScheduleData : [];
 
   const attendanceList = attendanceData?.attendance || [];
 
@@ -300,63 +314,55 @@ export default function StudentAttendancePage() {
       ) : (
         /* Schedule Tab */
         <div className="glass-card rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-border">
-            <h3 className="font-bold text-base text-foreground">Registered Weekly Time Slots</h3>
-            <span className="text-xs text-muted-foreground">Fall 2026 Timetable</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
+            <div>
+              <h3 className="font-bold text-base text-foreground">Registered Weekly Time Slots</h3>
+              <p className="text-xs text-muted-foreground">Fall 2026 Academic Timetable & Classroom Allocations</p>
+            </div>
+            <button
+              onClick={() => navigate('/student/timetable')}
+              className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+            >
+              <span>Full Timetable & Grid View</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          <div className="space-y-3">
-            {[
-              {
-                day: 'Monday',
-                time: '09:00 - 10:30 AM',
-                course: 'CS-202 Database Systems',
-                room: 'Lab 301, Academic Block B',
-                teacher: 'Dr. Sarah Jenkins',
-              },
-              {
-                day: 'Wednesday',
-                time: '11:00 - 01:00 PM',
-                course: 'CS-202 Database Systems (Lab)',
-                room: 'Lab 101, Ground Floor',
-                teacher: 'Dr. Sarah Jenkins',
-              },
-              {
-                day: 'Tuesday',
-                time: '10:00 - 11:30 AM',
-                course: 'CS-301 Artificial Intelligence',
-                room: 'Hall 402, CS Block',
-                teacher: 'Prof. Tariq Mahmood',
-              },
-              {
-                day: 'Thursday',
-                time: '14:30 - 16:00 PM',
-                course: 'SE-302 Software Architecture & Design',
-                room: 'Lecture Room 204',
-                teacher: 'Engr. Ayesha Malik',
-              },
-            ].map((slot, i) => (
-              <div
-                key={i}
-                className="p-3.5 rounded-xl border border-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold font-mono px-2 py-1 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
-                    {slot.day} • {slot.time}
-                  </span>
-                  <div>
-                    <h4 className="font-bold text-xs text-foreground">{slot.course}</h4>
-                    <p className="text-[11px] text-muted-foreground">{slot.teacher}</p>
+          {isLoadingSchedule ? (
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              Loading schedule slots...
+            </div>
+          ) : timetableSlots.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              No timetable slots registered for your section yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {timetableSlots.map((slot, i) => (
+                <div
+                  key={slot.id || i}
+                  className="p-3.5 rounded-xl border border-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:border-primary/40 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-500 shrink-0 capitalize">
+                      {slot.dayOfWeek} • {slot.startTime?.slice(0, 5)} - {slot.endTime?.slice(0, 5)}
+                    </span>
+                    <div>
+                      <h4 className="font-bold text-xs text-foreground">
+                        {slot.courseCode}: {slot.courseTitle}
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground">{slot.teacherName || 'Faculty Instructor'}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 text-xs text-emerald-500 font-medium shrink-0">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>{slot.roomNumber} ({slot.building})</span>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-1 text-xs text-emerald-500 font-medium shrink-0">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{slot.room}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

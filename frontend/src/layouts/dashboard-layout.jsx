@@ -113,8 +113,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
     // Student portal
     return [
       { label: 'Student Dashboard', path: '/student', icon: LayoutDashboard },
+      { label: 'Class Timetable', path: '/student/timetable', icon: Calendar },
       { label: 'Course Enrollment', path: '/student/courses', icon: BookOpen },
-      { label: 'Attendance & Timetable', path: '/student/attendance', icon: ClipboardCheck },
+      { label: 'Attendance Records', path: '/student/attendance', icon: ClipboardCheck },
       { label: 'Grades & Transcript', path: '/student/results', icon: Award },
       { label: 'Grievance Desk', path: '/student/complaints', icon: HelpCircle },
       { label: 'Profile & Settings', path: '/student/profile', icon: UserCheck },
