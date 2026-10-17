@@ -3,18 +3,16 @@ import {
   Printer,
   X,
   Landmark,
-  CheckCircle2,
+  ShieldCheck,
   AlertCircle,
-  Calendar,
-  CreditCard,
   Copy,
   Check,
   Building2,
   FileText,
-  ShieldCheck,
-  ExternalLink,
+  CreditCard,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { printElementById } from '../../lib/print-document';
 
 export default function FeeChallanModal({ isOpen, onClose, student }) {
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'bank', 'institute', 'student'
@@ -40,21 +38,21 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
     {
       id: 'bank',
       label: 'BANK COPY',
-      tagColor: 'bg-blue-500/10 text-blue-500 dark:text-blue-400 border-blue-500/20',
+      tagBadge: 'bg-blue-100 text-blue-800 border-blue-300',
       note: 'To be retained by receiving bank branch cashier',
       recipient: 'Bank Branch Records',
     },
     {
       id: 'institute',
       label: 'INSTITUTE COPY',
-      tagColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+      tagBadge: 'bg-purple-100 text-purple-800 border-purple-300',
       note: 'To be submitted to Department Accounts Office',
       recipient: 'Treasurer Directorate',
     },
     {
       id: 'student',
       label: 'STUDENT COPY',
-      tagColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+      tagBadge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
       note: 'To be retained by student as permanent payment proof',
       recipient: 'Student Personal Proof',
     },
@@ -71,37 +69,35 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
   };
 
   const handlePrint = () => {
-    window.print();
+    // Print the isolated 3-copy document container
+    printElementById('printable-fee-challan-all', 'UniSmart_AI_Fee_Challan_Fall_2026');
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto">
-      {/* Modal Container */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto">
+      {/* Modal Dialog Container */}
       <div
-        className="glass-card bg-card border border-border/80 rounded-3xl w-full max-w-5xl shadow-2xl relative my-auto flex flex-col max-h-[92vh] overflow-hidden"
+        className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-6xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-32 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* 1. Modal Header & Actions */}
-        <div className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        {/* 1. Modal Top Bar */}
+        <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-gradient-to-tr from-blue-600/15 via-indigo-600/15 to-purple-600/15 text-primary border border-primary/20 shadow-inner">
-              <Landmark className="w-5 h-5 text-primary" />
+            <div className="p-2.5 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner">
+              <Landmark className="w-5 h-5 text-blue-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-foreground tracking-tight">
+                <h3 className="font-extrabold text-lg text-white tracking-tight">
                   Official University Fee Challan
                 </h3>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   <ShieldCheck className="w-3 h-3" />
                   Verified HEC Instrument
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Semester Fall 2026 • 3-Part Bank-Grade Tuition & Examination Voucher
+              <p className="text-xs text-slate-400 mt-0.5">
+                Fall 2026 Semester • 3-Part Official Bank Tuition Voucher
               </p>
             </div>
           </div>
@@ -109,30 +105,30 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
           <div className="flex items-center gap-2.5 self-end sm:self-auto">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-primary/20 transition-all cursor-pointer hover:shadow-primary/30"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer hover:shadow-blue-600/35 active:scale-95"
             >
-              <Printer className="w-3.5 h-3.5" />
+              <Printer className="w-4 h-4" />
               <span>Print Challan (3-Copy)</span>
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer border border-border/50"
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer border border-slate-700/60"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* 2. Interactive Navigation & Telemetry Banner */}
-        <div className="px-4 sm:px-6 py-3 bg-muted/40 border-b border-border/60 flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
-          {/* View Mode Switcher */}
-          <div className="flex items-center p-1 rounded-xl bg-card border border-border shadow-xs">
+        {/* 2. Controls & Fast Telemetry Banner */}
+        <div className="px-4 sm:px-6 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+          {/* View Mode Tabs */}
+          <div className="flex items-center p-1 rounded-xl bg-slate-950 border border-slate-800">
             <button
               onClick={() => setActiveTab('all')}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               3-Copy Overview
@@ -141,8 +137,8 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
               onClick={() => setActiveTab('bank')}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'bank'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               Bank Copy
@@ -151,8 +147,8 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
               onClick={() => setActiveTab('institute')}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'institute'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               Institute Copy
@@ -161,41 +157,42 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
               onClick={() => setActiveTab('student')}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'student'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               Student Copy
             </button>
           </div>
 
-          {/* Quick Details Badges */}
+          {/* Quick Badges */}
           <div className="flex items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border/70 text-muted-foreground">
-              <span>Challan:</span>
-              <strong className="text-foreground font-mono">{challanNo}</strong>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+              <span className="text-slate-400">Challan:</span>
+              <strong className="text-white font-mono">{challanNo}</strong>
               <button
                 onClick={handleCopyChallan}
-                className="hover:text-primary transition-colors cursor-pointer ml-0.5"
-                title="Copy Challan Number"
+                className="hover:text-blue-400 transition-colors cursor-pointer ml-1"
+                title="Copy Challan"
               >
-                {hasCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                {hasCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 font-medium">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 font-semibold">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>Due: {dueDate}</span>
             </div>
 
-            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold">
-              <span>Payable: PKR {totalAmount.toLocaleString()}</span>
+            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-bold">
+              <span>Total: PKR {totalAmount.toLocaleString()}</span>
             </div>
           </div>
         </div>
 
-        {/* 3. Printable Challan Slips Content Area */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4 print-only-container">
+        {/* 3. Document Paper Canvas (Clean Crisp Solid White Background!) */}
+        <div className="p-4 sm:p-6 bg-slate-200/90 dark:bg-slate-950 overflow-y-auto">
+          {/* Visible Document Grid (Screen View) */}
           <div
             className={`grid gap-4 ${
               activeTab === 'all'
@@ -206,136 +203,132 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
             {filteredCopies.map((copy) => (
               <div
                 key={copy.id}
-                className="bento-card bg-card/95 border border-border/90 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4 relative overflow-hidden shadow-xs hover:border-primary/40 transition-all"
+                className="bg-white text-slate-900 border border-slate-300 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-col justify-between space-y-3.5 relative select-text"
               >
-                {/* Decorative Top Accent Stripe */}
-                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500" />
+                {/* Top Colored Copy Header Badge */}
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${copy.tagBadge}`}
+                  >
+                    {copy.label}
+                  </span>
+                  <span className="text-[10px] text-slate-600 font-mono font-bold">
+                    1Bill ID: {consumerId}
+                  </span>
+                </div>
 
-                {/* Slip Header */}
-                <div className="text-center pb-3 border-b border-border/80 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md border ${copy.tagColor}`}
-                    >
-                      {copy.label}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      1Bill ID: {consumerId}
-                    </span>
-                  </div>
-
-                  <div className="pt-1">
-                    <h4 className="font-extrabold text-sm text-foreground tracking-tight">
-                      UNISMART AI UNIVERSITY
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground">
-                      Directorate of Finance & Accounts • Main Campus
-                    </p>
-                  </div>
-
-                  <div className="p-1.5 rounded-xl bg-muted/50 border border-border/60 text-[11px] space-y-0.5 text-foreground">
-                    <div className="font-bold text-primary">
+                {/* University Brand Header */}
+                <div className="text-center space-y-1">
+                  <h4 className="font-extrabold text-sm text-slate-900 tracking-tight uppercase">
+                    UniSmart AI University
+                  </h4>
+                  <p className="text-[10px] text-slate-600 font-medium">
+                    Directorate of Finance & Accounts • Main Campus, Islamabad
+                  </p>
+                  <div className="p-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[10px] text-slate-800 space-y-0.5 mt-1">
+                    <div className="font-bold text-blue-900">
                       HABIB BANK LIMITED / ALLIED BANK / MEEZAN BANK
                     </div>
-                    <div className="text-muted-foreground text-[10px]">
-                      A/C Title: UniSmart University Fee Collection • A/C: <span className="font-mono font-semibold text-foreground">0142-79018420-03</span>
+                    <div className="text-slate-600 text-[9px]">
+                      A/C Title: UniSmart University Fee • A/C: <span className="font-mono font-bold text-slate-900">0142-79018420-03</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Student Particulars Table */}
-                <div className="space-y-1.5 text-xs border-b border-border/80 pb-3">
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+                <div className="border border-slate-200 rounded-lg p-2.5 bg-slate-50 text-[11px] space-y-1">
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                     <div>
-                      <span className="text-muted-foreground block text-[10px]">Challan No:</span>
-                      <span className="font-mono font-bold text-primary">{challanNo}</span>
+                      <span className="text-slate-500 text-[10px] block">Challan No:</span>
+                      <span className="font-mono font-bold text-blue-700">{challanNo}</span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground block text-[10px]">Due Date:</span>
-                      <span className="font-bold text-rose-500">{dueDate}</span>
+                      <span className="text-slate-500 text-[10px] block">Due Date:</span>
+                      <span className="font-bold text-rose-600">{dueDate}</span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground block text-[10px]">Issue Date:</span>
-                      <span className="text-foreground font-medium">{issueDate}</span>
+                      <span className="text-slate-500 text-[10px] block">Issue Date:</span>
+                      <span className="text-slate-800 font-medium">{issueDate}</span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground block text-[10px]">Roll Number:</span>
-                      <span className="font-mono font-bold text-foreground">
+                      <span className="text-slate-500 text-[10px] block">Roll Number:</span>
+                      <span className="font-mono font-bold text-slate-900">
                         {student?.rollNumber || 'BSCS-F22-001'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="pt-1.5 border-t border-border/50 text-[11px] space-y-0.5">
+                  <div className="pt-1.5 border-t border-slate-200 space-y-0.5">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Student Name:</span>
-                      <span className="font-bold text-foreground">
+                      <span className="text-slate-500">Student Name:</span>
+                      <span className="font-bold text-slate-900">
                         {student?.fullName || 'Adeel Ahmad'}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Program:</span>
-                      <span className="text-foreground">BS Computer Science</span>
+                      <span className="text-slate-500">Program:</span>
+                      <span className="text-slate-800 font-medium">BS Computer Science</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Semester:</span>
-                      <span className="text-foreground">Semester 5 (Fall 2026)</span>
+                      <span className="text-slate-500">Semester:</span>
+                      <span className="text-slate-800 font-medium">Semester 5 (Fall 2026)</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Fee Particulars Table */}
-                <div className="space-y-2 text-xs flex-1">
-                  <div className="font-semibold text-muted-foreground flex justify-between text-[11px] uppercase tracking-wider border-b border-border/60 pb-1">
-                    <span>Fee Particulars</span>
+                <div className="space-y-1.5 text-[11px]">
+                  <div className="font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded flex justify-between uppercase text-[10px] border border-slate-200">
+                    <span>Particulars</span>
                     <span>Amount (PKR)</span>
                   </div>
 
-                  <div className="space-y-1 text-[11px]">
+                  <div className="space-y-1 px-1">
                     {feeItems.map((item, fIdx) => (
-                      <div key={fIdx} className="flex justify-between text-muted-foreground">
-                        <span className="truncate pr-2">{item.desc}</span>
-                        <span className="font-mono text-foreground font-medium shrink-0">
+                      <div key={fIdx} className="flex justify-between text-slate-700">
+                        <span className="truncate pr-1">{item.desc}</span>
+                        <span className="font-mono text-slate-900 font-semibold shrink-0">
                           {item.amount.toLocaleString()}
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  <div className="pt-2 border-t border-border flex items-center justify-between text-xs font-bold text-foreground">
+                  {/* Total Amount Box */}
+                  <div className="p-2 rounded-lg bg-blue-50 border border-blue-200 flex justify-between items-center text-xs font-bold text-slate-900">
                     <span>Total Amount Payable:</span>
-                    <span className="text-sm font-extrabold text-primary font-mono">
+                    <span className="text-sm font-extrabold text-blue-700 font-mono">
                       PKR {totalAmount.toLocaleString()}
                     </span>
                   </div>
 
-                  <div className="text-[10px] text-muted-foreground italic">
-                    Amount in words: Eighty-Five Thousand Rupees Only
+                  <div className="text-[9px] text-slate-500 italic px-1">
+                    Eighty-Five Thousand Rupees Only
                   </div>
                 </div>
 
                 {/* Barcode & Verification */}
-                <div className="pt-3 border-t border-dashed border-border/80 space-y-3">
-                  <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-muted/40 border border-border/60">
-                    <div className="font-mono tracking-widest text-[11px] text-muted-foreground select-none">
+                <div className="pt-2 border-t border-slate-300 space-y-2">
+                  <div className="flex items-center justify-between px-2 py-1 rounded bg-slate-100 border border-slate-200 text-slate-600">
+                    <span className="font-mono tracking-widest text-xs font-bold select-none text-slate-800">
                       ||| | || |||| | ||| || |||
-                    </div>
-                    <span className="text-[9px] font-mono text-muted-foreground">
-                      AUTOPAY VERIFIED
+                    </span>
+                    <span className="text-[9px] font-mono font-bold text-slate-600">
+                      1LINK / AUTOPAY
                     </span>
                   </div>
 
                   {/* Signatures */}
-                  <div className="grid grid-cols-2 gap-4 text-[10px] text-muted-foreground pt-3">
-                    <div className="border-t border-border pt-1 text-center font-medium">
+                  <div className="grid grid-cols-2 gap-4 text-[9px] text-slate-600 pt-3">
+                    <div className="border-t border-slate-400 pt-0.5 text-center font-semibold">
                       Depositor Signature
                     </div>
-                    <div className="border-t border-border pt-1 text-center font-medium">
+                    <div className="border-t border-slate-400 pt-0.5 text-center font-semibold">
                       Bank Cashier & Stamp
                     </div>
                   </div>
 
-                  <div className="text-[9px] text-center text-muted-foreground leading-tight pt-1">
+                  <div className="text-[9px] text-center text-slate-500 leading-tight pt-1">
                     {copy.note}
                   </div>
                 </div>
@@ -344,15 +337,119 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
           </div>
 
           {/* Institutional Payment Guidance Notice */}
-          <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 text-xs text-muted-foreground flex items-start gap-2.5 no-print">
-            <Building2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <div className="mt-4 p-3.5 rounded-2xl bg-white border border-slate-300 text-xs text-slate-700 flex items-start gap-2.5 shadow-sm no-print">
+            <Building2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
             <div className="space-y-0.5 leading-relaxed text-[11px]">
-              <strong className="text-foreground">Official Banking Instructions:</strong> Fee can be
+              <strong className="text-slate-900 font-bold">Official Payment Instructions:</strong> Fee can be
               deposited across all 1Link ATM machines, Mobile Banking apps using 1Bill Topup
-              Consumer ID <span className="font-mono font-bold text-foreground">{consumerId}</span>,
+              Consumer ID <span className="font-mono font-bold text-slate-900">{consumerId}</span>,
               or at any online branch of HBL, Allied Bank, or Meezan Bank across Pakistan. A late
               surcharge of PKR 200/day applies after {dueDate}.
             </div>
+          </div>
+        </div>
+
+        {/* 4. Dedicated Hidden Full 3-Copy Print Container (Guaranteed 3-Copy Print!) */}
+        <div id="printable-fee-challan-all" className="hidden">
+          <div className="challan-grid-3copy">
+            {copyTypes.map((copy) => (
+              <div
+                key={copy.id}
+                style={{
+                  backgroundColor: '#ffffff',
+                  color: '#0f172a',
+                  border: '1px solid #94a3b8',
+                  borderRadius: '10px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  minHeight: '620px',
+                  fontSize: '11px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                {/* Header */}
+                <div style={{ textAlign: 'center', borderBottom: '1px solid #cbd5e1', paddingBottom: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '9px', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', border: '1px solid #94a3b8' }}>
+                      {copy.label}
+                    </span>
+                    <span style={{ fontSize: '9px', fontFamily: 'monospace' }}>
+                      1Bill ID: {consumerId}
+                    </span>
+                  </div>
+                  <h4 style={{ margin: '4px 0 2px 0', fontSize: '13px', fontWeight: '900', textTransform: 'uppercase' }}>
+                    UNISMART AI UNIVERSITY
+                  </h4>
+                  <p style={{ margin: '0', fontSize: '9px', color: '#475569' }}>
+                    Directorate of Finance & Accounts • Main Campus, Islamabad
+                  </p>
+                  <div style={{ marginTop: '6px', padding: '4px', background: '#f1f5f9', borderRadius: '4px', fontSize: '9px' }}>
+                    <strong>HBL / ALLIED BANK / MEEZAN BANK</strong>
+                    <div>A/C: <span style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>0142-79018420-03</span></div>
+                  </div>
+                </div>
+
+                {/* Particulars */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px', background: '#f8fafc', fontSize: '10px', margin: '8px 0' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', marginBottom: '6px' }}>
+                    <div>Challan No: <strong style={{ color: '#1d4ed8' }}>{challanNo}</strong></div>
+                    <div>Due Date: <strong style={{ color: '#e11d48' }}>{dueDate}</strong></div>
+                    <div>Issue Date: <strong>{issueDate}</strong></div>
+                    <div>Roll No: <strong>{student?.rollNumber || 'BSCS-F22-001'}</strong></div>
+                  </div>
+                  <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '4px' }}>
+                    <div>Student: <strong>{student?.fullName || 'Adeel Ahmad'}</strong></div>
+                    <div>Program: BS Computer Science (Sem 5)</div>
+                  </div>
+                </div>
+
+                {/* Items */}
+                <div style={{ flex: 1, fontSize: '10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                    <thead>
+                      <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1' }}>
+                        <th style={{ padding: '4px' }}>Particulars</th>
+                        <th style={{ padding: '4px', textAlign: 'right' }}>Amount (PKR)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {feeItems.map((item, idx) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '4px' }}>{item.desc}</td>
+                          <td style={{ padding: '4px', textAlign: 'right', fontFamily: 'monospace' }}>{item.amount.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div style={{ marginTop: '8px', padding: '6px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', fontSize: '11px' }}>
+                    <span>Total Amount Payable:</span>
+                    <span style={{ color: '#1d4ed8', fontFamily: 'monospace' }}>PKR {totalAmount.toLocaleString()}</span>
+                  </div>
+                  <div style={{ fontSize: '8px', color: '#64748b', fontStyle: 'italic', marginTop: '2px' }}>
+                    Eighty-Five Thousand Rupees Only
+                  </div>
+                </div>
+
+                {/* Footer & Signatures */}
+                <div style={{ borderTop: '1px dashed #94a3b8', paddingTop: '8px', marginTop: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', marginBottom: '12px' }}>
+                    <span>Barcode: ||| | || |||| | ||| ||</span>
+                    <span>1LINK VERIFIED</span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', textAlign: 'center', fontSize: '8px', color: '#475569' }}>
+                    <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '2px' }}>Depositor Signature</div>
+                    <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '2px' }}>Bank Cashier & Stamp</div>
+                  </div>
+                  <div style={{ fontSize: '7.5px', textAlign: 'center', color: '#64748b', marginTop: '6px' }}>
+                    {copy.note}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
