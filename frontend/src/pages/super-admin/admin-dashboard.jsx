@@ -86,40 +86,42 @@ export default function AdminDashboard() {
   });
 
   // 4. Live Attendance Risk Cohort (< 75% attendance)
-  const { data: attendanceRiskData, refetch: refetchRisk } = useQuery({
+  const { data: attendanceRiskData = [], refetch: refetchRisk } = useQuery({
     queryKey: ['admin-attendance-risk'],
     queryFn: async () => {
       const res = await api.get('/analytics/attendance-risk?limit=3');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || []);
+      const list = res.data?.data || res.data;
+      return Array.isArray(list) ? list : [];
     },
   });
 
   // 5. Live Students for Academic Standing & CGPA Monitoring
-  const { data: studentsData } = useQuery({
+  const { data: studentsData = [] } = useQuery({
     queryKey: ['admin-students-directory-quick'],
     queryFn: async () => {
       const res = await api.get('/students?limit=20');
-      return res.data || [];
+      const list = res.data?.data || res.data;
+      return Array.isArray(list) ? list : [];
     },
   });
 
   // 6. Live Pending Profile Change Requests
-  const { data: pendingRequestsData, refetch: refetchRequests } = useQuery({
+  const { data: pendingRequestsData = [], refetch: refetchRequests } = useQuery({
     queryKey: ['admin-pending-change-requests-count'],
     queryFn: async () => {
       const res = await api.get('/profile/requests?status=pending');
-      const data = res.data?.data || res.data;
-      return Array.isArray(data) ? data : [];
+      const list = res.data?.data || res.data;
+      return Array.isArray(list) ? list : [];
     },
   });
 
   // 7. Live Recent Audit Stream
-  const { data: recentAuditData, refetch: refetchAudit } = useQuery({
+  const { data: recentAuditData = [], refetch: refetchAudit } = useQuery({
     queryKey: ['admin-recent-audit-logs'],
     queryFn: async () => {
       const res = await api.get('/audit-logs?limit=5');
-      const data = res.data?.data || res.data;
-      return Array.isArray(data) ? data : [];
+      const list = res.data?.data || res.data;
+      return Array.isArray(list) ? list : [];
     },
     refetchInterval: 20000,
   });
@@ -153,6 +155,12 @@ export default function AdminDashboard() {
     }
   };
 
+  // Safe normalized array references
+  const recentAudit = Array.isArray(recentAuditData) ? recentAuditData : [];
+  const attendanceRisk = Array.isArray(attendanceRiskData) ? attendanceRiskData : [];
+  const pendingRequests = Array.isArray(pendingRequestsData) ? pendingRequestsData : [];
+  const pendingRequestsCount = pendingRequests.length;
+
   // Compute live values with fallback baselines
   const activeStudents = overviewData?.activeStudentsCount ?? 3;
   const activeFaculty = overviewData?.activeFacultyCount ?? 2;
@@ -160,7 +168,6 @@ export default function AdminDashboard() {
   const totalPrograms = overviewData?.totalProgramsCount ?? 2;
   const avgCgpa = overviewData?.averageInstitutionalCgpa ?? '3.41';
   const openGrievances = overviewData?.openGrievancesCount ?? 2;
-  const pendingRequestsCount = pendingRequestsData?.length ?? 0;
 
   const memoryRss = metricsData?.system?.memory?.rssMb || 87;
   const totalRequests = metricsData?.traffic?.totalRequests || 54;
@@ -168,7 +175,8 @@ export default function AdminDashboard() {
 
   // Identify students below probation limit (2.75) and Dean's Honor Roll (>= 3.80)
   const { probationStudents, honorStudents } = useMemo(() => {
-    const list = Array.isArray(studentsData) ? studentsData : [];
+    const rawList = Array.isArray(studentsData) ? studentsData : (studentsData?.data || []);
+    const list = Array.isArray(rawList) ? rawList : [];
     const probation = list.filter((s) => parseFloat(s.cgpa) < 2.75);
     const honor = list.filter((s) => parseFloat(s.cgpa) >= 3.80);
     return { probationStudents: probation, honorStudents: honor };
@@ -557,8 +565,8 @@ export default function AdminDashboard() {
             )}
 
             {/* Live Attendance At-Risk Cohort (if attendance < 75%) */}
-            {Array.isArray(attendanceRiskData) && attendanceRiskData.length > 0 && (
-              attendanceRiskData.map((risk) => (
+            {attendanceRisk.length > 0 && (
+              attendanceRisk.map((risk) => (
                 <div
                   key={`${risk.studentId}-${risk.courseCode}`}
                   className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-1"
@@ -621,8 +629,8 @@ export default function AdminDashboard() {
           </div>
 
           <div className="space-y-2">
-            {recentAuditData.length > 0 ? (
-              recentAuditData.map((log) => (
+            {recentAudit.length > 0 ? (
+              recentAudit.map((log) => (
                 <div
                   key={log.id}
                   className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors text-xs"
