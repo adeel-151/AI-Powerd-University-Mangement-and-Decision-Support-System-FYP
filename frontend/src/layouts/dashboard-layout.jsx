@@ -160,33 +160,33 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
       {/* Sidebar Navigation (Desktop & Mobile Drawer) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 bg-card/95 backdrop-blur-xl border-r border-border transition-all duration-300 flex flex-col justify-between
+        className={`fixed inset-y-0 left-0 z-40 bg-card/95 backdrop-blur-xl border-r border-border transition-all duration-300 flex flex-col justify-between overflow-x-hidden
           ${isSidebarOpen ? 'w-64' : 'w-20'}
           ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
           lg:static lg:h-screen
         `}
       >
         {/* Top Branding */}
-        <div>
-          <div className={`p-4 sm:p-5 flex items-center border-b border-border/60 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+        <div className="overflow-x-hidden">
+          <div className={`flex items-center border-b border-border/60 ${isSidebarOpen ? 'p-4 sm:p-5 justify-between' : 'p-3 justify-center'}`}>
             {isSidebarOpen ? (
               <>
-                <div className="flex items-center gap-3 overflow-hidden">
+                <div className="flex items-center gap-3 overflow-hidden min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20">
-                    <GraduationCap className="w-6 h-6" />
+                    <GraduationCap className="w-6 h-6 shrink-0" />
                   </div>
-                  <div className="transition-opacity duration-200">
-                    <h1 className="font-extrabold text-lg tracking-tight leading-none">
+                  <div className="transition-opacity duration-200 overflow-hidden min-w-0">
+                    <h1 className="font-extrabold text-lg tracking-tight leading-none truncate">
                       UniSmart <span className="text-gradient-primary">AI</span>
                     </h1>
-                    <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">
+                    <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block">
                       {roleLabel}
                     </span>
                   </div>
                 </div>
                 <button
                   onClick={toggleSidebar}
-                  className="hidden lg:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+                  className="hidden lg:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer shrink-0 ml-1"
                   title="Collapse sidebar (Ctrl+B)"
                 >
                   <PanelLeftClose className="w-4 h-4" />
@@ -196,18 +196,18 @@ export default function DashboardLayout({ portalType = 'admin' }) {
               <div className="flex flex-col items-center gap-2">
                 <button
                   onClick={toggleSidebar}
-                  className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-primary/20 hover:scale-105 transition-all cursor-pointer relative group"
+                  className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-primary/20 hover:scale-105 transition-all cursor-pointer relative group shrink-0"
                   title="Expand sidebar (Ctrl+B)"
                 >
-                  <GraduationCap className="w-6 h-6 group-hover:opacity-0 transition-opacity" />
-                  <PanelLeftOpen className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <GraduationCap className="w-6 h-6 group-hover:opacity-0 transition-opacity shrink-0" />
+                  <PanelLeftOpen className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                 </button>
               </div>
             )}
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-3 space-y-1.5 overflow-y-auto max-h-[calc(100vh-230px)]">
+          <nav className={`space-y-1.5 overflow-y-auto overflow-x-hidden max-h-[calc(100vh-230px)] ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -218,8 +218,8 @@ export default function DashboardLayout({ portalType = 'admin' }) {
                   to={item.path}
                   onClick={() => setIsMobileMenuOpen(false)}
                   title={!isSidebarOpen ? item.label : undefined}
-                  className={`relative flex items-center rounded-xl text-sm font-medium transition-all group cursor-pointer
-                    ${isSidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5 mx-auto w-11 h-11'}
+                  className={`relative flex items-center rounded-xl text-sm font-medium transition-all group cursor-pointer overflow-hidden
+                    ${isSidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center p-2 mx-auto w-10 h-10'}
                     ${
                       isActive
                         ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold'
@@ -232,7 +232,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
                     <span className="truncate flex-1">{item.label}</span>
                   )}
                   {isSidebarOpen && item.badge && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-accent/20 text-accent border border-accent/30">
+                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-accent/20 text-accent border border-accent/30 shrink-0">
                       {item.badge}
                     </span>
                   )}
@@ -246,11 +246,11 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         </div>
 
         {/* User Card & Logout Footer */}
-        <div className="p-3 border-t border-border/60 space-y-2">
+        <div className={`border-t border-border/60 space-y-2 overflow-x-hidden ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
           <NavLink
             to={`/${portalType}/profile`}
-            className={`flex items-center rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group ${
-              isSidebarOpen ? 'gap-3 p-2' : 'justify-center p-2 mx-auto w-11 h-11'
+            className={`flex items-center rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group overflow-hidden ${
+              isSidebarOpen ? 'gap-3 p-2' : 'justify-center p-2 mx-auto w-10 h-10'
             }`}
             title="Profile & Account Settings"
           >
@@ -259,7 +259,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
               {user?.lastName?.[0] || ''}
             </div>
             {isSidebarOpen && (
-              <div className="overflow-hidden flex-1">
+              <div className="overflow-hidden flex-1 min-w-0">
                 <p className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
                   {user?.firstName} {user?.lastName}
                 </p>
@@ -273,24 +273,24 @@ export default function DashboardLayout({ portalType = 'admin' }) {
           <div className={`flex items-center gap-1.5 ${isSidebarOpen ? 'flex-row' : 'flex-col'}`}>
             <button
               onClick={toggleTheme}
-              className={`rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors flex items-center justify-center cursor-pointer ${
+              className={`rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors flex items-center justify-center cursor-pointer shrink-0 ${
                 isSidebarOpen ? 'w-1/2 p-2 gap-2 text-xs' : 'w-10 h-10 mx-auto'
               }`}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
-              {isSidebarOpen && <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>}
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400 shrink-0" /> : <Moon className="w-4 h-4 text-slate-700 shrink-0" />}
+              {isSidebarOpen && <span className="truncate">{theme === 'dark' ? 'Light' : 'Dark'}</span>}
             </button>
 
             <button
               onClick={handleLogout}
-              className={`rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer ${
+              className={`rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer shrink-0 ${
                 isSidebarOpen ? 'w-1/2 p-2 gap-2 text-xs' : 'w-10 h-10 mx-auto'
               }`}
               title="Sign Out"
             >
-              <LogOut className="w-4 h-4" />
-              {isSidebarOpen && <span>Sign Out</span>}
+              <LogOut className="w-4 h-4 shrink-0" />
+              {isSidebarOpen && <span className="truncate">Sign Out</span>}
             </button>
           </div>
         </div>
