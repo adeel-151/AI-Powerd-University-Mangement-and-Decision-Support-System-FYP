@@ -52,12 +52,12 @@ export default function TeacherDashboard() {
         const res = await api.get('/teachers/me');
         return res.data?.data || res.data || res || {};
       } catch {
-        return { id: 1, designation: 'Professor', departmentName: 'Department of Computer Science' };
+        return { id: 61, designation: 'Professor & Chair', departmentName: 'Department of Computer Science', employeeId: 'EMP-CS-101' };
       }
     },
   });
 
-  const teacherId = teacherProfile?.id || 1;
+  const teacherId = teacherProfile?.id || 61;
 
   // 2. Fetch Teacher's Assigned Sections
   const {
@@ -68,7 +68,7 @@ export default function TeacherDashboard() {
     queryKey: ['teacher-sections-cockpit', teacherId],
     queryFn: async () => {
       const res = await api.get(`/teachers/${teacherId}/sections`);
-      const list = res.data?.data || res.data;
+      const list = res.data?.data || res.data || res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(teacherId),
@@ -79,7 +79,7 @@ export default function TeacherDashboard() {
   // Automatically select the first assigned section if none selected
   useEffect(() => {
     if (sections.length > 0 && !selectedSectionId) {
-      setSelectedSectionId(String(sections[0].id));
+      setSelectedSectionId(String(sections[0].id || sections[0].sectionId));
     }
   }, [sections, selectedSectionId]);
 
@@ -92,7 +92,7 @@ export default function TeacherDashboard() {
     queryKey: ['teacher-timetable-cockpit', teacherId],
     queryFn: async () => {
       const res = await api.get(`/timetable?teacherId=${teacherId}`);
-      const list = res.data?.data || res.data;
+      const list = res.data?.data || res.data || res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(teacherId),
@@ -110,7 +110,7 @@ export default function TeacherDashboard() {
     queryFn: async () => {
       if (!selectedSectionId) return [];
       const res = await api.get(`/enrollments?sectionId=${selectedSectionId}&status=enrolled`);
-      const list = res.data?.data || res.data;
+      const list = res.data?.data || res.data || res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(selectedSectionId),
@@ -123,7 +123,8 @@ export default function TeacherDashboard() {
     if (enrollments.length > 0) {
       const initial = {};
       enrollments.forEach((e) => {
-        initial[e.studentId] = {
+        const sid = e.studentId || e.id;
+        initial[sid] = {
           status: 'present',
           remarks: '',
         };
@@ -138,27 +139,29 @@ export default function TeacherDashboard() {
     isLoading: isLoadingAssignments,
     refetch: refetchAssignments,
   } = useQuery({
-    queryKey: ['teacher-assignments-cockpit', selectedSectionId],
+    queryKey: ['teacher-assignments-cockpit', selectedSectionId, teacherId],
     queryFn: async () => {
       const url = selectedSectionId
         ? `/assignments?sectionId=${selectedSectionId}`
-        : '/assignments';
+        : `/assignments?teacherId=${teacherId}`;
       const res = await api.get(url);
-      const list = res.data?.data || res.data;
+      const list = res.data?.data || res.data || res;
       return Array.isArray(list) ? list : [];
     },
+    enabled: Boolean(teacherId),
   });
 
   const assignments = Array.isArray(assignmentsData) ? assignmentsData : [];
 
-  // 6. Fetch Students with Attendance Risk (< 75%)
+  // 6. Fetch Students with Attendance Risk (< 75%) for Teacher's cohorts
   const { data: attendanceRiskData = [], refetch: refetchRisk } = useQuery({
-    queryKey: ['teacher-attendance-risk-cockpit'],
+    queryKey: ['teacher-attendance-risk-cockpit', teacherId],
     queryFn: async () => {
-      const res = await api.get('/analytics/attendance-risk?limit=5');
-      const list = res.data?.data || res.data;
+      const res = await api.get(`/analytics/attendance-risk?limit=5${teacherId ? `&teacherId=${teacherId}` : ''}`);
+      const list = res.data?.data || res.data || res;
       return Array.isArray(list) ? list : [];
     },
+    enabled: Boolean(teacherId),
   });
 
   const attendanceRisk = Array.isArray(attendanceRiskData) ? attendanceRiskData : [];
@@ -178,8 +181,9 @@ export default function TeacherDashboard() {
   const handleMarkAll = (status) => {
     const updated = {};
     enrollments.forEach((e) => {
-      updated[e.studentId] = {
-        ...attendanceState[e.studentId],
+      const sid = e.studentId || e.id;
+      updated[sid] = {
+        ...attendanceState[sid],
         status,
       };
     });
@@ -251,14 +255,14 @@ export default function TeacherDashboard() {
 
   // Today's scheduled lectures vs all weekly lectures
   const { todaysLectures, otherLectures } = useMemo(() => {
-    const today = timetableSlots.filter((slot) => slot.dayOfWeek === currentDayName);
-    const other = timetableSlots.filter((slot) => slot.dayOfWeek !== currentDayName);
+    const today = timetableSlots.filter((slot) => slot.dayOfWeek?.toLowerCase() === currentDayName.toLowerCase());
+    const other = timetableSlots.filter((slot) => slot.dayOfWeek?.toLowerCase() !== currentDayName.toLowerCase());
     return { todaysLectures: today, otherLectures: other };
   }, [timetableSlots, currentDayName]);
 
   // Selected section object
   const activeSection = useMemo(() => {
-    return sections.find((s) => String(s.id) === String(selectedSectionId)) || sections[0] || null;
+    return sections.find((s) => String(s.id || s.sectionId) === String(selectedSectionId)) || sections[0] || null;
   }, [sections, selectedSectionId]);
 
   return (
@@ -564,7 +568,7 @@ export default function TeacherDashboard() {
                 className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-border text-foreground font-medium outline-none focus:ring-1 focus:ring-primary cursor-pointer"
               >
                 {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
+                  <option key={s.id || s.sectionId} value={s.id || s.sectionId}>
                     {s.courseCode} — Section {s.sectionName}
                   </option>
                 ))}
@@ -607,20 +611,21 @@ export default function TeacherDashboard() {
                   </tr>
                 ) : enrollments.length > 0 ? (
                   enrollments.map((student) => {
-                    const status = attendanceState[student.studentId]?.status || 'present';
+                    const sid = student.studentId || student.id;
+                    const status = attendanceState[sid]?.status || 'present';
                     return (
-                      <tr key={student.studentId} className="hover:bg-muted/30 transition-colors">
+                      <tr key={sid} className="hover:bg-muted/30 transition-colors">
                         <td className="py-2.5 px-3 font-mono text-muted-foreground">
-                          {student.rollNumber || student.roll_number}
+                          {student.rollNumber || student.roll_number || student.studentRollNumber || 'N/A'}
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-foreground">
-                          {student.studentName || `${student.firstName} ${student.lastName}`}
+                          {student.studentName || `${student.firstName || ''} ${student.lastName || ''}`.trim() || 'Student'}
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => handleStudentStatusChange(student.studentId, 'present')}
+                              onClick={() => handleStudentStatusChange(sid, 'present')}
                               className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                                 status === 'present'
                                   ? 'bg-emerald-500 text-white shadow-sm'
@@ -631,7 +636,7 @@ export default function TeacherDashboard() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleStudentStatusChange(student.studentId, 'late')}
+                              onClick={() => handleStudentStatusChange(sid, 'late')}
                               className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                                 status === 'late'
                                   ? 'bg-amber-500 text-white shadow-sm'
@@ -642,7 +647,7 @@ export default function TeacherDashboard() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleStudentStatusChange(student.studentId, 'absent')}
+                              onClick={() => handleStudentStatusChange(sid, 'absent')}
                               className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                                 status === 'absent'
                                   ? 'bg-rose-500 text-white shadow-sm'

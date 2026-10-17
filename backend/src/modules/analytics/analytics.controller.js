@@ -9,7 +9,10 @@ class AnalyticsController {
   });
 
   static getAttendanceRisk = asyncHandler(async (req, res) => {
-    const riskCohort = await AnalyticsService.getAttendanceRiskCohort(req.query.limit);
+    const riskCohort = await AnalyticsService.getAttendanceRiskCohort(
+      req.query.limit,
+      req.query.teacherId
+    );
     return ApiResponse.success(res, riskCohort, 'Students with attendance risk (< 75%) retrieved');
   });
 

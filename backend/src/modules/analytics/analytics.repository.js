@@ -16,8 +16,8 @@ class AnalyticsRepository {
     return result.rows[0];
   }
 
-  static async getAttendanceRiskCohort(limit = 50) {
-    const sql = `
+  static async getAttendanceRiskCohort(limit = 50, teacherId = null) {
+    let sql = `
       SELECT 
         st.id AS "studentId",
         st.roll_number AS "rollNumber",
@@ -46,6 +46,16 @@ class AnalyticsRepository {
       ) att
       LEFT JOIN attendance_records rec ON rec.session_id = att.id AND rec.student_id = st.id
       WHERE att.section_id = sec.id AND e.status = 'enrolled'
+    `;
+    const params = [limit];
+    let paramIndex = 2;
+
+    if (teacherId) {
+      sql += ` AND sec.teacher_id = $${paramIndex++}`;
+      params.push(teacherId);
+    }
+
+    sql += `
       GROUP BY st.id, u.id, p.id, d.id, c.id, sec.id
       HAVING 
         COUNT(att.id) > 2 AND 
@@ -53,7 +63,7 @@ class AnalyticsRepository {
       ORDER BY "attendancePercentage" ASC
       LIMIT $1
     `;
-    const result = await query(sql, [limit]);
+    const result = await query(sql, params);
     return result.rows;
   }
 

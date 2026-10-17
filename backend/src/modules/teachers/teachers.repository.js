@@ -235,9 +235,12 @@ class TeachersRepository {
   static async getAssignedSections(teacherId, sessionId) {
     let sql = `
       SELECT 
+        s.id,
         s.id AS "sectionId",
         s.section_name AS "sectionName",
         s.max_capacity AS "maxCapacity",
+        s.max_capacity AS "capacity",
+        s.status,
         s.status AS "sectionStatus",
         c.id AS "courseId",
         c.course_code AS "courseCode",
@@ -246,7 +249,10 @@ class TeachersRepository {
         ses.id AS "sessionId",
         ses.name AS "sessionName",
         ses.code AS "sessionCode",
+        ses.is_active AS "isSessionActive",
         (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "enrolledStudentsCount",
+        (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "enrolledCount",
+        (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "currentEnrollment",
         COALESCE(
           (
             SELECT json_agg(
@@ -278,7 +284,7 @@ class TeachersRepository {
       params.push(sessionId);
     }
 
-    sql += ` ORDER BY ses.start_date DESC, c.course_code ASC`;
+    sql += ` ORDER BY ses.is_active DESC, ses.start_date DESC, c.course_code ASC`;
 
     const result = await query(sql, params);
     return result.rows;

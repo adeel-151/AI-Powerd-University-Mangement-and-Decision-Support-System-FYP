@@ -50,26 +50,27 @@ export default function TeacherAssessmentsPage() {
     queryFn: async () => {
       try {
         const res = await api.get('/teachers/me');
-        return res.data || res || {};
+        return res.data?.data || res.data || res || {};
       } catch (err) {
-        return { id: 1 };
+        return { id: 61, departmentName: 'Computer Science' };
       }
     },
   });
 
-  const teacherId = teacherProfile?.id || 1;
+  const teacherId = teacherProfile?.id || 61;
 
   // 2. Fetch Teacher's Assigned Sections
   const { data: sectionsData } = useQuery({
     queryKey: ['teacher-sections', teacherId],
     queryFn: async () => {
       const res = await api.get(`/teachers/${teacherId}/sections`);
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const list = res.data?.data || res.data || res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(teacherId),
   });
 
-  const sections = sectionsData || [];
+  const sections = Array.isArray(sectionsData) ? sectionsData : [];
 
   // 3. Fetch Assignments
   const { data: assignmentsData, isLoading: isLoadingAssignments } = useQuery({
@@ -79,7 +80,8 @@ export default function TeacherAssessmentsPage() {
       if (selectedSectionId) params.append('sectionId', selectedSectionId);
       else if (teacherId) params.append('teacherId', String(teacherId));
       const res = await api.get(`/assignments?${params.toString()}`);
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const list = res.data?.data || res.data || res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(teacherId),
   });
@@ -90,7 +92,8 @@ export default function TeacherAssessmentsPage() {
     queryFn: async () => {
       if (!activeReviewAssignment?.id) return [];
       const res = await api.get(`/assignments/${activeReviewAssignment.id}/submissions`);
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const list = res.data?.data || res.data || res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(activeReviewAssignment?.id),
   });
@@ -198,7 +201,7 @@ export default function TeacherAssessmentsPage() {
         <button
           onClick={() => {
             if (sections.length > 0) {
-              setAssignmentForm((prev) => ({ ...prev, sectionId: String(sections[0].id) }));
+              setAssignmentForm((prev) => ({ ...prev, sectionId: String(sections[0].id || sections[0].sectionId) }));
             }
             setIsCreateModalOpen(true);
           }}
@@ -230,8 +233,8 @@ export default function TeacherAssessmentsPage() {
           >
             <option value="">All Assigned Sections</option>
             {sections.map((sec) => (
-              <option key={sec.id} value={sec.id}>
-                {sec.courseCode} - {sec.courseTitle} (Sec {sec.sectionName})
+              <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
+                {sec.courseCode} — Sec {sec.sectionName} ({sec.courseTitle})
               </option>
             ))}
           </select>
@@ -546,8 +549,8 @@ export default function TeacherAssessmentsPage() {
                 >
                   <option value="">-- Select Section --</option>
                   {sections.map((sec) => (
-                    <option key={sec.id} value={sec.id}>
-                      {sec.courseCode} - {sec.courseTitle} (Sec: {sec.sectionName})
+                    <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
+                      {sec.courseCode} — Sec {sec.sectionName} ({sec.courseTitle})
                     </option>
                   ))}
                 </select>

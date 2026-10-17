@@ -105,7 +105,7 @@ class ResultsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (exam.teacherUserId !== currentUser.id) {
+      if (String(exam.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only record marks for exams in your assigned sections.');
       }
     }
@@ -164,7 +164,7 @@ class ResultsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (exam.teacherUserId !== currentUser.id) {
+      if (String(exam.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You are only authorized to grade exams for courses you instruct.');
       }
     }
@@ -219,7 +219,7 @@ class ResultsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (existing.teacherUserId !== currentUser.id) {
+      if (String(existing.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only update marks for exams in your assigned sections.');
       }
     }

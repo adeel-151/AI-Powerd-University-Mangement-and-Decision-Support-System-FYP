@@ -91,7 +91,7 @@ class AttendanceService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (section.teacherUserId !== currentUser.id) {
+      if (String(section.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only create attendance roll call sessions for your assigned sections.');
       }
     }
@@ -144,7 +144,7 @@ class AttendanceService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (existing.teacherUserId !== currentUser.id) {
+      if (String(existing.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only modify attendance sessions for your assigned classes.');
       }
     }
@@ -206,7 +206,7 @@ class AttendanceService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (session.teacherUserId !== currentUser.id) {
+      if (String(session.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You are only authorized to mark attendance for your assigned sections.');
       }
     }

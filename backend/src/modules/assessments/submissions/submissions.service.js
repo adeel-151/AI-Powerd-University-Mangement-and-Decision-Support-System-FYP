@@ -150,7 +150,7 @@ class SubmissionsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (submission.teacherUserId !== currentUser.id) {
+      if (String(submission.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You are only authorized to grade submissions for courses you instruct.');
       }
     }

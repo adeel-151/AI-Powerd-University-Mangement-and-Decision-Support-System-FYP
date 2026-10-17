@@ -56,17 +56,20 @@ export default function TeacherQuestionsPage() {
   const { data: coursesData } = useQuery({
     queryKey: ['courses-list-all'],
     queryFn: async () => {
-      const res = await api.get('/courses?limit=50');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const res = await api.get('/courses?limit=100');
+      const list = res.data?.data || res.data || res;
+      return Array.isArray(list) ? list : [];
     },
   });
 
-  const courses = coursesData || [];
+  const courses = Array.isArray(coursesData) ? coursesData : [];
 
   // Set default course once loaded
-  if (courses.length > 0 && !aiForm.courseId) {
-    setAiForm((prev) => ({ ...prev, courseId: String(courses[0].id) }));
-  }
+  useEffect(() => {
+    if (courses.length > 0 && !aiForm.courseId) {
+      setAiForm((prev) => ({ ...prev, courseId: String(courses[0].id) }));
+    }
+  }, [courses, aiForm.courseId]);
 
   // 2. Fetch Question Bank Items
   const { data: questionsData, isLoading: isLoadingQuestions } = useQuery({
@@ -76,11 +79,12 @@ export default function TeacherQuestionsPage() {
       if (selectedCourseId) params.append('courseId', selectedCourseId);
       if (selectedBloomFilter !== 'all') params.append('bloomTaxonomyLevel', selectedBloomFilter);
       const res = await api.get(`/questions?${params.toString()}`);
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const list = res.data?.data || res.data || res;
+      return Array.isArray(list) ? list : [];
     },
   });
 
-  const questions = questionsData || [];
+  const questions = Array.isArray(questionsData) ? questionsData : [];
 
   // Mutation: Generate Questions via AI
   const generateQuestionsMutation = useMutation({
@@ -95,7 +99,7 @@ export default function TeacherQuestionsPage() {
       return api.post('/ai/generate-questions', body);
     },
     onSuccess: (res) => {
-      const resultData = res.data || res;
+      const resultData = res.data?.data || res.data || res;
       setGeneratedBatch(resultData);
       toast.success(
         `Generated ${resultData.totalGenerated || resultData.questions?.length || 3} questions according to Bloom's taxonomy!`
@@ -110,7 +114,7 @@ export default function TeacherQuestionsPage() {
   const saveToBankMutation = useMutation({
     mutationFn: async (q) => {
       const body = {
-        courseId: Number(generatedBatch.courseId || aiForm.courseId),
+        courseId: Number(generatedBatch?.courseId || aiForm.courseId),
         questionText: q.questionText,
         questionType: q.questionType || 'mcq',
         bloomTaxonomyLevel: q.bloomTaxonomyLevel || aiForm.bloomLevel,
@@ -246,7 +250,7 @@ export default function TeacherQuestionsPage() {
                   <option value="">-- Select Course --</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.courseCode} - {c.title}
+                      {c.courseCode || c.code} — {c.title || c.courseTitle || c.name}
                     </option>
                   ))}
                 </select>

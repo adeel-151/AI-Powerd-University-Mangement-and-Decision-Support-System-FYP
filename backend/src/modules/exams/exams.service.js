@@ -102,7 +102,7 @@ class ExamsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (section.teacherUserId !== currentUser.id) {
+      if (String(section.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You are only authorized to schedule exams for sections you teach.');
       }
     }
@@ -153,7 +153,7 @@ class ExamsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (existing.teacherUserId !== currentUser.id) {
+      if (String(existing.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only update exams for classes you instruct.');
       }
     }
@@ -185,7 +185,7 @@ class ExamsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (existing.teacherUserId !== currentUser.id) {
+      if (String(existing.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only publish exams for sections you instruct.');
       }
     }
@@ -217,7 +217,7 @@ class ExamsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (existing.teacherUserId !== currentUser.id) {
+      if (String(existing.teacherUserId) !== String(currentUser.id)) {
         throw new AuthorizationError('You can only delete exams for your own sections.');
       }
     }
