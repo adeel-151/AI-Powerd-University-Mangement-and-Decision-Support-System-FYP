@@ -26,6 +26,8 @@ import {
   ShieldCheck,
   Megaphone,
   UserCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
@@ -33,7 +35,14 @@ import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
 
 export default function DashboardLayout({ portalType = 'admin' }) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem('unismart_sidebar_expanded');
+      return saved !== null ? JSON.parse(saved) : true;
+    } catch {
+      return true;
+    }
+  });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isAnnouncementsModalOpen, setIsAnnouncementsModalOpen] = useState(false);
@@ -43,12 +52,27 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Listen for Ctrl+K or Cmd+K
+  const toggleSidebar = () => {
+    setIsSidebarOpen((prev) => {
+      const nextState = !prev;
+      try {
+        localStorage.setItem('unismart_sidebar_expanded', JSON.stringify(nextState));
+      } catch (err) {
+        console.error('Failed to save sidebar state to localStorage:', err);
+      }
+      return nextState;
+    });
+  };
+
+  // Listen for Ctrl+K (Command Palette) and Ctrl+B (Toggle Sidebar)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -144,26 +168,46 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       >
         {/* Top Branding */}
         <div>
-          <div className="p-4 sm:p-5 flex items-center justify-between border-b border-border/60">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20">
-                <GraduationCap className="w-6 h-6" />
-              </div>
-              {isSidebarOpen && (
-                <div className="transition-opacity duration-200">
-                  <h1 className="font-extrabold text-lg tracking-tight leading-none">
-                    UniSmart <span className="text-gradient-primary">AI</span>
-                  </h1>
-                  <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">
-                    {roleLabel}
-                  </span>
+          <div className={`p-4 sm:p-5 flex items-center border-b border-border/60 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+            {isSidebarOpen ? (
+              <>
+                <div className="flex items-center gap-3 overflow-hidden">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20">
+                    <GraduationCap className="w-6 h-6" />
+                  </div>
+                  <div className="transition-opacity duration-200">
+                    <h1 className="font-extrabold text-lg tracking-tight leading-none">
+                      UniSmart <span className="text-gradient-primary">AI</span>
+                    </h1>
+                    <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">
+                      {roleLabel}
+                    </span>
+                  </div>
                 </div>
-              )}
-            </div>
+                <button
+                  onClick={toggleSidebar}
+                  className="hidden lg:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+                  title="Collapse sidebar (Ctrl+B)"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  onClick={toggleSidebar}
+                  className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-primary/20 hover:scale-105 transition-all cursor-pointer relative group"
+                  title="Expand sidebar (Ctrl+B)"
+                >
+                  <GraduationCap className="w-6 h-6 group-hover:opacity-0 transition-opacity" />
+                  <PanelLeftOpen className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity" />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-220px)]">
+          <nav className="p-3 space-y-1.5 overflow-y-auto max-h-[calc(100vh-230px)]">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -173,7 +217,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
                   key={item.path}
                   to={item.path}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group cursor-pointer
+                  title={!isSidebarOpen ? item.label : undefined}
+                  className={`relative flex items-center rounded-xl text-sm font-medium transition-all group cursor-pointer
+                    ${isSidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5 mx-auto w-11 h-11'}
                     ${
                       isActive
                         ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold'
@@ -190,6 +236,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
                       {item.badge}
                     </span>
                   )}
+                  {!isSidebarOpen && item.badge && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent border-2 border-card" />
+                  )}
                 </NavLink>
               );
             })}
@@ -200,10 +249,12 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         <div className="p-3 border-t border-border/60 space-y-2">
           <NavLink
             to={`/${portalType}/profile`}
-            className={`flex items-center gap-3 p-2 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group ${!isSidebarOpen && 'justify-center'}`}
+            className={`flex items-center rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group ${
+              isSidebarOpen ? 'gap-3 p-2' : 'justify-center p-2 mx-auto w-11 h-11'
+            }`}
             title="Profile & Account Settings"
           >
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
               {user?.firstName?.[0] || 'U'}
               {user?.lastName?.[0] || ''}
             </div>
@@ -219,11 +270,13 @@ export default function DashboardLayout({ portalType = 'admin' }) {
             )}
           </NavLink>
 
-          <div className="flex items-center gap-1">
+          <div className={`flex items-center gap-1.5 ${isSidebarOpen ? 'flex-row' : 'flex-col'}`}>
             <button
               onClick={toggleTheme}
-              className={`p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors flex items-center justify-center cursor-pointer ${isSidebarOpen ? 'w-1/2 gap-2 text-xs' : 'w-full'}`}
-              title="Toggle Theme"
+              className={`rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors flex items-center justify-center cursor-pointer ${
+                isSidebarOpen ? 'w-1/2 p-2 gap-2 text-xs' : 'w-10 h-10 mx-auto'
+              }`}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
               {isSidebarOpen && <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>}
@@ -231,7 +284,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             <button
               onClick={handleLogout}
-              className={`p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer ${isSidebarOpen ? 'w-1/2 gap-2 text-xs' : 'w-full'}`}
+              className={`rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer ${
+                isSidebarOpen ? 'w-1/2 p-2 gap-2 text-xs' : 'w-10 h-10 mx-auto'
+              }`}
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -245,7 +300,15 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Desktop Top Header Bar */}
         <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card/40 backdrop-blur-md sticky top-0 z-30">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={toggleSidebar}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+              title={isSidebarOpen ? "Collapse sidebar (Ctrl+B)" : "Expand sidebar (Ctrl+B)"}
+            >
+              {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+            </button>
+            <div className="h-4 w-[1px] bg-border/80 mx-1" />
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Portal</span>
               <ChevronRight className="w-3.5 h-3.5" />
