@@ -25,6 +25,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Megaphone,
+  UserCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
@@ -72,6 +73,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'AI Risk Intelligence', path: '/admin/ai-analytics', icon: Sparkles, badge: 'AI' },
         { label: 'System & Metrics', path: '/admin/system', icon: Settings },
         { label: 'Audit & Compliance Logs', path: '/admin/audit-logs', icon: ShieldCheck },
+        { label: 'Profile & Settings', path: '/admin/profile', icon: UserCheck },
       ];
     }
     if (portalType === 'teacher') {
@@ -81,6 +83,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Interactive Attendance', path: '/teacher/attendance', icon: ClipboardCheck },
         { label: 'Assessment & Grading', path: '/teacher/assessments', icon: Award },
         { label: 'Bloom Question Bank', path: '/teacher/questions', icon: FileQuestion },
+        { label: 'Profile & Settings', path: '/teacher/profile', icon: UserCheck },
       ];
     }
     // Student portal
@@ -90,6 +93,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       { label: 'Attendance & Timetable', path: '/student/attendance', icon: ClipboardCheck },
       { label: 'Grades & Transcript', path: '/student/results', icon: Award },
       { label: 'Grievance Desk', path: '/student/complaints', icon: HelpCircle },
+      { label: 'Profile & Settings', path: '/student/profile', icon: UserCheck },
     ];
   };
 
@@ -194,14 +198,18 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
         {/* User Card & Logout Footer */}
         <div className="p-3 border-t border-border/60 space-y-2">
-          <div className={`flex items-center gap-3 p-2 rounded-xl bg-muted/40 ${!isSidebarOpen && 'justify-center'}`}>
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm">
+          <NavLink
+            to={`/${portalType}/profile`}
+            className={`flex items-center gap-3 p-2 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group ${!isSidebarOpen && 'justify-center'}`}
+            title="Profile & Account Settings"
+          >
+            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
               {user?.firstName?.[0] || 'U'}
               {user?.lastName?.[0] || ''}
             </div>
             {isSidebarOpen && (
               <div className="overflow-hidden flex-1">
-                <p className="text-xs font-semibold truncate">
+                <p className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
                   {user?.firstName} {user?.lastName}
                 </p>
                 <p className="text-[11px] text-muted-foreground truncate font-mono">
@@ -209,7 +217,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
                 </p>
               </div>
             )}
-          </div>
+          </NavLink>
 
           <div className="flex items-center gap-1">
             <button

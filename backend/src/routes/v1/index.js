@@ -2,6 +2,7 @@ const express = require('express');
 const healthRoutes = require('./health.routes');
 const authRoutes = require('../../modules/auth/auth.routes');
 const usersRoutes = require('../../modules/users/users.routes');
+const profileRoutes = require('../../modules/profile/profile.routes');
 const facultiesRoutes = require('../../modules/university/faculties/faculties.routes');
 const departmentsRoutes = require('../../modules/university/departments/departments.routes');
 const programsRoutes = require('../../modules/university/programs/programs.routes');
@@ -40,6 +41,7 @@ router.use('/health', healthRoutes);
 // Authentication & Users (Phase 2)
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
+router.use('/profile', profileRoutes);
 
 // Academic Hierarchy & Facilities (Phase 3)
 router.use('/faculties', facultiesRoutes);

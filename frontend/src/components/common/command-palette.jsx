@@ -20,6 +20,7 @@ import {
   ArrowRight,
   Command,
   X,
+  UserCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -178,6 +179,20 @@ export default function CommandPalette({ isOpen, onClose }) {
       icon: HelpCircle,
       roles: ['student', 'super_admin'],
       action: () => navigate('/student/complaints'),
+    },
+
+    // Profile & Settings
+    {
+      id: 'util-profile',
+      title: 'Profile Settings & Account Security',
+      category: 'Account',
+      icon: UserCheck,
+      roles: ['super_admin', 'department_admin', 'teacher', 'student'],
+      action: () => {
+        if (isStudent) navigate('/student/profile');
+        else if (isTeacher) navigate('/teacher/profile');
+        else navigate('/admin/profile');
+      },
     },
 
     // System Utilities

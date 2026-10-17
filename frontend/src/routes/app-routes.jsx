@@ -23,6 +23,7 @@ import StudentCoursesPage from '../pages/student/student-courses-page';
 import StudentAttendancePage from '../pages/student/student-attendance-page';
 import StudentResultsPage from '../pages/student/student-results-page';
 import StudentComplaintsPage from '../pages/student/student-complaints-page';
+import ProfileSettingsPage from '../pages/common/profile-settings-page';
 
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
@@ -71,6 +72,7 @@ export default function AppRoutes() {
         <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="system" element={<SystemPage />} />
         <Route path="audit-logs" element={<AuditLogsPage />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
       {/* Teacher / Faculty Portal */}
@@ -87,6 +89,7 @@ export default function AppRoutes() {
         <Route path="attendance" element={<TeacherAttendancePage />} />
         <Route path="assessments" element={<TeacherAssessmentsPage />} />
         <Route path="questions" element={<TeacherQuestionsPage />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
       {/* Student Portal */}
@@ -103,6 +106,7 @@ export default function AppRoutes() {
         <Route path="attendance" element={<StudentAttendancePage />} />
         <Route path="results" element={<StudentResultsPage />} />
         <Route path="complaints" element={<StudentComplaintsPage />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
       {/* Catch-all Fallback */}
