@@ -255,7 +255,7 @@ export default function TeachersPage() {
                   <tr key={teacher.id} className="hover:bg-muted/20 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-teal-500 to-[#16345C] flex items-center justify-center text-white text-xs font-bold shrink-0">
                           {teacher.firstName?.[0] || 'T'}
                           {teacher.lastName?.[0] || ''}
                         </div>
@@ -351,7 +351,7 @@ export default function TeachersPage() {
 
             {/* Profile Overview */}
             <div className="flex items-center gap-4 border-b border-border/60 pb-5">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-600 flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-purple-500/20">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#10A6A6] to-[#16345C] flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-teal-500/20">
                 {selectedTeacher.firstName?.[0]}
                 {selectedTeacher.lastName?.[0]}
               </div>

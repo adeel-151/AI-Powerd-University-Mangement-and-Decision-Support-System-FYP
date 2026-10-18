@@ -322,12 +322,12 @@ export default function StudentDashboard() {
       {/* ================================================================= */}
       <div className="bento-card p-6 sm:p-7 bg-card/90 backdrop-blur-md relative overflow-hidden">
         {/* Subtle accent glow */}
-        <div className="absolute top-0 right-0 w-80 h-40 bg-gradient-to-l from-primary/10 via-indigo-500/5 to-transparent pointer-events-none rounded-full blur-2xl" />
+        <div className="absolute top-0 right-0 w-80 h-40 bg-gradient-to-l from-primary/15 via-[#16345C]/10 to-transparent pointer-events-none rounded-full blur-2xl" />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           {/* Left: Avatar & Identity Details */}
           <div className="flex items-start sm:items-center gap-4 sm:gap-5">
-            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-primary/25 shrink-0 border border-white/10">
+            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-[#10A6A6] via-teal-700 to-[#16345C] text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-teal-500/25 shrink-0 border border-white/10">
               {studentProfile?.firstName?.[0] || user?.firstName?.[0] || 'A'}
               {studentProfile?.lastName?.[0] || user?.lastName?.[0] || 'A'}
             </div>

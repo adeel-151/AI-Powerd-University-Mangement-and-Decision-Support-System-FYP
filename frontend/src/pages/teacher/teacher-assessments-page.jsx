@@ -205,7 +205,7 @@ export default function TeacherAssessmentsPage() {
             }
             setIsCreateModalOpen(true);
           }}
-          className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer self-start sm:self-auto"
+          className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Create Assignment</span>
@@ -628,7 +628,7 @@ export default function TeacherAssessmentsPage() {
                 <button
                   type="submit"
                   disabled={createAssignmentMutation.isPending}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 disabled:opacity-50 transition-all cursor-pointer"
                 >
                   {createAssignmentMutation.isPending && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

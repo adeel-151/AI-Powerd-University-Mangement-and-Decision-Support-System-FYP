@@ -293,7 +293,7 @@ export default function TeacherDashboard() {
 
           <button
             onClick={() => navigate('/teacher/questions')}
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold shadow-md shadow-purple-500/20 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] text-white text-xs font-semibold shadow-md shadow-teal-500/20 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Bloom AI Generator</span>

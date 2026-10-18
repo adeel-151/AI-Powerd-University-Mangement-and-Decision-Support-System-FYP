@@ -82,7 +82,7 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
         {/* 1. Modal Top Bar */}
         <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center p-2 shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center p-2 shadow-inner">
               <BrandIcon theme="dark" className="w-full h-full" />
             </div>
             <div>
@@ -104,7 +104,7 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
           <div className="flex items-center gap-2.5 self-end sm:self-auto">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer hover:shadow-blue-600/35 active:scale-95"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all cursor-pointer active:scale-95"
             >
               <Printer className="w-4 h-4" />
               <span>Print Slip</span>

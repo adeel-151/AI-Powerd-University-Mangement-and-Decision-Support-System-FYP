@@ -480,7 +480,7 @@ export default function AiAnalyticsPage() {
         <div className="glass-card rounded-2xl p-6 space-y-6">
           <div className="flex items-center justify-between pb-4 border-b border-border">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-purple-500/20">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#10A6A6] to-[#16345C] flex items-center justify-center text-white shadow-lg shadow-teal-500/20">
                 <Bot className="w-5 h-5" />
               </div>
               <div>
@@ -529,7 +529,7 @@ export default function AiAnalyticsPage() {
                 }`}
               >
                 {msg.role !== 'user' && (
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#10A6A6] to-[#16345C] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
                     <Bot className="w-4 h-4" />
                   </div>
                 )}
@@ -550,8 +550,8 @@ export default function AiAnalyticsPage() {
                   </span>
                 </div>
                 {msg.role === 'user' && (
-                  <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0 mt-0.5">
-                    <User className="w-4 h-4" />
+                  <div className="w-8 h-8 rounded-lg bg-[#16345C] border border-teal-500/30 flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
+                    <User className="w-4 h-4 text-teal-300" />
                   </div>
                 )}
               </div>
@@ -559,11 +559,11 @@ export default function AiAnalyticsPage() {
 
             {chatMutation.isPending && (
               <div className="flex gap-3 justify-start">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#10A6A6] to-[#16345C] flex items-center justify-center text-white shrink-0 shadow-sm">
                   <Bot className="w-4 h-4" />
                 </div>
                 <div className="p-3 rounded-2xl glass-card border border-border/80 text-xs text-muted-foreground flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-400" />
                   <span>UniSmart Copilot is synthesizing telemetry...</span>
                 </div>
               </div>
@@ -577,12 +577,12 @@ export default function AiAnalyticsPage() {
               placeholder="Ask UniSmart Copilot about student trends, GPA patterns, or early risk metrics..."
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              className="flex-1 px-4 py-2.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
             <button
               type="submit"
               disabled={!chatInput.trim() || chatMutation.isPending}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/20 disabled:opacity-50 transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 disabled:opacity-50 transition-all cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Query</span>

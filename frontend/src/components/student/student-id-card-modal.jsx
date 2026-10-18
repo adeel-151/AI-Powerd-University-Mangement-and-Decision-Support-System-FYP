@@ -142,17 +142,17 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
               {/* ============================================================ */}
               {(activeSide === 'both' || activeSide === 'front') && (
                 <div
-                  className="w-full max-w-[340px] h-[480px] rounded-3xl overflow-hidden shadow-2xl border border-slate-700/60 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 text-white flex flex-col justify-between relative group transition-all"
+                  className="w-full max-w-[340px] h-[480px] rounded-3xl overflow-hidden shadow-2xl border border-[#16345C]/60 bg-gradient-to-b from-[#0b1626] via-[#16345C]/50 to-[#070d18] text-white flex flex-col justify-between relative group transition-all"
                   style={{
-                    boxShadow: '0 20px 40px -15px rgba(30, 58, 138, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1) inset',
+                    boxShadow: '0 20px 40px -15px rgba(22, 52, 92, 0.45), 0 0 0 1px rgba(16, 166, 166, 0.2) inset',
                   }}
                 >
                   {/* Decorative background holographic sheen */}
-                  <div className="absolute top-0 right-0 w-44 h-44 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
-                  <div className="absolute bottom-0 left-0 w-36 h-36 bg-purple-500/10 rounded-full blur-2xl pointer-events-none" />
+                  <div className="absolute top-0 right-0 w-44 h-44 bg-[#10A6A6]/15 rounded-full blur-2xl pointer-events-none" />
+                  <div className="absolute bottom-0 left-0 w-36 h-36 bg-[#16345C]/30 rounded-full blur-2xl pointer-events-none" />
 
                   {/* Top University Brand Strip */}
-                  <div className="p-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-700 text-white shrink-0 relative overflow-hidden">
+                  <div className="p-4 bg-gradient-to-r from-[#16345C] via-teal-800 to-[#10A6A6] text-white shrink-0 relative overflow-hidden">
                     <div className="flex items-center gap-2.5">
                       <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 p-1.5 shadow-inner">
                         <BrandIcon theme="dark" className="w-full h-full" />
@@ -177,7 +177,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
                   <div className="px-5 py-4 flex-1 flex flex-col items-center justify-center text-center space-y-3 relative z-10">
                     {/* Photo Avatar Frame */}
                     <div className="relative">
-                      <div className="w-24 h-24 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 p-1 shadow-lg shadow-primary/30 flex items-center justify-center">
+                      <div className="w-24 h-24 rounded-2xl bg-gradient-to-tr from-[#10A6A6] to-[#16345C] p-1 shadow-lg shadow-teal-500/20 flex items-center justify-center">
                         <div className="w-full h-full rounded-xl bg-slate-800 flex flex-col items-center justify-center overflow-hidden border border-white/20">
                           <span className="font-black text-2xl text-white tracking-wider">
                             {fullName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}

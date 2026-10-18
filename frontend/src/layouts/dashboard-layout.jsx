@@ -266,7 +266,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
             }`}
             title="Profile & Account Settings"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-teal-500 to-[#16345C] flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm group-hover:scale-105 transition-transform">
               {user?.firstName?.[0] || 'U'}
               {user?.lastName?.[0] || ''}
             </div>

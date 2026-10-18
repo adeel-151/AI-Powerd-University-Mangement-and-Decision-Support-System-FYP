@@ -374,7 +374,7 @@ export default function ProfileSettingsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-4">
             <div className="relative group">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-extrabold text-white text-2xl shadow-xl shadow-primary/20 shrink-0 border-2 border-white/20">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-[#10A6A6] via-teal-700 to-[#16345C] flex items-center justify-center font-extrabold text-white text-2xl shadow-xl shadow-teal-500/20 shrink-0 border-2 border-white/20">
                 {currentUser.avatarUrl ? (
                   <img
                     src={currentUser.avatarUrl}
@@ -775,7 +775,7 @@ export default function ProfileSettingsPage() {
               <button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-primary/20 transition-all cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer disabled:opacity-60"
               >
                 {updateProfileMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

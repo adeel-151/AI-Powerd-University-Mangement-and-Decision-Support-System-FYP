@@ -66,15 +66,15 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-background relative flex items-center justify-center p-4 lg:p-8 overflow-hidden">
       {/* Background Ambient Glow Orbs */}
-      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-blue-600/15 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-purple-600/15 blur-[120px] pointer-events-none" />
+      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-[#10A6A6]/20 blur-[130px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-[#16345C]/50 blur-[130px] pointer-events-none" />
 
       <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
         {/* Left Column: Visual Showcase & Brand Narrative */}
         <div className="lg:col-span-6 space-y-8 p-4 lg:p-8">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary tracking-wide">
-              <Sparkles className="w-3.5 h-3.5 text-accent animate-pulse" />
+              <Sparkles className="w-3.5 h-3.5 text-primary animate-pulse" />
               <span>Next-Gen Academic Intelligence</span>
             </div>
 
@@ -94,7 +94,7 @@ export default function LoginPage() {
           {/* Value Highlights */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div className="bento-card p-4 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <h4 className="text-sm font-semibold">Role-Based Access</h4>
@@ -104,7 +104,7 @@ export default function LoginPage() {
             </div>
 
             <div className="bento-card p-4 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-400 flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </div>
               <h4 className="text-sm font-semibold">AI Copilot & Risk Engine</h4>
@@ -220,7 +220,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 text-white shadow-lg shadow-primary/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-gradient-to-r from-[#10A6A6] via-teal-700 to-[#16345C] hover:opacity-95 text-white shadow-lg shadow-teal-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
