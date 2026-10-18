@@ -110,6 +110,7 @@ class ApiResponse {
       totalPages: totalPagesNum,
       hasNextPage: pageNum < totalPagesNum,
       hasPrevPage: pageNum > 1,
+      ...pagination,
     };
 
     return res.status(code).json({

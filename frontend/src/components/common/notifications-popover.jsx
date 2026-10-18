@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
@@ -8,55 +8,111 @@ import {
   CheckCheck,
   Clock,
   Sparkles,
-  Info,
-  AlertCircle,
-  X,
-  ExternalLink,
+  AlertTriangle,
+  GraduationCap,
+  CalendarClock,
+  MessageSquare,
+  Megaphone,
+  Server,
+  RefreshCw,
+  Inbox,
+  Filter,
 } from 'lucide-react';
+
+// Format relative timestamps cleanly
+function formatRelativeTime(dateString) {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffInSeconds = Math.floor((now - date) / 1000);
+
+  if (diffInSeconds < 60) return 'Just now';
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) return `${diffInHours}h ago`;
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 7) return `${diffInDays}d ago`;
+
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+// Map notification type to icon and theme colors
+function getNotificationMeta(type) {
+  switch (type) {
+    case 'attendance_warning':
+      return {
+        icon: AlertTriangle,
+        bg: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+        badge: 'Attendance Alert',
+      };
+    case 'result_published':
+      return {
+        icon: GraduationCap,
+        bg: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+        badge: 'Result Published',
+      };
+    case 'assignment_due':
+      return {
+        icon: CalendarClock,
+        bg: 'bg-violet-500/10 text-violet-500 border-violet-500/20',
+        badge: 'Deadline / Assignment',
+      };
+    case 'complaint_update':
+      return {
+        icon: MessageSquare,
+        bg: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20',
+        badge: 'Grievance Desk',
+      };
+    case 'announcement':
+      return {
+        icon: Megaphone,
+        bg: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+        badge: 'Circular Notice',
+      };
+    case 'system':
+    default:
+      return {
+        icon: Server,
+        bg: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+        badge: 'System Notice',
+      };
+  }
+}
 
 export default function NotificationsPopover() {
   const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('all'); // 'all', 'unread', 'alerts', 'academic'
   const popoverRef = useRef(null);
   const queryClient = useQueryClient();
 
-  // 1. Fetch Notifications
-  const { data: notificationsData } = useQuery({
+  // 1. Fetch Real-time Notifications from Database
+  const {
+    data: notificationsResponse,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ['notifications-user'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/notifications?limit=20');
-        return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
-      } catch (err) {
-        return [
-          {
-            id: 1,
-            title: 'Mid-term Exam Date-Sheet Released',
-            message: 'Controller of Examinations has published the Fall 2026 examination schedule.',
-            isRead: false,
-            createdAt: new Date().toISOString(),
-          },
-          {
-            id: 2,
-            title: 'Lecture Attendance Marked',
-            message: 'Your roll call presence for CS-202 Database Systems has been recorded as Present.',
-            isRead: false,
-            createdAt: new Date(Date.now() - 3600000).toISOString(),
-          },
-          {
-            id: 3,
-            title: 'Automated Database Backup Completed',
-            message: 'Daily PostgreSQL 18 snapshot was successfully verified and encrypted.',
-            isRead: true,
-            createdAt: new Date(Date.now() - 86400000).toISOString(),
-          },
-        ];
-      }
+      const res = await api.get('/notifications?limit=30');
+      // Axios interceptor returns response.data
+      const list = Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : res?.data?.data || [];
+      return list;
     },
-    refetchInterval: 30000, // Poll every 30s
+    refetchInterval: 12000, // Real-time poll every 12 seconds
+    refetchOnWindowFocus: true,
   });
 
-  const notifications = notificationsData || [];
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const notifications = notificationsResponse || [];
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications]
+  );
 
   // Mark All Read Mutation
   const markAllReadMutation = useMutation({
@@ -66,6 +122,9 @@ export default function NotificationsPopover() {
     onSuccess: () => {
       toast.success('All notifications marked as read.');
       queryClient.invalidateQueries({ queryKey: ['notifications-user'] });
+    },
+    onError: (err) => {
+      toast.error(err.message || 'Failed to mark all as read.');
     },
   });
 
@@ -77,7 +136,26 @@ export default function NotificationsPopover() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications-user'] });
     },
+    onError: (err) => {
+      toast.error(err.message || 'Failed to update notification status.');
+    },
   });
+
+  // Filtered notifications based on active tab
+  const filteredNotifications = useMemo(() => {
+    return notifications.filter((n) => {
+      if (activeTab === 'unread') return !n.isRead;
+      if (activeTab === 'alerts')
+        return n.type === 'attendance_warning' || n.type === 'system';
+      if (activeTab === 'academic')
+        return (
+          n.type === 'result_published' ||
+          n.type === 'assignment_due' ||
+          n.type === 'announcement'
+        );
+      return true; // 'all'
+    });
+  }, [notifications, activeTab]);
 
   // Close on outside click
   useEffect(() => {
@@ -96,83 +174,195 @@ export default function NotificationsPopover() {
     <div className="relative" ref={popoverRef}>
       {/* Bell Trigger Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors relative cursor-pointer"
+        className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary/20"
         title="Notifications"
+        aria-label="Notifications"
       >
-        <Bell className="w-4 h-4" />
+        <Bell className="w-4 h-4 transition-transform group-hover:scale-110" />
+
         {unreadCount > 0 ? (
-          <span className="min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center absolute -top-1 -right-1 shadow-sm animate-pulse">
+          <span className="min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center absolute -top-1 -right-1 shadow-sm ring-2 ring-background animate-pulse">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         ) : (
-          <span className="w-2 h-2 rounded-full bg-emerald-500 absolute top-1.5 right-1.5" />
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 absolute top-2 right-2 ring-1 ring-background" />
         )}
       </button>
 
       {/* Popover Card */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 glass-card bg-card border border-border rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in duration-150">
+        <div className="absolute right-0 mt-2.5 w-84 sm:w-96 backdrop-blur-xl bg-card/95 border border-border/90 rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 flex flex-col">
           {/* Header */}
-          <div className="p-3.5 border-b border-border flex items-center justify-between bg-muted/30">
+          <div className="p-3.5 border-b border-border/80 bg-muted/40 flex items-center justify-between">
             <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
+                <Bell className="w-3.5 h-3.5" />
+              </div>
               <span className="font-bold text-xs text-foreground">Notifications</span>
-              {unreadCount > 0 && (
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
+              {unreadCount > 0 ? (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
                   {unreadCount} unread
+                </span>
+              ) : (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                  All caught up
                 </span>
               )}
             </div>
 
-            <button
-              onClick={() => markAllReadMutation.mutate()}
-              disabled={unreadCount === 0 || markAllReadMutation.isPending}
-              className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-40"
-            >
-              <CheckCheck className="w-3.5 h-3.5" />
-              <span>Mark all read</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                title="Refresh notifications"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-primary' : ''}`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => markAllReadMutation.mutate()}
+                disabled={unreadCount === 0 || markAllReadMutation.isPending}
+                className="text-[11px] font-semibold text-primary hover:text-primary/80 disabled:opacity-40 disabled:hover:text-primary flex items-center gap-1 cursor-pointer transition-colors"
+                title="Mark all as read"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Mark all read</span>
+              </button>
+            </div>
           </div>
 
-          {/* List */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-border/60">
-            {notifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">
-                No notifications in your activity feed.
+          {/* Filter Tabs */}
+          <div className="flex items-center gap-1 px-3 py-2 border-b border-border/60 bg-muted/20 overflow-x-auto text-[11px]">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'unread', label: `Unread (${unreadCount})` },
+              { id: 'alerts', label: 'Alerts' },
+              { id: 'academic', label: 'Academic' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === tab.id
+                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Notifications Feed */}
+          <div className="max-h-[360px] overflow-y-auto divide-y divide-border/60 dashboard-scrollbar">
+            {isLoading ? (
+              <div className="p-10 text-center text-xs text-muted-foreground space-y-2">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto text-primary" />
+                <p>Loading live activity...</p>
+              </div>
+            ) : filteredNotifications.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted-foreground flex flex-col items-center justify-center space-y-2">
+                <div className="w-10 h-10 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground">
+                  <Inbox className="w-5 h-5" />
+                </div>
+                <p className="font-medium text-foreground">No notifications</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {activeTab === 'unread'
+                    ? 'You have read all pending notifications.'
+                    : 'Your activity feed is completely up to date.'}
+                </p>
               </div>
             ) : (
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  onClick={() => {
-                    if (!n.isRead) markSingleReadMutation.mutate(n.id);
-                  }}
-                  className={`p-3.5 text-xs transition-colors cursor-pointer flex items-start gap-3 ${
-                    n.isRead
-                      ? 'hover:bg-muted/30 text-muted-foreground'
-                      : 'bg-primary/5 hover:bg-primary/10 text-foreground font-medium'
-                  }`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                      n.isRead ? 'bg-muted-foreground/30' : 'bg-primary animate-pulse'
+              filteredNotifications.map((n) => {
+                const meta = getNotificationMeta(n.type);
+                const IconComponent = meta.icon;
+
+                return (
+                  <div
+                    key={n.id}
+                    onClick={() => {
+                      if (!n.isRead) markSingleReadMutation.mutate(n.id);
+                    }}
+                    className={`p-3.5 text-xs transition-all cursor-pointer flex items-start gap-3 relative group ${
+                      n.isRead
+                        ? 'hover:bg-muted/30 text-muted-foreground bg-transparent'
+                        : 'bg-primary/[0.04] hover:bg-primary/[0.08] text-foreground'
                     }`}
-                  />
-                  <div className="flex-1">
-                    <p className="font-bold text-xs text-foreground">{n.title}</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
-                      {n.message}
-                    </p>
-                    <span className="text-[10px] text-muted-foreground/75 mt-1 block">
-                      {new Date(n.createdAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
+                  >
+                    {/* Category Icon Badge */}
+                    <div
+                      className={`p-2 rounded-xl border shrink-0 mt-0.5 transition-transform group-hover:scale-105 ${meta.bg}`}
+                    >
+                      <IconComponent className="w-3.5 h-3.5" />
+                    </div>
+
+                    {/* Content */}
+                    <div className="flex-1 min-w-0 pr-4">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border bg-background/50 border-border/60 text-muted-foreground">
+                          {meta.badge}
+                        </span>
+                        {!n.isRead && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 animate-pulse" />
+                        )}
+                      </div>
+
+                      <p
+                        className={`text-xs leading-snug line-clamp-1 ${
+                          n.isRead ? 'font-medium text-muted-foreground' : 'font-bold text-foreground'
+                        }`}
+                      >
+                        {n.title}
+                      </p>
+
+                      <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2 leading-relaxed">
+                        {n.message}
+                      </p>
+
+                      <div className="flex items-center gap-1.5 mt-1.5 text-[10px] text-muted-foreground/75">
+                        <Clock className="w-3 h-3" />
+                        <span>{formatRelativeTime(n.createdAt)}</span>
+                      </div>
+                    </div>
+
+                    {/* Unread Indicator / Quick Action */}
+                    <div className="shrink-0 flex items-center self-center">
+                      {!n.isRead ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markSingleReadMutation.mutate(n.id);
+                          }}
+                          className="p-1 rounded-md text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                          title="Mark as read"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <span className="w-1.5 h-1.5 rounded-full bg-border" />
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
+          </div>
+
+          {/* Footer Live Status */}
+          <div className="px-3.5 py-2 border-t border-border/80 bg-muted/30 flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-1.5 font-mono">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>PostgreSQL Real-Time Feed</span>
+            </div>
+            <span>{notifications.length} total</span>
           </div>
         </div>
       )}

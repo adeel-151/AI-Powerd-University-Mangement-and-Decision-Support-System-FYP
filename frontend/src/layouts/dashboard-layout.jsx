@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { useThemeStore } from '../store/theme.store';
 import {
@@ -51,6 +53,20 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   const { theme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Query announcements for topbar indicator badge
+  const { data: announcementsList } = useQuery({
+    queryKey: ['announcements-list'],
+    queryFn: async () => {
+      const res = await api.get('/announcements?limit=10');
+      return Array.isArray(res?.data) ? res.data : (res?.data?.data || res || []);
+    },
+    refetchInterval: 20000,
+  });
+
+  const hasUrgentNotice = (announcementsList || []).some(
+    (a) => a.priority === 'urgent' || a.priority === 'high'
+  );
 
   const toggleSidebar = () => {
     setIsSidebarOpen((prev) => {
@@ -323,10 +339,14 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             <button
               onClick={() => setIsAnnouncementsModalOpen(true)}
-              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors cursor-pointer"
-              title="Campus Announcements"
+              className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all cursor-pointer group"
+              title="Campus Announcements & Circulars"
+              aria-label="Campus Announcements"
             >
-              <Megaphone className="w-4 h-4" />
+              <Megaphone className="w-4 h-4 transition-transform group-hover:scale-110" />
+              {hasUrgentNotice && (
+                <span className="w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5 ring-2 ring-background animate-pulse" />
+              )}
             </button>
 
             <NotificationsPopover />

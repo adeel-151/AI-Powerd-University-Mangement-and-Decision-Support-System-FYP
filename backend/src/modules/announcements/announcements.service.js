@@ -77,7 +77,7 @@ class AnnouncementsService {
         priority: data.priority,
       },
       ipAddress: req ? req.ip : null,
-      userAgent: req ? req.headers['user-agent'] : null,
+      userAgent: req?.headers?.['user-agent'] || (typeof req?.get === 'function' ? req.get('user-agent') : null) || null,
     });
 
     return AnnouncementsRepository.findById(created.id);
@@ -109,7 +109,7 @@ class AnnouncementsService {
       resourceId: id,
       details: { updatedFields: Object.keys(data) },
       ipAddress: req ? req.ip : null,
-      userAgent: req ? req.headers['user-agent'] : null,
+      userAgent: req?.headers?.['user-agent'] || (typeof req?.get === 'function' ? req.get('user-agent') : null) || null,
     });
 
     return AnnouncementsRepository.findById(id);
@@ -127,7 +127,7 @@ class AnnouncementsService {
       !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
       !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
     ) {
-      if (existing.authorId !== currentUser.id) {
+      if (parseInt(existing.authorId, 10) !== parseInt(currentUser.id, 10)) {
         throw new AuthorizationError('You can only delete announcements authored by you.');
       }
     }
@@ -141,7 +141,7 @@ class AnnouncementsService {
       resourceId: id,
       details: { title: existing.title },
       ipAddress: req ? req.ip : null,
-      userAgent: req ? req.headers['user-agent'] : null,
+      userAgent: req?.headers?.['user-agent'] || (typeof req?.get === 'function' ? req.get('user-agent') : null) || null,
     });
 
     return { id };
