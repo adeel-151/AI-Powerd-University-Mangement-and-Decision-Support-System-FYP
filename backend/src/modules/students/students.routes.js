@@ -1,10 +1,16 @@
 const express = require('express');
 const StudentsController = require('./students.controller');
+const FeesController = require('../fees/fees.controller');
 const {
   createStudentSchema,
   updateStudentSchema,
   queryStudentSchema,
 } = require('./students.validation');
+const {
+  createInvoiceSchema,
+  recordPaymentSchema,
+  updateInvoiceSchema,
+} = require('../fees/fees.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
@@ -45,6 +51,34 @@ router.put(
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
   validateRequest(updateStudentSchema),
   StudentsController.updateStudent
+);
+
+// Student Fee Management (Admins & Self Student)
+router.get(
+  '/:id/fees',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.STUDENT),
+  FeesController.getStudentFees
+);
+
+router.post(
+  '/:id/fees/invoices',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest(createInvoiceSchema),
+  FeesController.createInvoice
+);
+
+router.post(
+  '/:id/fees/payments',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest(recordPaymentSchema),
+  FeesController.recordPayment
+);
+
+router.patch(
+  '/:id/fees/invoices/:invoiceId',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest(updateInvoiceSchema),
+  FeesController.updateInvoice
 );
 
 module.exports = router;

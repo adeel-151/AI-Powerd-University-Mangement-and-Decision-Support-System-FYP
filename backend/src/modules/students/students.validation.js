@@ -135,6 +135,21 @@ const createStudentSchema = Joi.object({
 });
 
 const updateStudentSchema = Joi.object({
+  // User info fields
+  firstName: Joi.string().trim().min(2).max(100),
+  lastName: Joi.string().trim().min(2).max(100),
+  email: Joi.string().trim().email(),
+  phoneNumber: Joi.string()
+    .trim()
+    .pattern(/^(\+92|0)?3[0-9]{2}-?[0-9]{7}$/)
+    .messages({
+      'string.pattern.base': 'Phone number must be a valid mobile number (e.g., 0300-1234567 or +923001234567)',
+    }),
+  isActive: Joi.boolean(),
+
+  // Academic & Identification fields
+  rollNumber: Joi.string().trim().min(3).max(50),
+  registrationNo: Joi.string().trim().min(3).max(50),
   programId: Joi.number().integer().positive(),
   currentSemester: Joi.number().integer().min(1).max(12),
   cgpa: Joi.number().precision(2).min(0.0).max(4.0),

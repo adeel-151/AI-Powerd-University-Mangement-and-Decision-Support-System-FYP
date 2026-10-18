@@ -215,21 +215,105 @@ class StudentsService {
       throw new NotFoundError(`Student profile with ID ${id} not found.`);
     }
 
-    if (data.programId) {
-      const program = await ProgramsRepository.findById(data.programId);
-      if (!program) {
-        throw new NotFoundError(`Program with ID ${data.programId} does not exist.`);
+    // Check unique conflicts if rollNumber is being changed
+    if (data.rollNumber && data.rollNumber.toLowerCase() !== existing.rollNumber.toLowerCase()) {
+      const existingRoll = await StudentsRepository.findByRollNumber(data.rollNumber);
+      if (existingRoll && String(existingRoll.id) !== String(id)) {
+        throw new ConflictError(`Another student with roll number "${data.rollNumber}" already exists.`);
       }
     }
 
-    const updated = await StudentsRepository.update(id, data);
+    // Check unique conflicts if registrationNo is being changed
+    if (data.registrationNo && data.registrationNo.toLowerCase() !== existing.registrationNo.toLowerCase()) {
+      const existingReg = await StudentsRepository.findByRegistrationNo(data.registrationNo);
+      if (existingReg && String(existingReg.id) !== String(id)) {
+        throw new ConflictError(`Another student with registration number "${data.registrationNo}" already exists.`);
+      }
+    }
+
+    // Check unique conflicts if email is being changed
+    if (data.email && data.email.toLowerCase() !== existing.email.toLowerCase()) {
+      const existingEmail = await UsersRepository.findByEmail(data.email);
+      if (existingEmail && String(existingEmail.id) !== String(existing.userId)) {
+        throw new ConflictError(`Another user with email "${data.email}" already exists.`);
+      }
+    }
+
+    // Check program existence if changed
+    if (data.programId && Number(data.programId) !== Number(existing.programId)) {
+      const program = await ProgramsRepository.findById(data.programId);
+      if (!program) {
+        throw new NotFoundError(`Degree program with ID ${data.programId} does not exist.`);
+      }
+    }
+
+    // Separate user fields from student fields
+    const userFields = {};
+    if (data.firstName !== undefined) userFields.firstName = data.firstName;
+    if (data.lastName !== undefined) userFields.lastName = data.lastName;
+    if (data.email !== undefined) userFields.email = data.email;
+    if (data.phoneNumber !== undefined) userFields.phoneNumber = data.phoneNumber;
+    if (data.isActive !== undefined) userFields.isActive = data.isActive;
+
+    const studentFields = { ...data };
+    delete studentFields.firstName;
+    delete studentFields.lastName;
+    delete studentFields.email;
+    delete studentFields.phoneNumber;
+    delete studentFields.isActive;
+
+    // Execute atomic update
+    await withTransaction(async (client) => {
+      // 1. Update user fields if provided
+      if (Object.keys(userFields).length > 0) {
+        const userSetClauses = [];
+        const userParams = [existing.userId];
+        let uIdx = 2;
+
+        if (userFields.firstName !== undefined) {
+          userSetClauses.push(`first_name = $${uIdx++}`);
+          userParams.push(userFields.firstName);
+        }
+        if (userFields.lastName !== undefined) {
+          userSetClauses.push(`last_name = $${uIdx++}`);
+          userParams.push(userFields.lastName);
+        }
+        if (userFields.email !== undefined) {
+          userSetClauses.push(`email = $${uIdx++}`);
+          userParams.push(userFields.email);
+        }
+        if (userFields.phoneNumber !== undefined) {
+          userSetClauses.push(`phone_number = $${uIdx++}`);
+          userParams.push(userFields.phoneNumber);
+        }
+        if (userFields.isActive !== undefined) {
+          userSetClauses.push(`is_active = $${uIdx++}`);
+          userParams.push(userFields.isActive);
+        }
+
+        if (userSetClauses.length > 0) {
+          await client.query(
+            `UPDATE users SET ${userSetClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+            userParams
+          );
+        }
+      }
+
+      // 2. Update student fields if provided
+      if (Object.keys(studentFields).length > 0) {
+        await StudentsRepository.update(id, studentFields, client);
+      }
+    });
 
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,
       action: 'STUDENT_PROFILE_UPDATE',
       resource: 'students',
       resourceId: id,
-      details: { updatedFields: Object.keys(data) },
+      details: {
+        updatedFields: Object.keys(data),
+        rollNumber: data.rollNumber || existing.rollNumber,
+      },
       ipAddress: req ? req.ip : null,
       userAgent: req ? req.headers['user-agent'] : null,
     });

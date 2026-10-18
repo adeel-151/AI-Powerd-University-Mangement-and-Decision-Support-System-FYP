@@ -300,6 +300,14 @@ class StudentsRepository {
     const params = [id];
     let index = 2;
 
+    if (fields.rollNumber !== undefined) {
+      setClauses.push(`roll_number = $${index++}`);
+      params.push(fields.rollNumber);
+    }
+    if (fields.registrationNo !== undefined) {
+      setClauses.push(`registration_no = $${index++}`);
+      params.push(fields.registrationNo);
+    }
     if (fields.programId !== undefined) {
       setClauses.push(`program_id = $${index++}`);
       params.push(fields.programId);
@@ -389,7 +397,7 @@ class StudentsRepository {
   }
 
   static async getAcademicSummary(studentId) {
-    const sql = `
+    const summarySql = `
       SELECT 
         s.id AS "studentId",
         s.roll_number AS "rollNumber",
@@ -424,8 +432,35 @@ class StudentsRepository {
       WHERE s.id = $1
       GROUP BY s.id
     `;
-    const result = await query(sql, [studentId]);
-    return result.rows[0] || null;
+
+    const termResultsSql = `
+      SELECT 
+        str.id,
+        str.session_id AS "sessionId",
+        ses.name AS "sessionName",
+        ses.code AS "sessionCode",
+        str.term_gpa AS "termGpa",
+        str.cumulative_gpa AS "cumulativeGpa",
+        str.earned_credit_hours AS "earnedCreditHours",
+        str.academic_standing AS "academicStanding",
+        str.status
+      FROM student_term_results str
+      JOIN academic_sessions ses ON ses.id = str.session_id
+      WHERE str.student_id = $1
+      ORDER BY ses.start_date ASC
+    `;
+
+    const [summaryResult, termResultsResult] = await Promise.all([
+      query(summarySql, [studentId]),
+      query(termResultsSql, [studentId]).catch(() => ({ rows: [] })),
+    ]);
+
+    if (!summaryResult.rows[0]) return null;
+
+    return {
+      ...summaryResult.rows[0],
+      termResults: termResultsResult.rows || [],
+    };
   }
 }
 
