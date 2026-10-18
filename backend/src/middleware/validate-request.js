@@ -5,13 +5,19 @@ const { ValidationError } = require('../errors/app-error');
  * Validates request body, query params, and route parameters
  * @param {Object} schemas - { body?: JoiSchema, query?: JoiSchema, params?: JoiSchema }
  */
-const validateRequest = (schemas = {}) => {
+const validateRequest = (schemas = {}, defaultSegment = 'body') => {
   return (req, _res, next) => {
+    // Support both { body: schema } and (schema, 'query' | 'body')
+    let schemaMap = schemas;
+    if (schemas && (schemas.isJoi || typeof schemas.validate === 'function')) {
+      schemaMap = { [defaultSegment]: schemas };
+    }
+
     const errorDetails = {};
 
     ['params', 'query', 'body'].forEach((segment) => {
-      if (schemas[segment]) {
-        const { error, value } = schemas[segment].validate(req[segment], {
+      if (schemaMap && schemaMap[segment]) {
+        const { error, value } = schemaMap[segment].validate(req[segment], {
           abortEarly: false,
           stripUnknown: true,
         });

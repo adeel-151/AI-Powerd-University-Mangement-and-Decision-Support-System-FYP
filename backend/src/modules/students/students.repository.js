@@ -24,6 +24,18 @@ class StudentsRepository {
         s.cgpa,
         s.admission_date AS "admissionDate",
         s.status,
+        s.gender,
+        s.date_of_birth AS "dateOfBirth",
+        s.cnic,
+        s.father_name AS "fatherName",
+        s.guardian_phone AS "guardianPhone",
+        s.address,
+        s.city,
+        s.admission_quota AS "admissionQuota",
+        s.previous_degree AS "previousDegree",
+        s.previous_marks_percentage AS "previousMarksPercentage",
+        s.previous_gpa AS "previousGpa",
+        s.previous_institution AS "previousInstitution",
         s.created_at AS "createdAt",
         s.updated_at AS "updatedAt"
       FROM students s
@@ -142,6 +154,18 @@ class StudentsRepository {
         s.cgpa,
         s.admission_date AS "admissionDate",
         s.status,
+        s.gender,
+        s.date_of_birth AS "dateOfBirth",
+        s.cnic,
+        s.father_name AS "fatherName",
+        s.guardian_phone AS "guardianPhone",
+        s.address,
+        s.city,
+        s.admission_quota AS "admissionQuota",
+        s.previous_degree AS "previousDegree",
+        s.previous_marks_percentage AS "previousMarksPercentage",
+        s.previous_gpa AS "previousGpa",
+        s.previous_institution AS "previousInstitution",
         s.created_at AS "createdAt",
         s.updated_at AS "updatedAt"
       FROM students s
@@ -169,7 +193,19 @@ class StudentsRepository {
         s.current_semester AS "currentSemester",
         s.cgpa,
         s.admission_date AS "admissionDate",
-        s.status
+        s.status,
+        s.gender,
+        s.date_of_birth AS "dateOfBirth",
+        s.cnic,
+        s.father_name AS "fatherName",
+        s.guardian_phone AS "guardianPhone",
+        s.address,
+        s.city,
+        s.admission_quota AS "admissionQuota",
+        s.previous_degree AS "previousDegree",
+        s.previous_marks_percentage AS "previousMarksPercentage",
+        s.previous_gpa AS "previousGpa",
+        s.previous_institution AS "previousInstitution"
       FROM students s
       JOIN programs p ON p.id = s.program_id
       JOIN departments d ON d.id = p.department_id
@@ -191,13 +227,46 @@ class StudentsRepository {
     return result.rows[0] || null;
   }
 
-  static async create({ userId, rollNumber, registrationNo, programId, currentSemester, cgpa, admissionDate, status }, client) {
+  static async create(
+    {
+      userId,
+      rollNumber,
+      registrationNo,
+      programId,
+      currentSemester,
+      cgpa,
+      admissionDate,
+      status,
+      gender,
+      dateOfBirth,
+      cnic,
+      fatherName,
+      guardianPhone,
+      address,
+      city,
+      admissionQuota,
+      previousDegree,
+      previousMarksPercentage,
+      previousGpa,
+      previousInstitution,
+    },
+    client
+  ) {
     const sql = `
-      INSERT INTO students (user_id, roll_number, registration_no, program_id, current_semester, cgpa, admission_date, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      INSERT INTO students (
+        user_id, roll_number, registration_no, program_id, current_semester, cgpa,
+        admission_date, status, gender, date_of_birth, cnic, father_name, guardian_phone,
+        address, city, admission_quota, previous_degree, previous_marks_percentage,
+        previous_gpa, previous_institution
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
       RETURNING id, user_id AS "userId", roll_number AS "rollNumber", registration_no AS "registrationNo", 
                 program_id AS "programId", current_semester AS "currentSemester", cgpa, 
-                admission_date AS "admissionDate", status, created_at AS "createdAt"
+                admission_date AS "admissionDate", status, gender, date_of_birth AS "dateOfBirth",
+                cnic, father_name AS "fatherName", guardian_phone AS "guardianPhone", address, city,
+                admission_quota AS "admissionQuota", previous_degree AS "previousDegree",
+                previous_marks_percentage AS "previousMarksPercentage", previous_gpa AS "previousGpa",
+                previous_institution AS "previousInstitution", created_at AS "createdAt"
     `;
     const params = [
       userId,
@@ -205,9 +274,21 @@ class StudentsRepository {
       registrationNo,
       programId,
       currentSemester || 1,
-      cgpa || 0.0,
+      cgpa !== undefined && cgpa !== null ? cgpa : 0.0,
       admissionDate || new Date().toISOString().split('T')[0],
       status || 'active',
+      gender || null,
+      dateOfBirth || null,
+      cnic || null,
+      fatherName || null,
+      guardianPhone || null,
+      address || null,
+      city || null,
+      admissionQuota || 'merit',
+      previousDegree || null,
+      previousMarksPercentage || null,
+      previousGpa || null,
+      previousInstitution || null,
     ];
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, params);
@@ -239,16 +320,68 @@ class StudentsRepository {
       setClauses.push(`admission_date = $${index++}`);
       params.push(fields.admissionDate);
     }
+    if (fields.gender !== undefined) {
+      setClauses.push(`gender = $${index++}`);
+      params.push(fields.gender);
+    }
+    if (fields.dateOfBirth !== undefined) {
+      setClauses.push(`date_of_birth = $${index++}`);
+      params.push(fields.dateOfBirth);
+    }
+    if (fields.cnic !== undefined) {
+      setClauses.push(`cnic = $${index++}`);
+      params.push(fields.cnic);
+    }
+    if (fields.fatherName !== undefined) {
+      setClauses.push(`father_name = $${index++}`);
+      params.push(fields.fatherName);
+    }
+    if (fields.guardianPhone !== undefined) {
+      setClauses.push(`guardian_phone = $${index++}`);
+      params.push(fields.guardianPhone);
+    }
+    if (fields.address !== undefined) {
+      setClauses.push(`address = $${index++}`);
+      params.push(fields.address);
+    }
+    if (fields.city !== undefined) {
+      setClauses.push(`city = $${index++}`);
+      params.push(fields.city);
+    }
+    if (fields.admissionQuota !== undefined) {
+      setClauses.push(`admission_quota = $${index++}`);
+      params.push(fields.admissionQuota);
+    }
+    if (fields.previousDegree !== undefined) {
+      setClauses.push(`previous_degree = $${index++}`);
+      params.push(fields.previousDegree);
+    }
+    if (fields.previousMarksPercentage !== undefined) {
+      setClauses.push(`previous_marks_percentage = $${index++}`);
+      params.push(fields.previousMarksPercentage);
+    }
+    if (fields.previousGpa !== undefined) {
+      setClauses.push(`previous_gpa = $${index++}`);
+      params.push(fields.previousGpa);
+    }
+    if (fields.previousInstitution !== undefined) {
+      setClauses.push(`previous_institution = $${index++}`);
+      params.push(fields.previousInstitution);
+    }
 
     if (setClauses.length === 0) return null;
 
     const sql = `
       UPDATE students
-      SET ${setClauses.join(', ')}
+      SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
       WHERE id = $1
       RETURNING id, user_id AS "userId", roll_number AS "rollNumber", registration_no AS "registrationNo",
                 program_id AS "programId", current_semester AS "currentSemester", cgpa,
-                admission_date AS "admissionDate", status, updated_at AS "updatedAt"
+                admission_date AS "admissionDate", status, gender, date_of_birth AS "dateOfBirth",
+                cnic, father_name AS "fatherName", guardian_phone AS "guardianPhone", address, city,
+                admission_quota AS "admissionQuota", previous_degree AS "previousDegree",
+                previous_marks_percentage AS "previousMarksPercentage", previous_gpa AS "previousGpa",
+                previous_institution AS "previousInstitution", updated_at AS "updatedAt"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, params);

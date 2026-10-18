@@ -1,25 +1,136 @@
 const Joi = require('joi');
 
 const createStudentSchema = Joi.object({
-  userId: Joi.number().integer().positive().required().messages({
-    'any.required': 'User ID is required',
-    'number.base': 'User ID must be a valid number',
+  // User Credentials / Personal Info (either userId of existing user or new user fields)
+  userId: Joi.number().integer().positive().optional(),
+  firstName: Joi.string().trim().min(2).max(100).when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'Student first name is required',
+      'string.empty': 'Student first name cannot be empty',
+    }),
   }),
-  rollNumber: Joi.string().trim().max(50).required().messages({
+  lastName: Joi.string().trim().min(2).max(100).when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'Student last name is required',
+      'string.empty': 'Student last name cannot be empty',
+    }),
+  }),
+  email: Joi.string().trim().email().when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'Valid university or student email is required',
+      'string.email': 'Please provide a valid email address',
+    }),
+  }),
+  password: Joi.string().min(8).default('Password123!'),
+  phoneNumber: Joi.string()
+    .trim()
+    .pattern(/^(\+92|0)?3[0-9]{2}-?[0-9]{7}$/)
+    .required()
+    .messages({
+      'any.required': 'Student contact phone number is required',
+      'string.pattern.base': 'Phone number must be a valid mobile number (e.g., 0300-1234567 or +923001234567)',
+    }),
+
+  // Identity & Guardian Details
+  gender: Joi.string().valid('Male', 'Female', 'Other').required().messages({
+    'any.required': 'Gender is required',
+    'any.only': 'Gender must be Male, Female, or Other',
+  }),
+  dateOfBirth: Joi.date().iso().max('now').required().messages({
+    'any.required': 'Date of birth is required',
+    'date.max': 'Date of birth cannot be in the future',
+  }),
+  cnic: Joi.string()
+    .trim()
+    .pattern(/^[0-9]{5}-?[0-9]{7}-?[0-9]{1}$/)
+    .required()
+    .messages({
+      'any.required': 'CNIC / B-Form number is required',
+      'string.pattern.base': 'CNIC must be 13 digits (e.g. 35201-1234567-1 or 3520112345671)',
+    }),
+  fatherName: Joi.string().trim().min(2).max(100).required().messages({
+    'any.required': 'Father / Guardian name is required',
+  }),
+  guardianPhone: Joi.string()
+    .trim()
+    .pattern(/^(\+92|0)?3[0-9]{2}-?[0-9]{7}$/)
+    .required()
+    .messages({
+      'any.required': 'Guardian / Emergency contact phone is required',
+      'string.pattern.base': 'Guardian phone must be a valid mobile number (e.g., 0300-1234567)',
+    }),
+  address: Joi.string().trim().min(5).max(300).required().messages({
+    'any.required': 'Permanent residential address is required',
+  }),
+  city: Joi.string().trim().min(2).max(100).required().messages({
+    'any.required': 'City is required',
+  }),
+
+  // Academic Admission Details
+  rollNumber: Joi.string().trim().min(3).max(50).required().messages({
     'any.required': 'Roll number is required',
     'string.max': 'Roll number cannot exceed 50 characters',
   }),
-  registrationNo: Joi.string().trim().max(50).required().messages({
+  registrationNo: Joi.string().trim().min(3).max(50).required().messages({
     'any.required': 'Registration number is required',
     'string.max': 'Registration number cannot exceed 50 characters',
   }),
   programId: Joi.number().integer().positive().required().messages({
-    'any.required': 'Program ID is required',
-    'number.base': 'Program ID must be a valid number',
+    'any.required': 'Degree program is required',
+    'number.base': 'Degree program must be a valid number',
   }),
-  currentSemester: Joi.number().integer().min(1).max(12).default(1),
-  cgpa: Joi.number().precision(2).min(0.0).max(4.0).default(0.0),
+  admissionQuota: Joi.string()
+    .valid('merit', 'self_finance', 'sports', 'reserved', 'international', 'transfer')
+    .default('merit'),
   admissionDate: Joi.date().iso().default(() => new Date().toISOString().split('T')[0]),
+  currentSemester: Joi.number().integer().min(1).max(12).required().messages({
+    'any.required': 'Starting semester is required',
+    'number.min': 'Semester must be between 1 and 12',
+    'number.max': 'Semester must be between 1 and 12',
+  }),
+
+  // Business Rule:
+  // Semester 1: Fresh intake with 0.00 CGPA (cannot fabricate prior university GPA). Requires prior intermediate marks percentage.
+  // Semester > 1: Lateral entry / transfer MUST provide valid CGPA (1.00 - 4.00) and previous term GPA.
+  cgpa: Joi.number().precision(2).min(0.0).max(4.0).when('currentSemester', {
+    is: 1,
+    then: Joi.number().default(0.00).max(0.00).messages({
+      'number.max': 'First semester students are fresh intake and cannot have a university CGPA (must be 0.00)',
+    }),
+    otherwise: Joi.number().min(1.0).max(4.0).required().messages({
+      'any.required': 'Students enrolling in Semester 2 or higher must have a valid Cumulative CGPA (between 1.00 and 4.00)',
+      'number.min': 'Cumulative CGPA for semester 2+ students must be at least 1.00',
+      'number.max': 'CGPA cannot exceed 4.00',
+    }),
+  }),
+  previousGpa: Joi.number().precision(2).min(1.0).max(4.0).when('currentSemester', {
+    is: 1,
+    then: Joi.number().allow(null, 0).optional(),
+    otherwise: Joi.number().min(1.0).max(4.0).required().messages({
+      'any.required': 'Previous term GPA is required for students enrolling in Semester 2 or higher',
+      'number.min': 'Previous GPA must be at least 1.00',
+      'number.max': 'Previous GPA cannot exceed 4.00',
+    }),
+  }),
+  previousDegree: Joi.string().trim().max(100).required().messages({
+    'any.required': 'Prior qualification / degree (e.g., FSc Pre-Engineering, ICS, A-Levels, Diploma) is required',
+  }),
+  previousMarksPercentage: Joi.number().precision(2).min(40.0).max(100.0).when('currentSemester', {
+    is: 1,
+    then: Joi.number().required().messages({
+      'any.required': 'Prior intermediate / high school marks percentage is required for Semester 1 fresh enrollment',
+      'number.min': 'Intermediate percentage must be at least 40.0% for university eligibility',
+      'number.max': 'Percentage cannot exceed 100.0%',
+    }),
+    otherwise: Joi.number().optional().allow(null),
+  }),
+  previousInstitution: Joi.string().trim().max(200).allow('', null).optional(),
   status: Joi.string().valid('active', 'suspended', 'graduated', 'withdrawn', 'on_leave').default('active'),
 });
 
@@ -29,6 +140,18 @@ const updateStudentSchema = Joi.object({
   cgpa: Joi.number().precision(2).min(0.0).max(4.0),
   status: Joi.string().valid('active', 'suspended', 'graduated', 'withdrawn', 'on_leave'),
   admissionDate: Joi.date().iso(),
+  gender: Joi.string().valid('Male', 'Female', 'Other'),
+  dateOfBirth: Joi.date().iso().max('now'),
+  cnic: Joi.string().trim(),
+  fatherName: Joi.string().trim().min(2).max(100),
+  guardianPhone: Joi.string().trim(),
+  address: Joi.string().trim().min(5).max(300),
+  city: Joi.string().trim().min(2).max(100),
+  admissionQuota: Joi.string().valid('merit', 'self_finance', 'sports', 'reserved', 'international', 'transfer'),
+  previousDegree: Joi.string().trim().max(100),
+  previousMarksPercentage: Joi.number().precision(2).min(40.0).max(100.0),
+  previousGpa: Joi.number().precision(2).min(1.0).max(4.0),
+  previousInstitution: Joi.string().trim().max(200).allow('', null),
 }).min(1).messages({
   'object.min': 'At least one field must be provided for update',
 });

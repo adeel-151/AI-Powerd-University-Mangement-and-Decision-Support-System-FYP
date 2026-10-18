@@ -2,7 +2,9 @@ const StudentsRepository = require('./students.repository');
 const ProgramsRepository = require('../university/programs/programs.repository');
 const UsersRepository = require('../users/users.repository');
 const AuditService = require('../../services/audit.service');
-const { NotFoundError, ConflictError, AuthorizationError } = require('../../errors/app-error');
+const { withTransaction } = require('../../database/transaction');
+const { hashPassword } = require('../../utils/password');
+const { NotFoundError, ConflictError, AuthorizationError, ValidationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
 class StudentsService {
@@ -72,57 +74,139 @@ class StudentsService {
   }
 
   static async createStudent(data, currentUser, req) {
-    // 1. Verify user exists
-    const user = await UsersRepository.findById(data.userId);
-    if (!user) {
-      throw new NotFoundError(`User with ID ${data.userId} does not exist.`);
+    const semester = Number(data.currentSemester) || 1;
+
+    // Academic Business Validation:
+    // Semester 1: Fresh intake must have CGPA = 0.00 (cannot fabricate prior university GPA).
+    // Semester > 1: Lateral entry / transfer MUST have valid CGPA (1.00 - 4.00) and previous semester GPA (1.00 - 4.00).
+    let normalizedCgpa = 0.0;
+    if (semester === 1) {
+      normalizedCgpa = 0.0;
+      if (!data.previousMarksPercentage || Number(data.previousMarksPercentage) < 40) {
+        throw new ValidationError('First semester applicants must provide valid prior intermediate / high school marks percentage (minimum 40%).');
+      }
+    } else {
+      if (data.cgpa === undefined || data.cgpa === null || Number(data.cgpa) < 1.0 || Number(data.cgpa) > 4.0) {
+        throw new ValidationError(`Students enrolling directly into Semester ${semester} must have a valid prior Cumulative CGPA between 1.00 and 4.00.`);
+      }
+      if (data.previousGpa === undefined || data.previousGpa === null || Number(data.previousGpa) < 1.0 || Number(data.previousGpa) > 4.0) {
+        throw new ValidationError(`Students enrolling directly into Semester ${semester} must provide their Previous Semester GPA between 1.00 and 4.00.`);
+      }
+      normalizedCgpa = Number(data.cgpa);
     }
 
-    // 2. Check if student profile already exists for this user
-    const existingByUser = await StudentsRepository.findByUserId(data.userId);
-    if (existingByUser) {
-      throw new ConflictError(`User ID ${data.userId} already has an active student profile.`);
-    }
-
-    // 3. Verify program exists
+    // Verify program exists
     const program = await ProgramsRepository.findById(data.programId);
     if (!program) {
-      throw new NotFoundError(`Program with ID ${data.programId} does not exist.`);
+      throw new NotFoundError(`Degree Program with ID ${data.programId} does not exist.`);
     }
 
-    // 4. Verify uniqueness of roll number & registration number
+    // Verify uniqueness of roll number & registration number
     const [existingRoll, existingReg] = await Promise.all([
       StudentsRepository.findByRollNumber(data.rollNumber),
       StudentsRepository.findByRegistrationNo(data.registrationNo),
     ]);
 
     if (existingRoll) {
-      throw new ConflictError(`Student with roll number "${data.rollNumber}" already exists.`);
+      throw new ConflictError(`Student with roll number "${data.rollNumber}" already exists in records.`);
     }
     if (existingReg) {
-      throw new ConflictError(`Student with registration number "${data.registrationNo}" already exists.`);
+      throw new ConflictError(`Student with registration number "${data.registrationNo}" already exists in records.`);
     }
 
-    // 5. Create profile
-    const created = await StudentsRepository.create(data);
+    // If userId not provided, check email uniqueness before starting transaction
+    if (!data.userId && data.email) {
+      const existingEmail = await UsersRepository.findByEmail(data.email);
+      if (existingEmail) {
+        throw new ConflictError(`A user with email "${data.email}" is already registered in the system.`);
+      }
+    }
 
-    // 6. Audit log
+    // Execute atomic creation in transaction
+    const createdStudent = await withTransaction(async (client) => {
+      let targetUserId = data.userId;
+
+      if (!targetUserId) {
+        // Create unified security user
+        const passwordHash = await hashPassword(data.password || 'Password123!');
+        const newUser = await UsersRepository.createUser(
+          {
+            email: data.email,
+            passwordHash,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            phoneNumber: data.phoneNumber,
+          },
+          client
+        );
+
+        targetUserId = newUser.id;
+
+        // Assign 'student' role
+        const studentRoleId = await UsersRepository.findRoleIdByName(ROLES.STUDENT, client);
+        if (studentRoleId) {
+          await UsersRepository.assignRole(newUser.id, studentRoleId, currentUser?.id || null, client);
+        }
+      } else {
+        const user = await UsersRepository.findById(targetUserId);
+        if (!user) {
+          throw new NotFoundError(`User with ID ${targetUserId} does not exist.`);
+        }
+        const existingByUser = await StudentsRepository.findByUserId(targetUserId);
+        if (existingByUser) {
+          throw new ConflictError(`User ID ${targetUserId} already has an active student profile.`);
+        }
+      }
+
+      // Create Student profile
+      const student = await StudentsRepository.create(
+        {
+          userId: targetUserId,
+          rollNumber: data.rollNumber,
+          registrationNo: data.registrationNo,
+          programId: data.programId,
+          currentSemester: semester,
+          cgpa: normalizedCgpa,
+          admissionDate: data.admissionDate || new Date().toISOString().split('T')[0],
+          status: data.status || 'active',
+          gender: data.gender,
+          dateOfBirth: data.dateOfBirth,
+          cnic: data.cnic,
+          fatherName: data.fatherName,
+          guardianPhone: data.guardianPhone,
+          address: data.address,
+          city: data.city,
+          admissionQuota: data.admissionQuota || 'merit',
+          previousDegree: data.previousDegree,
+          previousMarksPercentage: data.previousMarksPercentage,
+          previousGpa: data.previousGpa,
+          previousInstitution: data.previousInstitution,
+        },
+        client
+      );
+
+      return student;
+    });
+
+    // Audit log
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,
       action: 'STUDENT_PROFILE_CREATE',
       resource: 'students',
-      resourceId: created.id,
+      resourceId: createdStudent.id,
       details: {
-        userId: data.userId,
-        rollNumber: data.rollNumber,
-        registrationNo: data.registrationNo,
-        programId: data.programId,
+        userId: createdStudent.userId,
+        rollNumber: createdStudent.rollNumber,
+        registrationNo: createdStudent.registrationNo,
+        programId: createdStudent.programId,
+        semester,
+        cgpa: normalizedCgpa,
       },
       ipAddress: req ? req.ip : null,
       userAgent: req ? req.headers['user-agent'] : null,
     });
 
-    return StudentsRepository.findById(created.id);
+    return StudentsRepository.findById(createdStudent.id);
   }
 
   static async updateStudent(id, data, currentUser, req) {

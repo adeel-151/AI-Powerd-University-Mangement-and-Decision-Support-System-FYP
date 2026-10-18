@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
 import {
@@ -10,9 +10,6 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  MoreVertical,
-  CheckCircle2,
-  AlertTriangle,
   X,
   Phone,
   Mail,
@@ -21,6 +18,18 @@ import {
   Award,
   RefreshCw,
   Eye,
+  ShieldCheck,
+  UserCheck,
+  AlertCircle,
+  MapPin,
+  Building2,
+  FileText,
+  CheckCircle2,
+  Lock,
+  Hash,
+  IdCard,
+  Info,
+  Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -34,20 +43,37 @@ export default function StudentsPage() {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
+  const [activeEnrollTab, setActiveEnrollTab] = useState('personal'); // 'personal' | 'guardian' | 'academic'
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // New Student Form State
-  const [formData, setFormData] = useState({
+  // New Student Comprehensive Form State
+  const initialFormData = {
     firstName: '',
     lastName: '',
     email: '',
-    phoneNumber: '+92-300-',
+    phoneNumber: '0300-1234567',
+    password: 'Password123!',
+    gender: 'Male',
+    dateOfBirth: '2005-08-15',
+    cnic: '35201-1234567-1',
+    fatherName: '',
+    guardianPhone: '0300-7654321',
+    address: 'House 12, Street 4, Sector G-10',
+    city: 'Islamabad',
     rollNumber: '',
     registrationNo: '',
     programId: 1,
     currentSemester: 1,
-    cgpa: 3.5,
-    password: 'Password123!',
-  });
+    admissionQuota: 'merit',
+    admissionDate: new Date().toISOString().split('T')[0],
+    cgpa: '0.00',
+    previousGpa: '3.00',
+    previousDegree: 'FSc Pre-Engineering',
+    previousMarksPercentage: '82.50',
+    previousInstitution: 'Federal Board College Islamabad',
+  };
+
+  const [formData, setFormData] = useState(initialFormData);
 
   // Query Students with dynamic filters
   const {
@@ -73,7 +99,7 @@ export default function StudentsPage() {
     keepPreviousData: true,
   });
 
-  // Query Programs for dropdown filter
+  // Query Programs for dropdown filter & form
   const { data: programsData } = useQuery({
     queryKey: ['programs-list'],
     queryFn: async () => {
@@ -102,55 +128,145 @@ export default function StudentsPage() {
     setIsDetailsOpen(true);
   };
 
-  const handleCreateStudent = async (e) => {
-    e.preventDefault();
-    try {
-      // 1. Create Core User
-      const userRes = await api.post('/users', {
-        email: formData.email,
-        password: formData.password,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        phoneNumber: formData.phoneNumber,
-        roles: ['student'],
-      });
+  // Helper: auto-generate standard Roll & Registration Number
+  const handleAutoGenerateCodes = () => {
+    const selectedProgObj = programs.find((p) => p.id === Number(formData.programId));
+    const pCode = selectedProgObj?.code || 'BSCS';
+    const yearCode = 'F26';
+    const randNum = Math.floor(100 + Math.random() * 900);
+    const generatedRoll = `${pCode}-${yearCode}-${randNum}`;
+    const generatedReg = `REG-2026-${pCode.replace('BS', '') || 'CS'}-${randNum}`;
+    setFormData((prev) => ({
+      ...prev,
+      rollNumber: generatedRoll,
+      registrationNo: generatedReg,
+    }));
+    toast.info(`Generated standard format: ${generatedRoll}`);
+  };
 
-      const newUserId = userRes.data?.id;
-
-      // 2. Create Student Academic Profile
-      await api.post('/students', {
-        userId: newUserId,
-        rollNumber: formData.rollNumber,
-        registrationNo: formData.registrationNo,
-        programId: Number(formData.programId),
-        currentSemester: Number(formData.currentSemester),
-        cgpa: Number(formData.cgpa),
-        status: 'active',
-      });
-
-      toast.success(`Student profile created successfully for ${formData.firstName} ${formData.lastName}!`);
-      setIsEnrollModalOpen(false);
-      queryClient.invalidateQueries(['students-directory']);
-      // Reset form
-      setFormData({
-        firstName: '',
-        lastName: '',
-        email: '',
-        phoneNumber: '+92-300-',
-        rollNumber: '',
-        registrationNo: '',
-        programId: 1,
+  // When semester changes, update academic rules
+  const handleSemesterChange = (newSem) => {
+    const semNum = Number(newSem);
+    if (semNum === 1) {
+      setFormData((prev) => ({
+        ...prev,
         currentSemester: 1,
-        cgpa: 3.5,
-        password: 'Password123!',
-      });
-    } catch (err) {
-      toast.error(err.message || 'Failed to enroll student.');
+        cgpa: '0.00',
+        previousGpa: '0.00',
+      }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        currentSemester: semNum,
+        cgpa: prev.cgpa === '0.00' ? '3.25' : prev.cgpa,
+        previousGpa: prev.previousGpa === '0.00' ? '3.30' : prev.previousGpa,
+      }));
     }
   };
 
-  const getCgpaBadge = (cgpa) => {
+  const handleCreateStudent = async (e) => {
+    e.preventDefault();
+
+    const sem = Number(formData.currentSemester);
+
+    // Deep Business Validations
+    if (sem > 1) {
+      const cgpaNum = Number(formData.cgpa);
+      const prevGpaNum = Number(formData.previousGpa);
+      if (!formData.cgpa || isNaN(cgpaNum) || cgpaNum < 1.0 || cgpaNum > 4.0) {
+        toast.error(`Direct enrollment in Semester ${sem} requires a valid Cumulative CGPA (between 1.00 and 4.00).`);
+        setActiveEnrollTab('academic');
+        return;
+      }
+      if (!formData.previousGpa || isNaN(prevGpaNum) || prevGpaNum < 1.0 || prevGpaNum > 4.0) {
+        toast.error('Please enter a valid Previous Semester GPA (between 1.00 and 4.00) for lateral admission.');
+        setActiveEnrollTab('academic');
+        return;
+      }
+    } else {
+      const pct = Number(formData.previousMarksPercentage);
+      if (!formData.previousMarksPercentage || isNaN(pct) || pct < 40 || pct > 100) {
+        toast.error('First semester fresh intake requires prior intermediate / high school marks percentage (minimum 40%).');
+        setActiveEnrollTab('academic');
+        return;
+      }
+    }
+
+    if (!formData.cnic.trim()) {
+      toast.error('CNIC / B-Form number is required.');
+      setActiveEnrollTab('personal');
+      return;
+    }
+
+    if (!formData.fatherName.trim()) {
+      toast.error('Father / Guardian name is required.');
+      setActiveEnrollTab('guardian');
+      return;
+    }
+
+    if (!formData.rollNumber.trim() || !formData.registrationNo.trim()) {
+      toast.error('Roll Number and Registration Number are required.');
+      setActiveEnrollTab('academic');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const payload = {
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim(),
+        phoneNumber: formData.phoneNumber.trim(),
+        password: formData.password || 'Password123!',
+        gender: formData.gender,
+        dateOfBirth: formData.dateOfBirth,
+        cnic: formData.cnic.trim(),
+        fatherName: formData.fatherName.trim(),
+        guardianPhone: formData.guardianPhone.trim(),
+        address: formData.address.trim(),
+        city: formData.city.trim(),
+        rollNumber: formData.rollNumber.trim().toUpperCase(),
+        registrationNo: formData.registrationNo.trim().toUpperCase(),
+        programId: Number(formData.programId),
+        currentSemester: sem,
+        admissionQuota: formData.admissionQuota,
+        admissionDate: formData.admissionDate,
+        cgpa: sem === 1 ? 0.0 : Number(formData.cgpa),
+        previousGpa: sem > 1 ? Number(formData.previousGpa) : null,
+        previousDegree: formData.previousDegree.trim(),
+        previousMarksPercentage: formData.previousMarksPercentage ? Number(formData.previousMarksPercentage) : null,
+        previousInstitution: formData.previousInstitution.trim() || null,
+        status: 'active',
+      };
+
+      const res = await api.post('/students', payload);
+      toast.success(
+        `Student profile successfully admitted for ${payload.firstName} ${payload.lastName} (${payload.rollNumber})!`
+      );
+      setIsEnrollModalOpen(false);
+      setFormData(initialFormData);
+      setActiveEnrollTab('personal');
+      queryClient.invalidateQueries(['students-directory']);
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Failed to admit student.';
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const getCgpaBadge = (cgpa, semester) => {
+    const sem = Number(semester) || 1;
     const val = Number(cgpa) || 0;
+
+    if (sem === 1 && val === 0) {
+      return (
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 font-mono shadow-2xs">
+          Fresh (0.00)
+        </span>
+      );
+    }
+
     if (val >= 3.5) {
       return (
         <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
@@ -188,7 +304,8 @@ export default function StudentsPage() {
             Student <span className="text-gradient-primary">Directory</span>
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage student admissions, academic standing, and semester records. Total: {pagination.total} registered.
+            Manage institutional admissions, academic eligibility, and verified student credentials. Total:{' '}
+            <strong className="text-foreground">{pagination.total}</strong> registered.
           </p>
         </div>
 
@@ -203,7 +320,11 @@ export default function StudentsPage() {
           </button>
 
           <button
-            onClick={() => setIsEnrollModalOpen(true)}
+            onClick={() => {
+              setFormData(initialFormData);
+              setActiveEnrollTab('personal');
+              setIsEnrollModalOpen(true);
+            }}
             className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -224,7 +345,7 @@ export default function StudentsPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by name, roll no, registration or email..."
+            placeholder="Search by student name, roll number, registration or email..."
             className="w-full pl-10 pr-4 py-2 rounded-xl bg-background border border-border text-xs focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
           />
         </div>
@@ -258,10 +379,10 @@ export default function StudentsPage() {
             }}
             className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground focus:ring-2 focus:ring-primary/20 outline-none cursor-pointer"
           >
-            <option value="">All Semesters</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-              <option key={sem} value={sem}>
-                Semester {sem}
+            <option value="">All Terms</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+              <option key={s} value={s}>
+                Semester {s}
               </option>
             ))}
           </select>
@@ -281,21 +402,22 @@ export default function StudentsPage() {
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
             <option value="graduated">Graduated</option>
+            <option value="withdrawn">Withdrawn</option>
             <option value="on_leave">On Leave</option>
           </select>
         </div>
       </div>
 
-      {/* Students Data Table */}
+      {/* Students Table */}
       <div className="bento-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-muted/30 border-b border-border/80 text-muted-foreground uppercase tracking-wider font-semibold">
-              <tr>
-                <th className="py-3 px-4">Student Identity</th>
-                <th className="py-3 px-4">Roll Number</th>
+        <div className="overflow-x-auto dashboard-scrollbar">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground uppercase tracking-wider text-[11px] font-semibold">
+                <th className="py-3 px-4">Student Profile</th>
+                <th className="py-3 px-4">Roll & Registration</th>
                 <th className="py-3 px-4">Program & Term</th>
-                <th className="py-3 px-4 text-center">CGPA</th>
+                <th className="py-3 px-4 text-center">Academic Standing</th>
                 <th className="py-3 px-4 text-center">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -305,7 +427,7 @@ export default function StudentsPage() {
                 <tr>
                   <td colSpan="6" className="py-12 text-center text-muted-foreground">
                     <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin mx-auto mb-2" />
-                    <span>Loading student records...</span>
+                    <span>Loading student records from verified database...</span>
                   </td>
                 </tr>
               ) : studentsList.length === 0 ? (
@@ -351,7 +473,7 @@ export default function StudentsPage() {
                     </td>
 
                     <td className="py-3 px-4 text-center">
-                      {getCgpaBadge(student.cgpa)}
+                      {getCgpaBadge(student.cgpa, student.currentSemester)}
                     </td>
 
                     <td className="py-3 px-4 text-center">
@@ -411,77 +533,198 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      {/* Student Details Slide-Over / Modal */}
+      {/* Student Details Pure Solid White Modal */}
       {isDetailsOpen && selectedStudent && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-6 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+          onClick={() => setIsDetailsOpen(false)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-6 space-y-6 shadow-2xl relative text-slate-900 dashboard-scrollbar"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               onClick={() => setIsDetailsOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             {/* Profile Overview */}
-            <div className="flex items-center gap-4 border-b border-border/60 pb-5">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-primary/20">
-                {selectedStudent.firstName?.[0]}
-                {selectedStudent.lastName?.[0]}
+            <div className="flex items-center gap-4 border-b border-slate-200 pb-5">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white text-xl font-bold shadow-md shadow-primary/20 shrink-0">
+                {selectedStudent.firstName?.[0] || 'S'}
+                {selectedStudent.lastName?.[0] || ''}
               </div>
-              <div>
-                <h3 className="text-xl font-extrabold text-foreground">{selectedStudent.fullName}</h3>
-                <p className="text-xs text-muted-foreground font-mono">{selectedStudent.email}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-xs font-bold text-primary font-mono">{selectedStudent.rollNumber}</span>
-                  <span className="text-muted-foreground">•</span>
-                  <span className="text-xs text-muted-foreground">{selectedStudent.programName || 'BS Computer Science'}</span>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xl font-extrabold text-slate-900 truncate">
+                    {selectedStudent.fullName || `${selectedStudent.firstName} ${selectedStudent.lastName}`}
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold capitalize">
+                    {selectedStudent.status}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 font-mono mt-0.5">{selectedStudent.email}</p>
+                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <span className="text-xs font-bold text-primary font-mono bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                    {selectedStudent.rollNumber}
+                  </span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-xs text-slate-600 font-medium">
+                    {selectedStudent.programName || 'BS Computer Science'}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Key Academic Metrics */}
             <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="p-3 rounded-xl bg-muted/30">
-                <span className="text-[10px] text-muted-foreground font-semibold uppercase">Cumulative GPA</span>
-                <div className="text-xl font-extrabold text-foreground mt-0.5">{selectedStudent.cgpa}</div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  Academic CGPA
+                </span>
+                <div className="text-xl font-extrabold text-slate-900 mt-0.5 font-mono">
+                  {selectedStudent.currentSemester === 1 && (Number(selectedStudent.cgpa) === 0 || !selectedStudent.cgpa)
+                    ? '0.00 (Fresh)'
+                    : selectedStudent.cgpa}
+                </div>
+                <p className="text-[9px] text-slate-400 mt-0.5">
+                  {selectedStudent.currentSemester === 1 ? 'Exam pending' : 'Cumulative'}
+                </p>
               </div>
-              <div className="p-3 rounded-xl bg-muted/30">
-                <span className="text-[10px] text-muted-foreground font-semibold uppercase">Current Term</span>
-                <div className="text-xl font-extrabold text-foreground mt-0.5">Semester {selectedStudent.currentSemester}</div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  Current Term
+                </span>
+                <div className="text-xl font-extrabold text-slate-900 mt-0.5">
+                  Semester {selectedStudent.currentSemester}
+                </div>
+                <p className="text-[9px] text-slate-400 mt-0.5">
+                  {selectedStudent.departmentName || 'Academic Unit'}
+                </p>
               </div>
-              <div className="p-3 rounded-xl bg-muted/30">
-                <span className="text-[10px] text-muted-foreground font-semibold uppercase">Account Status</span>
-                <div className="text-sm font-bold text-emerald-400 capitalize mt-1.5">{selectedStudent.status}</div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  Admission Quota
+                </span>
+                <div className="text-sm font-extrabold text-primary capitalize mt-1.5">
+                  {selectedStudent.admissionQuota || 'Open Merit'}
+                </div>
+                <p className="text-[9px] text-slate-400 mt-0.5">Verified Seat</p>
               </div>
             </div>
 
-            {/* Contact & Registration Information */}
+            {/* Identity & Guardian Details */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Institutional Records</h4>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="p-2.5 rounded-xl bg-card border border-border">
-                  <span className="text-muted-foreground">Registration Number:</span>
-                  <p className="font-mono font-semibold mt-0.5">{selectedStudent.registrationNo}</p>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                <IdCard className="w-4 h-4 text-primary" /> Verified Personal & Guardian Information
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">National CNIC / B-Form:</span>
+                  <p className="font-mono font-bold text-slate-900">{selectedStudent.cnic || 'N/A'}</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-card border border-border">
-                  <span className="text-muted-foreground">Phone Contact:</span>
-                  <p className="font-semibold mt-0.5">{selectedStudent.phoneNumber || '+92-300-XXXXXXX'}</p>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">Gender & Date of Birth:</span>
+                  <p className="font-semibold text-slate-900">
+                    {selectedStudent.gender || 'Not Recorded'} •{' '}
+                    {selectedStudent.dateOfBirth ? new Date(selectedStudent.dateOfBirth).toLocaleDateString() : 'N/A'}
+                  </p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-card border border-border">
-                  <span className="text-muted-foreground">Admission Date:</span>
-                  <p className="font-semibold mt-0.5">{selectedStudent.admissionDate || '2022-09-01'}</p>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">Father / Guardian Name:</span>
+                  <p className="font-semibold text-slate-900">{selectedStudent.fatherName || 'Not recorded'}</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-card border border-border">
-                  <span className="text-muted-foreground">Department:</span>
-                  <p className="font-semibold mt-0.5">{selectedStudent.departmentName || 'Computer Science'}</p>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">Guardian Emergency Phone:</span>
+                  <p className="font-mono font-semibold text-slate-900">{selectedStudent.guardianPhone || selectedStudent.phoneNumber || 'N/A'}</p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5 sm:col-span-2">
+                  <span className="text-slate-500 text-[11px]">Residential Address:</span>
+                  <p className="font-medium text-slate-800">
+                    {selectedStudent.address ? `${selectedStudent.address}, ${selectedStudent.city || ''}` : selectedStudent.city || 'Verified Campus Residence'}
+                  </p>
                 </div>
               </div>
             </div>
+
+            {/* Admission & Prior Academic Records */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                <Award className="w-4 h-4 text-purple-600" /> Prior Academic Record & Admission Credentials
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">Registration Number:</span>
+                  <p className="font-mono font-bold text-slate-900">{selectedStudent.registrationNo}</p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">Admission Date:</span>
+                  <p className="font-semibold text-slate-900">{selectedStudent.admissionDate || '2026-09-01'}</p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">Prior Qualification / Degree:</span>
+                  <p className="font-semibold text-slate-900">{selectedStudent.previousDegree || 'Intermediate (HSSC)'}</p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                  <span className="text-slate-500 text-[11px]">
+                    {selectedStudent.currentSemester > 1 ? 'Prior University GPA:' : 'Intermediate Marks %:'}
+                  </span>
+                  <p className="font-bold text-slate-900 font-mono">
+                    {selectedStudent.currentSemester > 1
+                      ? selectedStudent.previousGpa ? `${selectedStudent.previousGpa} GPA` : `${selectedStudent.cgpa} CGPA`
+                      : selectedStudent.previousMarksPercentage ? `${selectedStudent.previousMarksPercentage}%` : '80.00%'}
+                  </p>
+                </div>
+
+                {selectedStudent.previousInstitution && (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5 sm:col-span-2">
+                    <span className="text-slate-500 text-[11px]">Previous Institution / Board:</span>
+                    <p className="font-medium text-slate-800">{selectedStudent.previousInstitution}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Live Enrolled Courses Preview from Summary */}
+            {academicSummary?.enrollments && academicSummary.enrollments.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-emerald-600" /> Active Course Registrations ({academicSummary.enrollments.length})
+                </h4>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs max-h-48 overflow-y-auto">
+                  {academicSummary.enrollments.map((e, idx) => (
+                    <div key={idx} className="p-2.5 flex items-center justify-between hover:bg-slate-50">
+                      <div>
+                        <span className="font-mono font-bold text-slate-900">{e.courseCode}</span>{' '}
+                        <span className="text-slate-600 font-medium">- {e.courseTitle}</span>
+                        <div className="text-[10px] text-slate-400">
+                          {e.creditHours} Credit Hours • Section {e.sectionName}
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-slate-100 text-slate-700">
+                        {e.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="pt-2 flex justify-end">
               <button
                 onClick={() => setIsDetailsOpen(false)}
-                className="px-4 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:bg-muted transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
               >
                 Close Profile
               </button>
@@ -490,133 +733,597 @@ export default function StudentsPage() {
         </div>
       )}
 
-      {/* Enroll New Student Modal */}
+      {/* Enroll New Student - Solid White Modal with Deep Validations */}
       {isEnrollModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => setIsEnrollModalOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+          onClick={() => setIsEnrollModalOpen(false)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl relative text-slate-900 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                    Official Student Admission & Enrollment
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Comprehensive student registration, academic eligibility verification, and institutional record creation.
+                  </p>
+                </div>
+              </div>
 
-            <div className="space-y-1">
-              <h3 className="text-xl font-bold tracking-tight">Admit New Undergraduate Student</h3>
-              <p className="text-xs text-muted-foreground">
-                Creates the unified security user and binds their academic department profile.
-              </p>
+              <button
+                onClick={() => setIsEnrollModalOpen(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <form onSubmit={handleCreateStudent} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">First Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.firstName}
-                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                    placeholder="e.g. Adeel"
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Last Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.lastName}
-                    onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                    placeholder="e.g. Ahmad"
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-              </div>
+            {/* Step Navigation Tabs */}
+            <div className="flex items-center border-b border-slate-200 bg-slate-100/70 px-4 py-2 text-xs font-semibold overflow-x-auto gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveEnrollTab('personal')}
+                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activeEnrollTab === 'personal'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>1. Personal & Identity</span>
+              </button>
 
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">University Email</label>
-                <input
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="e.g. student.name@unismart.edu"
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveEnrollTab('guardian')}
+                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activeEnrollTab === 'guardian'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>2. Guardian & Residence</span>
+              </button>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Roll Number</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.rollNumber}
-                    onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value })}
-                    placeholder="BSCS-F26-042"
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Registration No.</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.registrationNo}
-                    onChange={(e) => setFormData({ ...formData, registrationNo: e.target.value })}
-                    placeholder="REG-2026-CS-042"
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveEnrollTab('academic')}
+                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activeEnrollTab === 'academic'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>3. Academic & Standing</span>
+              </button>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Degree Program</label>
-                  <select
-                    value={formData.programId}
-                    onChange={(e) => setFormData({ ...formData, programId: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none cursor-pointer"
-                  >
-                    {programs.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} - {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Starting Semester</label>
-                  <select
-                    value={formData.currentSemester}
-                    onChange={(e) => setFormData({ ...formData, currentSemester: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none cursor-pointer"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                      <option key={s} value={s}>
-                        Semester {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+            {/* Modal Body Form */}
+            <form onSubmit={handleCreateStudent} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 dashboard-scrollbar bg-white">
+              {/* TAB 1: Personal & Identity */}
+              {activeEnrollTab === 'personal' && (
+                <div className="space-y-4 animate-in fade-in duration-150">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        First Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.firstName}
+                        onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                        placeholder="e.g. Adeel"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Last Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.lastName}
+                        onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                        placeholder="e.g. Ahmad"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+                  </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEnrollModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:bg-muted transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 transition-all cursor-pointer"
-                >
-                  Confirm & Admit Student
-                </button>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Gender <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={formData.gender}
+                        onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer"
+                      >
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Date of Birth <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        max={new Date().toISOString().split('T')[0]}
+                        value={formData.dateOfBirth}
+                        onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        National CNIC / B-Form Number <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="35201-1234567-1"
+                        value={formData.cnic}
+                        onChange={(e) => setFormData({ ...formData, cnic: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                      <p className="text-[10px] text-slate-500 mt-0.5">Format: 13 digits (e.g. 35201-1234567-1)</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Student Mobile Phone <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        placeholder="0300-1234567"
+                        value={formData.phoneNumber}
+                        onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                      <p className="text-[10px] text-slate-500 mt-0.5">Format: 03xx-xxxxxxx or +923xxxxxxxxx</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        University Email <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="student.name@unismart.edu"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Portal Login Password <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          value={formData.password}
+                          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400">
+                          Min 8 chars
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setActiveEnrollTab('guardian')}
+                      className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <span>Proceed to Guardian & Residence</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: Guardian & Residence */}
+              {activeEnrollTab === 'guardian' && (
+                <div className="space-y-4 animate-in fade-in duration-150">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Father / Guardian Full Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Muhammad Aslam"
+                        value={formData.fatherName}
+                        onChange={(e) => setFormData({ ...formData, fatherName: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Guardian Emergency Contact Phone <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        placeholder="0300-7654321"
+                        value={formData.guardianPhone}
+                        onChange={(e) => setFormData({ ...formData, guardianPhone: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div className="sm:col-span-1">
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        City / District <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Islamabad"
+                        value={formData.city}
+                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Permanent Residential Address <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. House 12, Street 4, Sector G-10/2"
+                        value={formData.address}
+                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
+                    <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                    <p>
+                      Emergency contact information is verified during student orientation and used for official disciplinary and fee notifications.
+                    </p>
+                  </div>
+
+                  <div className="pt-2 flex justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setActiveEnrollTab('personal')}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Back to Personal Details</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveEnrollTab('academic')}
+                      className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <span>Proceed to Academic Standing</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: Academic Admission & Standing */}
+              {activeEnrollTab === 'academic' && (
+                <div className="space-y-4 animate-in fade-in duration-150">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Degree Program <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={formData.programId}
+                        onChange={(e) => setFormData({ ...formData, programId: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer"
+                      >
+                        {programs.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.code} - {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Admission Quota / Seat Type <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={formData.admissionQuota}
+                        onChange={(e) => setFormData({ ...formData, admissionQuota: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer"
+                      >
+                        <option value="merit">Open Merit (Regular Intake)</option>
+                        <option value="self_finance">Self-Finance / Evening Program</option>
+                        <option value="transfer">Transfer / Lateral Migration</option>
+                        <option value="sports">Sports / Co-Curricular Quota</option>
+                        <option value="reserved">Reserved Province / Employee Quota</option>
+                        <option value="international">International / Overseas Seat</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Roll & Registration with Auto-Generate Helper */}
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <Hash className="w-3.5 h-3.5 text-primary" /> Institutional Identifiers
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAutoGenerateCodes}
+                        className="text-[11px] font-semibold text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Auto-Format Roll & Reg No</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Roll Number <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. BSCS-F26-042"
+                          value={formData.rollNumber}
+                          onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Registration Number <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. REG-2026-CS-042"
+                          value={formData.registrationNo}
+                          onChange={(e) => setFormData({ ...formData, registrationNo: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Starting Term & Dynamic GPA Rules */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Starting Semester / Term <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={formData.currentSemester}
+                        onChange={(e) => handleSemesterChange(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer font-bold"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                          <option key={s} value={s}>
+                            {s === 1 ? 'Semester 1 (Fresh Undergraduate)' : `Semester ${s} (Lateral / Transfer Entry)`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        Admission Date <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={formData.admissionDate}
+                        onChange={(e) => setFormData({ ...formData, admissionDate: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  {/* CONDITIONAL ACADEMIC STANDING BANNER & INPUTS */}
+                  {Number(formData.currentSemester) === 1 ? (
+                    /* Semester 1: Fresh Intake Rules */
+                    <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 space-y-3">
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                        <div>
+                          <h5 className="font-bold text-xs text-blue-900">
+                            Fresh Admission Policy (Semester 1)
+                          </h5>
+                          <p className="text-[11px] text-blue-800 mt-0.5 leading-relaxed">
+                            First-semester students enter without a prior university GPA. Their university CGPA is locked to{' '}
+                            <strong>0.00</strong> until term examinations conclude. Prior intermediate/high school marks percentage is required for merit eligibility.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-blue-900 mb-1">
+                            University CGPA
+                          </label>
+                          <input
+                            type="text"
+                            disabled
+                            value="0.00 (Fresh Intake)"
+                            className="w-full px-3 py-1.5 rounded-lg bg-blue-100/60 border border-blue-300 text-xs font-mono font-bold text-blue-800 cursor-not-allowed"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-blue-900 mb-1">
+                            Prior Qualification <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. FSc Pre-Engineering / ICS"
+                            value={formData.previousDegree}
+                            onChange={(e) => setFormData({ ...formData, previousDegree: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-blue-300 text-xs text-slate-900 outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-blue-900 mb-1">
+                            HSSC Marks % (Min 40%) <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="40.0"
+                            max="100.0"
+                            required
+                            placeholder="e.g. 82.50"
+                            value={formData.previousMarksPercentage}
+                            onChange={(e) => setFormData({ ...formData, previousMarksPercentage: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-blue-300 text-xs text-slate-900 font-mono outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    /* Semester >= 2: Lateral Entry / Transfer Rules */
+                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <h5 className="font-bold text-xs text-amber-900">
+                            Lateral Entry Verification (Semester {formData.currentSemester})
+                          </h5>
+                          <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                            Direct admission into Semester {formData.currentSemester} strictly requires verified academic standing. Cumulative CGPA (1.00 – 4.00) and Last Term GPA are mandatory.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-amber-900 mb-1">
+                            Cumulative CGPA (1.00 - 4.00) <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="1.0"
+                            max="4.0"
+                            required
+                            placeholder="e.g. 3.45"
+                            value={formData.cgpa}
+                            onChange={(e) => setFormData({ ...formData, cgpa: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs text-slate-900 font-mono font-bold outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-amber-900 mb-1">
+                            Previous Semester GPA <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="1.0"
+                            max="4.0"
+                            required
+                            placeholder="e.g. 3.50"
+                            value={formData.previousGpa}
+                            onChange={(e) => setFormData({ ...formData, previousGpa: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs text-slate-900 font-mono font-bold outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-amber-900 mb-1">
+                            Prior University / Board <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. FAST / NUST / GIKI"
+                            value={formData.previousInstitution}
+                            onChange={(e) => setFormData({ ...formData, previousInstitution: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs text-slate-900 outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-2 flex justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setActiveEnrollTab('guardian')}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Back to Guardian Details</span>
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-md shadow-primary/25 hover:opacity-90 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>Admitting Student...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Confirm & Admit Student</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
             </form>
           </div>
         </div>
