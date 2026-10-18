@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
+import { BrandLogo } from '../common/brand-logo';
 
 export default function FeeChallanModal({ isOpen, onClose, student }) {
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'bank', 'institute', 'student'
@@ -219,9 +220,9 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
 
                 {/* University Brand Header */}
                 <div className="text-center space-y-1">
-                  <h4 className="font-extrabold text-sm text-slate-900 tracking-tight uppercase">
-                    UniSmart AI University
-                  </h4>
+                  <div className="flex justify-center pb-0.5">
+                    <BrandLogo theme="light" className="h-6 w-auto" />
+                  </div>
                   <p className="text-[10px] text-slate-600 font-medium">
                     Directorate of Finance & Accounts • Main Campus, Islamabad
                   </p>

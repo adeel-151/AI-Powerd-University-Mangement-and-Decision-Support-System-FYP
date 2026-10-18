@@ -23,6 +23,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { BrandIcon } from './brand-logo';
 
 export default function CommandPalette({ isOpen, onClose }) {
   const [query, setQuery] = useState('');
@@ -362,7 +363,10 @@ export default function CommandPalette({ isOpen, onClose }) {
             <span>Select:</span>
             <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↵</kbd>
           </div>
-          <span>UniSmart AI Spotlight</span>
+          <div className="flex items-center gap-1.5 font-medium">
+            <BrandIcon className="w-3.5 h-3.5" />
+            <span>UniSmart AI Spotlight</span>
+          </div>
         </div>
       </div>
     </div>

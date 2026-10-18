@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
+import { BrandLogo } from '../../components/common/brand-logo';
 
 export default function StudentTimetablePage() {
   const navigate = useNavigate();
@@ -398,8 +399,8 @@ export default function StudentTimetablePage() {
         <div className="hidden print:block mb-6 pb-4 border-b border-slate-300 text-slate-900">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold uppercase">UniSmart AI University</h2>
-              <h3 className="text-sm font-semibold">Weekly Classroom Timetable — Fall 2026</h3>
+              <BrandLogo theme="light" className="h-8 w-auto mb-1" />
+              <h3 className="text-xs font-semibold text-slate-600">Weekly Classroom Timetable — Fall 2026</h3>
             </div>
             <div className="text-right text-xs">
               <p className="font-bold">{studentProfile?.fullName}</p>

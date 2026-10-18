@@ -15,6 +15,7 @@ import {
   Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { BrandLogo } from '../../components/common/brand-logo';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -77,18 +78,11 @@ export default function LoginPage() {
               <span>Next-Gen Academic Intelligence</span>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-primary/20">
-                <GraduationCap className="w-7 h-7 text-white" />
-              </div>
-              <div>
-                <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight">
-                  UniSmart <span className="text-gradient-primary">AI</span>
-                </h1>
-                <p className="text-xs text-muted-foreground font-mono">
-                  University Management & Decision Support FYP
-                </p>
-              </div>
+            <div className="space-y-2 pt-1">
+              <BrandLogo theme="dark" className="h-11 w-auto" />
+              <p className="text-xs text-muted-foreground font-mono">
+                University Management & Decision Support System (FYP)
+              </p>
             </div>
 
             <p className="text-base text-muted-foreground leading-relaxed pt-2">
@@ -130,6 +124,9 @@ export default function LoginPage() {
         <div className="lg:col-span-6 w-full max-w-md mx-auto">
           <div className="glass-card rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5 text-center sm:text-left">
+              <div className="lg:hidden flex justify-center pb-2">
+                <BrandLogo theme="dark" className="h-8 w-auto" />
+              </div>
               <h2 className="text-2xl font-bold tracking-tight">Portal Authentication</h2>
               <p className="text-sm text-muted-foreground">
                 Enter your institutional credentials or select a demo profile.

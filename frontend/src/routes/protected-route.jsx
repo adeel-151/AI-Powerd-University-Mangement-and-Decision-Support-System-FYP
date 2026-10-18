@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 import { Loader2 } from 'lucide-react';
+import { BrandIcon } from '../components/common/brand-logo';
 
 export function ProtectedRoute({ children, allowedRoles = [] }) {
   const { user, isAuthenticated, isLoading } = useAuthStore();
@@ -9,11 +10,8 @@ export function ProtectedRoute({ children, allowedRoles = [] }) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center space-y-4">
-        <div className="relative">
-          <div className="w-12 h-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
-          <Loader2 className="w-6 h-6 text-primary absolute inset-0 m-auto animate-pulse" />
-        </div>
-        <p className="text-sm text-muted-foreground animate-pulse font-medium">
+        <BrandIcon theme="dark" className="w-12 h-12 animate-pulse" />
+        <p className="text-xs text-muted-foreground animate-pulse font-medium">
           Verifying UniSmart security clearance...
         </p>
       </div>

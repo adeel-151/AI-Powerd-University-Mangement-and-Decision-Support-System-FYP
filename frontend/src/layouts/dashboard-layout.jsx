@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
 import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
+import { BrandLogo, BrandIcon } from '../components/common/brand-logo';
 
 export default function DashboardLayout({ portalType = 'admin' }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
@@ -151,14 +152,12 @@ export default function DashboardLayout({ portalType = 'admin' }) {
     <div className="h-screen max-h-screen overflow-hidden bg-background flex flex-col lg:flex-row text-foreground">
       {/* Mobile Header */}
       <header className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-50">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center text-white">
-            <GraduationCap className="w-5 h-5" />
-          </div>
-          <span className="font-bold text-base tracking-tight">
-            UniSmart <span className="text-gradient-primary">AI</span>
-          </span>
-        </div>
+        <NavLink to={`/${portalType}`} className="flex items-center gap-2">
+          <BrandLogo
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            className="h-7 w-auto"
+          />
+        </NavLink>
         <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
@@ -199,17 +198,22 @@ export default function DashboardLayout({ portalType = 'admin' }) {
             className="flex items-center gap-3 overflow-hidden min-w-0 group"
             title="UniSmart AI Portal Home"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-primary/20 group-hover:scale-105 transition-transform">
-              <GraduationCap className="w-6 h-6 shrink-0" />
-            </div>
-            {isSidebarOpen && (
-              <div className="transition-opacity duration-200 overflow-hidden min-w-0">
-                <h1 className="font-extrabold text-lg tracking-tight leading-none truncate group-hover:text-primary transition-colors">
-                  UniSmart <span className="text-gradient-primary">AI</span>
-                </h1>
-                <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block">
+            {isSidebarOpen ? (
+              <div className="flex flex-col gap-1 min-w-0">
+                <BrandLogo
+                  theme={theme === 'dark' ? 'dark' : 'light'}
+                  className="h-8 w-auto max-w-[175px] object-contain group-hover:opacity-90 transition-opacity"
+                />
+                <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider truncate block pl-0.5">
                   {roleLabel}
                 </span>
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-xl bg-card/60 border border-border/50 flex items-center justify-center p-1.5 shadow-sm group-hover:scale-105 transition-transform">
+                <BrandIcon
+                  theme={theme === 'dark' ? 'dark' : 'light'}
+                  className="w-full h-full"
+                />
               </div>
             )}
           </NavLink>

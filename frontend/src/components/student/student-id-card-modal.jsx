@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { printElementById } from '../../lib/print-document';
+import { BrandLogo, BrandIcon } from '../common/brand-logo';
 
 export default function StudentIdCardModal({ isOpen, onClose, student }) {
   const [activeSide, setActiveSide] = useState('both'); // 'both', 'front', 'back'
@@ -153,8 +154,8 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
                   {/* Top University Brand Strip */}
                   <div className="p-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-700 text-white shrink-0 relative overflow-hidden">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
-                        <GraduationCap className="w-5 h-5 text-white" />
+                      <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 p-1.5 shadow-inner">
+                        <BrandIcon theme="dark" className="w-full h-full" />
                       </div>
                       <div className="leading-tight overflow-hidden">
                         <h4 className="font-black text-xs uppercase tracking-wider truncate">
@@ -317,8 +318,9 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
                   </div>
 
                   {/* Card Back Bottom Disclaimer */}
-                  <div className="p-3 bg-slate-950 border-t border-slate-800/80 text-center text-[9px] text-slate-400 font-mono">
-                    UniSmart AI System • Property of University
+                  <div className="p-3 bg-slate-950 border-t border-slate-800/80 flex flex-col items-center justify-center gap-1 text-[9px] text-slate-400 font-mono">
+                    <BrandLogo theme="dark" className="h-4 w-auto opacity-75" />
+                    <span>Property of UniSmart AI University • All Rights Reserved</span>
                   </div>
                 </div>
               )}

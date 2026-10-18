@@ -12,6 +12,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { printElementById } from '../../lib/print-document';
+import { BrandLogo, BrandIcon } from '../common/brand-logo';
 
 export default function AdmitCardModal({ isOpen, onClose, student }) {
   if (!isOpen) return null;
@@ -81,8 +82,8 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
         {/* 1. Modal Top Bar */}
         <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 shadow-inner">
-              <GraduationCap className="w-5 h-5 text-indigo-400" />
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center p-2 shadow-inner">
+              <BrandIcon theme="dark" className="w-full h-full" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -125,18 +126,17 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
             className="bg-white text-slate-900 border border-slate-300 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xl max-w-3xl mx-auto select-text"
           >
             {/* Header: University Crest & Identification */}
-            <div className="text-center pb-4 border-b-2 border-slate-300 space-y-1.5">
+            <div className="text-center pb-4 border-b-2 border-slate-300 space-y-2">
+              <div className="flex justify-center mb-1">
+                <BrandLogo theme="light" className="h-10 w-auto" />
+              </div>
+              <p className="text-xs text-slate-600 uppercase tracking-widest font-bold">
+                Office of the Controller of Examinations • Main Campus, Islamabad
+              </p>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-xs font-bold text-blue-800 font-mono uppercase tracking-wider">
                 <FileCheck2 className="w-3.5 h-3.5" />
                 <span>End-Semester Examination Slip (Fall 2026)</span>
               </div>
-
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase mt-1">
-                UniSmart AI University
-              </h2>
-              <p className="text-xs text-slate-600 uppercase tracking-widest font-bold">
-                Office of the Controller of Examinations • Main Campus, Islamabad
-              </p>
             </div>
 
             {/* Candidate Identity Grid */}

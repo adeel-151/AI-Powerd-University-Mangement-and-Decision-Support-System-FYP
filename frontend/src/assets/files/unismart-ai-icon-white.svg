@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-labelledby="title desc">
+  <title id="title">UniSmart AI icon (white for dark backgrounds)</title>
+  <desc id="desc">UniSmart AI symbol: a letter U built from two white open-book pages, with a small three-node AI network growing from the spine.</desc>
+  <g id="symbol">
+    <g id="u-open-book" fill="#FFFFFF">
+      <path id="page-left" d="M30 34A6 6 0 0 1 36 28H58A6 6 0 0 1 64 34V92C64 102 84 102 96.5 126V171.91A70 70 0 0 1 30 102Z"/>
+      <path id="page-right" d="M170 34A6 6 0 0 0 164 28H142A6 6 0 0 0 136 34V92C136 102 116 102 103.5 126V171.91A70 70 0 0 0 170 102Z"/>
+    </g>
+    <g id="ai-network" fill="#10A6A6" stroke="#10A6A6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M100 112V90M100 90L80 54M100 90L120 54" fill="none"/>
+      <circle cx="100" cy="90" r="11" stroke="none"/>
+      <circle cx="80" cy="54" r="8.5" stroke="none"/>
+      <circle cx="120" cy="54" r="8.5" stroke="none"/>
+    </g>
+  </g>
+</svg>
