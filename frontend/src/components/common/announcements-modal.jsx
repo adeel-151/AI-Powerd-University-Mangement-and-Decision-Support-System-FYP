@@ -174,30 +174,30 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="glass-card bg-card/95 border border-border/80 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[88vh] overflow-hidden relative animate-in zoom-in-95 duration-150"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[88vh] overflow-hidden relative animate-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-border/80 bg-muted/30 flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
               <Megaphone className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-foreground tracking-tight">
+                <h3 className="font-bold text-base text-slate-900 dark:text-white tracking-tight">
                   Campus Bulletin & Official Notices
                 </h3>
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-500 font-mono">
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/40 text-[10px] font-semibold font-mono">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Live Sync
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 Official institutional circulars, academic notices, and departmental alerts.
               </p>
             </div>
@@ -207,7 +207,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
             <button
               type="button"
               onClick={() => refetch()}
-              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted border border-transparent hover:border-border transition-all cursor-pointer"
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 border border-transparent hover:border-slate-300 dark:hover:border-slate-700 transition-all cursor-pointer"
               title="Refresh bulletins"
             >
               <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin text-primary' : ''}`} />
@@ -217,7 +217,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setIsPublishing(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-90 transition-opacity cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-90 transition-opacity cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Publish Notice</span>
@@ -227,7 +227,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted border border-transparent hover:border-border transition-all cursor-pointer"
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 border border-transparent hover:border-slate-300 dark:hover:border-slate-700 transition-all cursor-pointer"
               title="Close dialog"
             >
               <X className="w-4 h-4" />
@@ -239,16 +239,16 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         {isPublishing && (
           <form
             onSubmit={handlePublishSubmit}
-            className="p-4 sm:p-5 rounded-none border-b border-border/80 bg-muted/40 space-y-3.5 animate-in slide-in-from-top-2 duration-200 shrink-0"
+            className="p-4 sm:p-5 rounded-none border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-3.5 animate-in slide-in-from-top-2 duration-200 shrink-0"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-border/60">
-              <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700/60">
+              <span className="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Pin className="w-4 h-4 text-primary" /> Draft Campus Circular
               </span>
               <button
                 type="button"
                 onClick={() => setIsPublishing(false)}
-                className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                className="text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -256,13 +256,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-foreground mb-1">
+                <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 mb-1">
                   Target Audience
                 </label>
                 <select
                   value={formData.targetAudience}
                   onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground cursor-pointer"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 dark:text-slate-100 cursor-pointer"
                 >
                   <option value="all">Campus-wide (All Students & Faculty)</option>
                   <option value="students">Enrolled Students Only</option>
@@ -271,13 +271,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-foreground mb-1">
+                <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 mb-1">
                   Notice Urgency / Priority
                 </label>
                 <select
                   value={formData.priority}
                   onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground cursor-pointer"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 dark:text-slate-100 cursor-pointer"
                 >
                   <option value="standard">Standard (General Campus Notice)</option>
                   <option value="high">High (Action Required / Deadline)</option>
@@ -288,7 +288,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-foreground mb-1">
+              <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 mb-1">
                 Notice Title <span className="text-destructive">*</span>
               </label>
               <input
@@ -298,12 +298,12 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                 placeholder="e.g., Final Examination Datesheet Fall 2026 Notification"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder:text-muted-foreground"
+                className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-foreground mb-1">
+              <label className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 mb-1">
                 Circular Content & Body <span className="text-destructive">*</span>
               </label>
               <textarea
@@ -312,7 +312,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                 placeholder="Detail official instructions, circular numbers, relevant academic policies, and department contact info..."
                 value={formData.content}
                 onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder:text-muted-foreground resize-y min-h-[75px]"
+                className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 resize-y min-h-[75px]"
               />
             </div>
 
@@ -320,14 +320,14 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setIsPublishing(false)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 Discard
               </button>
               <button
                 type="submit"
                 disabled={createMutation.isPending}
-                className="px-4 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
+                className="px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
               >
                 {createMutation.isPending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -341,22 +341,22 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         )}
 
         {/* Filter and Search Bar */}
-        <div className="p-3.5 sm:px-5 border-b border-border/60 bg-muted/20 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="p-3.5 sm:px-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Search Box */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search circulars, topics, authors..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8.5 pr-8 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder:text-muted-foreground"
+              className="w-full pl-8.5 pr-8 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -365,7 +365,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
 
           {/* Priority & Audience Filters */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="flex items-center gap-1 bg-background/80 p-0.5 rounded-xl border border-border text-xs">
+            <div className="flex items-center gap-1 bg-slate-200/60 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
               {['all', 'urgent', 'high', 'standard'].map((p) => (
                 <button
                   key={p}
@@ -373,8 +373,8 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   onClick={() => setSelectedPriority(p)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-medium capitalize transition-all cursor-pointer ${
                     selectedPriority === p
-                      ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-primary text-white shadow-xs font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {p}
@@ -382,7 +382,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               ))}
             </div>
 
-            <div className="flex items-center gap-1 bg-background/80 p-0.5 rounded-xl border border-border text-xs">
+            <div className="flex items-center gap-1 bg-slate-200/60 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
               {[
                 { id: 'all', label: 'All Portals' },
                 { id: 'students', label: 'Students' },
@@ -394,8 +394,8 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   onClick={() => setSelectedAudience(aud.id)}
                   className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
                     selectedAudience === aud.id
-                      ? 'bg-muted text-foreground font-semibold border border-border'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold border border-slate-300 dark:border-slate-600 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {aud.label}
@@ -406,19 +406,19 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         </div>
 
         {/* Announcements List Container */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 dashboard-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-white dark:bg-slate-900 dashboard-scrollbar">
           {isLoading ? (
-            <div className="p-16 text-center text-xs text-muted-foreground space-y-2">
+            <div className="p-16 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" />
               <p>Fetching verified announcements from live database...</p>
             </div>
           ) : filteredAnnouncements.length === 0 ? (
-            <div className="p-16 text-center text-xs text-muted-foreground space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground">
+            <div className="p-16 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
                 <Megaphone className="w-6 h-6" />
               </div>
-              <p className="font-semibold text-foreground text-sm">No announcements found</p>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+              <p className="font-semibold text-slate-900 dark:text-white text-sm">No announcements found</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                 {searchQuery || selectedPriority !== 'all' || selectedAudience !== 'all'
                   ? 'Try broadening your search term or clearing active filters.'
                   : 'There are no active official bulletins posted at this time.'}
@@ -441,12 +441,12 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               return (
                 <div
                   key={item.id}
-                  className={`p-4 sm:p-4.5 rounded-2xl border transition-all relative group bg-card/60 hover:bg-card/90 ${
+                  className={`p-4 sm:p-4.5 rounded-2xl border transition-all relative group bg-white dark:bg-slate-800/80 hover:shadow-md ${
                     isUrgent
-                      ? 'border-l-4 border-l-rose-500 border-border/80 bg-rose-500/[0.02]'
+                      ? 'border-l-4 border-l-rose-500 border-slate-200 dark:border-slate-700 bg-rose-50/40 dark:bg-rose-950/20'
                       : isHigh
-                      ? 'border-l-4 border-l-amber-500 border-border/80 bg-amber-500/[0.02]'
-                      : 'border-l-4 border-l-primary/60 border-border/80'
+                      ? 'border-l-4 border-l-amber-500 border-slate-200 dark:border-slate-700 bg-amber-50/40 dark:bg-amber-950/20'
+                      : 'border-l-4 border-l-blue-500 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50'
                   }`}
                 >
                   {/* Top Meta Header */}
@@ -456,10 +456,10 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border flex items-center gap-1 ${
                           isUrgent
-                            ? 'bg-rose-500/10 text-rose-500 border-rose-500/25 ring-2 ring-rose-500/10 animate-pulse'
+                            ? 'bg-rose-50 text-rose-600 border-rose-200 ring-2 ring-rose-500/10 animate-pulse'
                             : isHigh
-                            ? 'bg-amber-500/10 text-amber-500 border-amber-500/25'
-                            : 'bg-primary/10 text-primary border-primary/25'
+                            ? 'bg-amber-50 text-amber-600 border-amber-200'
+                            : 'bg-blue-50 text-blue-600 border-blue-200'
                         }`}
                       >
                         {isUrgent && <AlertTriangle className="w-2.5 h-2.5" />}
@@ -467,13 +467,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                       </span>
 
                       {/* Target Audience Pill */}
-                      <span className="text-[10px] text-muted-foreground px-2 py-0.5 rounded-full bg-muted/60 border border-border/60 flex items-center gap-1 font-medium capitalize">
+                      <span className="text-[10px] text-slate-600 dark:text-slate-400 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-1 font-medium capitalize">
                         {item.targetAudience === 'students' ? (
                           <GraduationCap className="w-3 h-3 text-primary" />
                         ) : item.targetAudience === 'teachers' ? (
                           <Briefcase className="w-3 h-3 text-amber-500" />
                         ) : (
-                          <Users className="w-3 h-3 text-muted-foreground" />
+                          <Users className="w-3 h-3 text-slate-400" />
                         )}
                         <span>
                           {item.targetAudience === 'all'
@@ -484,7 +484,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                     </div>
 
                     {/* Timestamp & Actions */}
-                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                       <span className="flex items-center gap-1 text-[10px] font-mono">
                         <Clock className="w-3 h-3" />
                         {formatRelativeTime(item.publishedAt || item.createdAt)}
@@ -515,7 +515,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(item.id)}
-                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition-all cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-destructive/10 text-slate-400 hover:text-destructive rounded-lg transition-all cursor-pointer"
                             title="Delete announcement"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -526,13 +526,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   </div>
 
                   {/* Title */}
-                  <h4 className="font-bold text-sm text-foreground leading-snug">
+                  <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
                     {item.title}
                   </h4>
 
                   {/* Content Body */}
                   <p
-                    className={`text-xs text-muted-foreground leading-relaxed whitespace-pre-line mt-1.5 ${
+                    className={`text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line mt-1.5 ${
                       !isExpanded && isLongContent ? 'line-clamp-3' : ''
                     }`}
                   >
@@ -558,20 +558,20 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   )}
 
                   {/* Footer Meta */}
-                  <div className="text-[10px] text-muted-foreground pt-2.5 mt-2 border-t border-border/60 flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 pt-2.5 mt-2 border-t border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-1.5">
                       <div className="w-4 h-4 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-[9px]">
                         {(item.authorName || 'U').charAt(0)}
                       </div>
                       <span>
                         Issued by:{' '}
-                        <strong className="text-foreground font-semibold">
+                        <strong className="text-slate-900 dark:text-white font-semibold">
                           {item.authorName || 'Registrar Secretariat'}
                         </strong>
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 text-emerald-500 font-medium">
+                    <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                       <ShieldCheck className="w-3 h-3" />
                       <span>Verified Official Notice</span>
                     </div>
@@ -583,14 +583,14 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="p-3 sm:px-5 border-t border-border/80 bg-muted/30 flex items-center justify-between text-[11px] text-muted-foreground shrink-0">
+        <div className="p-3 sm:px-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
           <span>
-            Showing <strong className="text-foreground">{filteredAnnouncements.length}</strong> notice{filteredAnnouncements.length === 1 ? '' : 's'}
+            Showing <strong className="text-slate-900 dark:text-white">{filteredAnnouncements.length}</strong> notice{filteredAnnouncements.length === 1 ? '' : 's'}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1 rounded-lg bg-card border border-border text-foreground hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+            className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer transition-colors shadow-xs"
           >
             Close Bulletin
           </button>

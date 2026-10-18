@@ -350,8 +350,8 @@ export default function TeacherClassesPage() {
 
       {/* Interactive Enrolled Student Roster Modal */}
       {rosterSection && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="glass-card bg-card border border-border rounded-2xl w-full max-w-4xl shadow-2xl p-6 relative max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl shadow-2xl p-6 relative max-h-[85vh] flex flex-col text-slate-900 dark:text-slate-100">
             <button
               onClick={() => setRosterSection(null)}
               className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"

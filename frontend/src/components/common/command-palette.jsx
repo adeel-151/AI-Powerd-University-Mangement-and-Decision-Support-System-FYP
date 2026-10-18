@@ -268,37 +268,37 @@ export default function CommandPalette({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div
-        className="glass-card bg-card border border-border rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-muted/20">
-          <Search className="w-5 h-5 text-muted-foreground shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
+          <Search className="w-5 h-5 text-slate-400 shrink-0" />
           <input
             type="text"
             autoFocus
             placeholder="Search portal pages, commands, or quick actions..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-transparent border-none text-sm text-foreground focus:outline-none placeholder:text-muted-foreground"
+            className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-slate-100 focus:outline-none placeholder:text-slate-400"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-muted text-muted-foreground border border-border">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600">
             ESC
           </kbd>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Action Results List */}
-        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-border/40">
+        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900 dashboard-scrollbar">
           {filteredActions.length === 0 ? (
-            <div className="p-8 text-center text-xs text-muted-foreground">
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
               No matching pages or actions found for "{query}".
             </div>
           ) : (
@@ -316,25 +316,25 @@ export default function CommandPalette({ isOpen, onClose }) {
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer text-xs transition-colors ${
                     isSelected
-                      ? 'bg-primary text-primary-foreground font-semibold shadow-sm'
-                      : 'text-foreground hover:bg-muted/60'
+                      ? 'bg-primary text-white font-semibold shadow-xs'
+                      : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={`p-1.5 rounded-lg ${
                         isSelected
-                          ? 'bg-primary-foreground/20 text-primary-foreground'
-                          : 'bg-muted text-muted-foreground'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="block">{item.title}</span>
+                      <span className="block font-medium">{item.title}</span>
                       <span
                         className={`text-[10px] block ${
-                          isSelected ? 'text-primary-foreground/75' : 'text-muted-foreground'
+                          isSelected ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         {item.category}
@@ -344,7 +344,7 @@ export default function CommandPalette({ isOpen, onClose }) {
 
                   <ArrowRight
                     className={`w-3.5 h-3.5 transition-transform ${
-                      isSelected ? 'translate-x-1 text-primary-foreground' : 'text-muted-foreground/40'
+                      isSelected ? 'translate-x-1 text-white' : 'text-slate-400'
                     }`}
                   />
                 </div>
@@ -354,13 +354,13 @@ export default function CommandPalette({ isOpen, onClose }) {
         </div>
 
         {/* Footer shortcuts */}
-        <div className="px-4 py-2 border-t border-border/60 bg-muted/30 flex items-center justify-between text-[11px] text-muted-foreground">
+        <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Navigation:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px]">↑</kbd>
-            <kbd className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px]">↓</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↑</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↓</kbd>
             <span>Select:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px]">↵</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↵</kbd>
           </div>
           <span>UniSmart AI Spotlight</span>
         </div>
