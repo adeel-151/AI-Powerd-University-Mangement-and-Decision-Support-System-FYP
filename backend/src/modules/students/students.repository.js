@@ -462,6 +462,80 @@ class StudentsRepository {
       termResults: termResultsResult.rows || [],
     };
   }
+
+  static async findExistingEmails(emails) {
+    if (!emails || emails.length === 0) return [];
+    const sql = `SELECT LOWER(email) AS email FROM users WHERE LOWER(email) = ANY($1)`;
+    const result = await query(sql, [emails.map((e) => e.toLowerCase())]);
+    return result.rows.map((r) => r.email);
+  }
+
+  static async findExistingRollsAndRegs(rolls, regs) {
+    if ((!rolls || rolls.length === 0) && (!regs || regs.length === 0)) return { rolls: [], regs: [] };
+    const sql = `
+      SELECT LOWER(roll_number) AS "rollNumber", LOWER(registration_no) AS "registrationNo"
+      FROM students
+      WHERE LOWER(roll_number) = ANY($1) OR LOWER(registration_no) = ANY($2)
+    `;
+    const result = await query(sql, [
+      (rolls || []).map((r) => r.toLowerCase()),
+      (regs || []).map((r) => r.toLowerCase()),
+    ]);
+    return {
+      rolls: result.rows.map((r) => r.rollNumber),
+      regs: result.rows.map((r) => r.registrationNo),
+    };
+  }
+
+  static async bulkUpdateStatus(studentIds, status, client) {
+    const sql = `
+      UPDATE students
+      SET status = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ANY($2)
+      RETURNING id, status
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [status, studentIds]);
+    return result.rows;
+  }
+
+  static async bulkAssign(studentIds, { semester, programId }, client) {
+    const setClauses = [];
+    const params = [studentIds];
+    let index = 2;
+
+    if (semester !== undefined) {
+      setClauses.push(`current_semester = $${index++}`);
+      params.push(semester);
+    }
+    if (programId !== undefined) {
+      setClauses.push(`program_id = $${index++}`);
+      params.push(programId);
+    }
+
+    if (setClauses.length === 0) return [];
+
+    const sql = `
+      UPDATE students
+      SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ANY($1)
+      RETURNING id, current_semester AS "currentSemester", program_id AS "programId"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, params);
+    return result.rows;
+  }
+
+  static async checkDepartmentOwnership(studentIds, departmentId) {
+    const sql = `
+      SELECT s.id, s.roll_number AS "rollNumber", p.department_id AS "departmentId"
+      FROM students s
+      JOIN programs p ON p.id = s.program_id
+      WHERE s.id = ANY($1) AND p.department_id != $2
+    `;
+    const result = await query(sql, [studentIds, departmentId]);
+    return result.rows;
+  }
 }
 
 module.exports = StudentsRepository;

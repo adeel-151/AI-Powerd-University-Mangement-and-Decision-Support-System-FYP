@@ -28,7 +28,7 @@ const authenticate = asyncHandler(async (req, _res, next) => {
 
   // 4. Verify user exists and is active in PostgreSQL
   const userSql = `
-    SELECT id, email, first_name, last_name, is_active
+    SELECT id, email, first_name, last_name, is_active, department_id
     FROM users
     WHERE id = $1
   `;
@@ -64,12 +64,13 @@ const authenticate = asyncHandler(async (req, _res, next) => {
   const permissionsResult = await query(permissionsSql, [user.id]);
   const permissions = permissionsResult.rows.map((row) => row.code);
 
-  // 6. Attach authenticated user context
+  // 6. Attach authenticated user context with department isolation
   req.user = {
     id: user.id,
     email: user.email,
     firstName: user.first_name,
     lastName: user.last_name,
+    departmentId: user.department_id ? Number(user.department_id) : null,
     roles,
     permissions,
   };

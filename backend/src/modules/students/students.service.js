@@ -325,6 +325,369 @@ class StudentsService {
     const student = await this.getStudentById(id, currentUser);
     return StudentsRepository.getAcademicSummary(student.id);
   }
+
+  static async validateBulkStudents(rows, currentUser) {
+    if (!rows || rows.length === 0) {
+      throw new ValidationError('No student records provided for validation.');
+    }
+
+    const programs = await ProgramsRepository.listAll();
+    const programMap = new Map();
+    programs.forEach((p) => {
+      programMap.set(String(p.id), p);
+      programMap.set(p.code.toUpperCase(), p);
+      programMap.set(p.name.toLowerCase(), p);
+    });
+
+    const candidateEmails = rows.map((r) => r.email || r.Email || '').filter(Boolean);
+    const candidateRolls = rows.map((r) => r.rollNumber || r.roll_number || r['Roll Number'] || '').filter(Boolean);
+    const candidateRegs = rows.map((r) => r.registrationNo || r.registration_no || r['Registration Number'] || '').filter(Boolean);
+
+    const [existingEmailsInDb, { rolls: existingRollsInDb, regs: existingRegsInDb }] = await Promise.all([
+      StudentsRepository.findExistingEmails(candidateEmails),
+      StudentsRepository.findExistingRollsAndRegs(candidateRolls, candidateRegs),
+    ]);
+
+    const seenEmailsInBatch = new Set();
+    const seenRollsInBatch = new Set();
+    const seenRegsInBatch = new Set();
+
+    const errors = [];
+    const warnings = [];
+    const validStudents = [];
+
+    rows.forEach((rawRow, idx) => {
+      const rowNum = idx + 1;
+      const firstName = String(rawRow.firstName || rawRow.first_name || rawRow['First Name'] || '').trim();
+      const lastName = String(rawRow.lastName || rawRow.last_name || rawRow['Last Name'] || '').trim();
+      const email = String(rawRow.email || rawRow.Email || '').trim().toLowerCase();
+      const rollNumber = String(rawRow.rollNumber || rawRow.roll_number || rawRow['Roll Number'] || '').trim();
+      const registrationNo = String(rawRow.registrationNo || rawRow.registration_no || rawRow['Registration Number'] || '').trim();
+      const rawProg = String(rawRow.programId || rawRow.program || rawRow.programCode || rawRow['Degree Program'] || 'BSCS').trim();
+      const currentSemester = parseInt(rawRow.currentSemester || rawRow.semester || rawRow['Semester'] || 1, 10);
+      const rawCgpa = rawRow.cgpa !== undefined && rawRow.cgpa !== null ? Number(rawRow.cgpa) : null;
+      const phoneNumber = String(rawRow.phoneNumber || rawRow.phone || rawRow['Phone Number'] || '0300-1234567').trim();
+      const gender = String(rawRow.gender || rawRow.Gender || 'Male').trim();
+      const cnic = String(rawRow.cnic || rawRow.CNIC || '35201-1234567-1').trim();
+      const fatherName = String(rawRow.fatherName || rawRow.father_name || rawRow['Father Name'] || 'Guardian').trim();
+      const guardianPhone = String(rawRow.guardianPhone || rawRow.guardian_phone || rawRow['Guardian Phone'] || phoneNumber).trim();
+      const address = String(rawRow.address || rawRow.Address || 'Campus Residence').trim();
+      const city = String(rawRow.city || rawRow.City || 'Islamabad').trim();
+      const admissionQuota = String(rawRow.admissionQuota || rawRow.quota || rawRow['Admission Quota'] || 'merit').trim().toLowerCase();
+      const admissionDate = rawRow.admissionDate || new Date().toISOString().split('T')[0];
+      const previousDegree = String(rawRow.previousDegree || rawRow['Previous Degree'] || 'Intermediate HSSC').trim();
+
+      let rowHasError = false;
+
+      // 1. Mandatory Identity Check
+      if (!firstName || !lastName) {
+        errors.push({ row: rowNum, field: 'name', value: `${firstName} ${lastName}`, reason: 'First and Last name are both required.' });
+        rowHasError = true;
+      }
+
+      // 2. Email Validation & Duplicate Check
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!email || !emailRegex.test(email)) {
+        errors.push({ row: rowNum, field: 'email', value: email, reason: 'Invalid university email address.' });
+        rowHasError = true;
+      } else if (seenEmailsInBatch.has(email)) {
+        errors.push({ row: rowNum, field: 'email', value: email, reason: 'Duplicate email within uploaded batch.' });
+        rowHasError = true;
+      } else if (existingEmailsInDb.includes(email)) {
+        errors.push({ row: rowNum, field: 'email', value: email, reason: 'Email already registered in university database.' });
+        rowHasError = true;
+      } else {
+        seenEmailsInBatch.add(email);
+      }
+
+      // 3. Roll Number Duplicate Check
+      if (!rollNumber || rollNumber.length < 3) {
+        errors.push({ row: rowNum, field: 'rollNumber', value: rollNumber, reason: 'Roll number is required (min 3 characters).' });
+        rowHasError = true;
+      } else if (seenRollsInBatch.has(rollNumber.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'rollNumber', value: rollNumber, reason: 'Duplicate roll number in uploaded batch.' });
+        rowHasError = true;
+      } else if (existingRollsInDb.includes(rollNumber.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'rollNumber', value: rollNumber, reason: 'Roll number already exists in student records.' });
+        rowHasError = true;
+      } else {
+        seenRollsInBatch.add(rollNumber.toLowerCase());
+      }
+
+      // 4. Registration Number Duplicate Check
+      if (!registrationNo || registrationNo.length < 3) {
+        errors.push({ row: rowNum, field: 'registrationNo', value: registrationNo, reason: 'Registration number is required.' });
+        rowHasError = true;
+      } else if (seenRegsInBatch.has(registrationNo.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'registrationNo', value: registrationNo, reason: 'Duplicate registration number in uploaded batch.' });
+        rowHasError = true;
+      } else if (existingRegsInDb.includes(registrationNo.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'registrationNo', value: registrationNo, reason: 'Registration number already exists in records.' });
+        rowHasError = true;
+      } else {
+        seenRegsInBatch.add(registrationNo.toLowerCase());
+      }
+
+      // 5. Program Resolution & Department Scoping
+      const matchedProg = programMap.get(rawProg) || programMap.get(rawProg.toUpperCase()) || programMap.get(rawProg.toLowerCase());
+      if (!matchedProg) {
+        errors.push({ row: rowNum, field: 'program', value: rawProg, reason: `Unknown degree program "${rawProg}". Must match a valid university program.` });
+        rowHasError = true;
+      } else {
+        // Department boundary check for Department Admins
+        if (
+          currentUser &&
+          currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+          !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+        ) {
+          if (Number(matchedProg.departmentId) !== Number(currentUser.departmentId)) {
+            errors.push({
+              row: rowNum,
+              field: 'program',
+              value: matchedProg.code,
+              reason: `Program "${matchedProg.code}" belongs to department ${matchedProg.departmentName}. You are only authorized to import into your assigned department.`,
+            });
+            rowHasError = true;
+          }
+        }
+      }
+
+      // 6. Semester & CGPA Business Rules
+      let normalizedCgpa = 0.0;
+      if (currentSemester === 1) {
+        normalizedCgpa = 0.0;
+        if (rawCgpa && rawCgpa > 0) {
+          warnings.push({ row: rowNum, field: 'cgpa', message: 'Semester 1 intake CGPA reset to 0.00 as per university examination policy.' });
+        }
+      } else {
+        if (rawCgpa === null || isNaN(rawCgpa) || rawCgpa < 1.0 || rawCgpa > 4.0) {
+          normalizedCgpa = 2.50; // default passing GPA if missing with warning
+          warnings.push({ row: rowNum, field: 'cgpa', message: `Semester ${currentSemester} student had invalid CGPA; assigned standard baseline 2.50.` });
+        } else {
+          normalizedCgpa = rawCgpa;
+        }
+      }
+
+      if (!rowHasError && matchedProg) {
+        validStudents.push({
+          rowNumber: rowNum,
+          firstName,
+          lastName,
+          email,
+          phoneNumber,
+          gender,
+          cnic,
+          fatherName,
+          guardianPhone,
+          address,
+          city,
+          rollNumber,
+          registrationNo,
+          programId: matchedProg.id,
+          programName: matchedProg.name,
+          programCode: matchedProg.code,
+          currentSemester: isNaN(currentSemester) ? 1 : Math.min(12, Math.max(1, currentSemester)),
+          cgpa: normalizedCgpa,
+          admissionQuota,
+          admissionDate,
+          previousDegree,
+          status: 'active',
+        });
+      }
+    });
+
+    const errorRowSet = new Set(errors.map((e) => e.row));
+    const warningRowSet = new Set(warnings.map((w) => w.row));
+
+    const rowResults = rows.map((raw, idx) => {
+      const rowNum = idx + 1;
+      const rowErrors = errors.filter((e) => e.row === rowNum).map((e) => e.reason);
+      const rowWarnings = warnings.filter((w) => w.row === rowNum).map((w) => w.message);
+      const validItem = validStudents.find((v) => v.rowNumber === rowNum);
+      return {
+        rowIndex: rowNum,
+        data: raw,
+        isValid: rowErrors.length === 0,
+        errors: rowErrors,
+        warnings: rowWarnings,
+        resolved: validItem || null,
+      };
+    });
+
+    return {
+      summary: {
+        totalRows: rows.length,
+        validRows: validStudents.length,
+        errorRows: errorRowSet.size,
+        warningRows: warningRowSet.size,
+      },
+      results: rowResults,
+      preview: validStudents.slice(0, 50),
+      validStudents,
+      errors,
+      warnings,
+    };
+  }
+
+  static async importBulkStudents(students, currentUser, req) {
+    if (!students || students.length === 0) {
+      throw new ValidationError('No validated student records provided to import.');
+    }
+
+    const passwordHash = await hashPassword('Password123!');
+    const studentRoleId = await UsersRepository.findRoleIdByName(ROLES.STUDENT);
+
+    // Chunk imports in batches of 50 for transaction reliability
+    const chunkSize = 50;
+    let totalImported = 0;
+
+    for (let i = 0; i < students.length; i += chunkSize) {
+      const chunk = students.slice(i, i + chunkSize);
+      await withTransaction(async (client) => {
+        for (const s of chunk) {
+          // 1. Create User
+          const userRes = await client.query(
+            `INSERT INTO users (email, password_hash, first_name, last_name, phone_number, is_active)
+             VALUES ($1, $2, $3, $4, $5, TRUE)
+             RETURNING id`,
+            [s.email, passwordHash, s.firstName, s.lastName, s.phoneNumber]
+          );
+          const userId = userRes.rows[0].id;
+
+          // 2. Assign role
+          if (studentRoleId) {
+            await client.query(
+              `INSERT INTO user_roles (user_id, role_id, assigned_by)
+               VALUES ($1, $2, $3)
+               ON CONFLICT DO NOTHING`,
+              [userId, studentRoleId, currentUser?.id || null]
+            );
+          }
+
+          // 3. Create Student profile
+          await client.query(
+            `INSERT INTO students (
+               user_id, roll_number, registration_no, program_id, current_semester,
+               cgpa, admission_date, status, gender, cnic, father_name, guardian_phone,
+               address, city, admission_quota, previous_degree
+             )
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+            [
+              userId,
+              s.rollNumber,
+              s.registrationNo,
+              s.programId,
+              s.currentSemester || 1,
+              s.cgpa || 0.0,
+              s.admissionDate || new Date().toISOString().split('T')[0],
+              s.status || 'active',
+              s.gender || 'Male',
+              s.cnic || null,
+              s.fatherName || null,
+              s.guardianPhone || null,
+              s.address || null,
+              s.city || null,
+              s.admissionQuota || 'merit',
+              s.previousDegree || null,
+            ]
+          );
+          totalImported++;
+        }
+      });
+    }
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'STUDENT_BULK_IMPORT',
+      resource: 'students',
+      resourceId: null,
+      details: {
+        importedCount: totalImported,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return { importedCount: totalImported };
+  }
+
+  static async bulkUpdateStatus(studentIds, status, currentUser, req) {
+    if (!studentIds || studentIds.length === 0) {
+      throw new ValidationError('Student IDs array cannot be empty.');
+    }
+
+    // Department boundary check
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      const unauthorized = await StudentsRepository.checkDepartmentOwnership(studentIds, currentUser.departmentId);
+      if (unauthorized.length > 0) {
+        throw new AuthorizationError(
+          `Unauthorized: ${unauthorized.length} selected student(s) belong to other departments.`
+        );
+      }
+    }
+
+    const updated = await StudentsRepository.bulkUpdateStatus(studentIds, status);
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'STUDENT_BULK_STATUS_UPDATE',
+      resource: 'students',
+      resourceId: null,
+      details: {
+        updatedCount: updated.length,
+        status,
+        studentIds,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return { updatedCount: updated.length };
+  }
+
+  static async bulkAssign(studentIds, { currentSemester, programId }, currentUser, req) {
+    if (!studentIds || studentIds.length === 0) {
+      throw new ValidationError('Student IDs array cannot be empty.');
+    }
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      const unauthorized = await StudentsRepository.checkDepartmentOwnership(studentIds, currentUser.departmentId);
+      if (unauthorized.length > 0) {
+        throw new AuthorizationError(
+          `Unauthorized: ${unauthorized.length} selected student(s) belong to other departments.`
+        );
+      }
+    }
+
+    const updated = await StudentsRepository.bulkAssign(studentIds, {
+      semester: currentSemester,
+      programId,
+    });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'STUDENT_BULK_ASSIGN',
+      resource: 'students',
+      resourceId: null,
+      details: {
+        updatedCount: updated.length,
+        currentSemester,
+        programId,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return { updatedCount: updated.length };
+  }
 }
 
 module.exports = StudentsService;

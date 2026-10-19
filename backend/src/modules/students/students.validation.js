@@ -181,8 +181,58 @@ const queryStudentSchema = Joi.object({
   status: Joi.string().valid('active', 'suspended', 'graduated', 'withdrawn', 'on_leave'),
 });
 
+const bulkValidateSchema = Joi.object({
+  rows: Joi.array().items(Joi.object().unknown()).min(1).required().messages({
+    'any.required': 'At least one student record row is required for validation',
+    'array.min': 'At least one student record row is required for validation',
+  }),
+});
+
+const bulkImportSchema = Joi.object({
+  students: Joi.array().items(Joi.object().unknown()).min(1).required().messages({
+    'any.required': 'At least one validated student record is required for bulk import',
+    'array.min': 'At least one validated student record is required for bulk import',
+  }),
+});
+
+const bulkStatusSchema = Joi.object({
+  studentIds: Joi.array()
+    .items(Joi.number().integer().positive())
+    .min(1)
+    .required()
+    .messages({
+      'any.required': 'At least one student ID must be selected',
+      'array.min': 'At least one student ID must be selected',
+    }),
+  status: Joi.string()
+    .valid('active', 'suspended', 'graduated', 'withdrawn', 'on_leave')
+    .required()
+    .messages({
+      'any.required': 'Target academic status is required',
+    }),
+});
+
+const bulkAssignSchema = Joi.object({
+  studentIds: Joi.array()
+    .items(Joi.number().integer().positive())
+    .min(1)
+    .required()
+    .messages({
+      'any.required': 'At least one student ID must be selected',
+      'array.min': 'At least one student ID must be selected',
+    }),
+  currentSemester: Joi.number().integer().min(1).max(12),
+  programId: Joi.number().integer().positive(),
+}).min(2).messages({
+  'object.min': 'Specify target semester or degree program to assign',
+});
+
 module.exports = {
   createStudentSchema,
   updateStudentSchema,
   queryStudentSchema,
+  bulkValidateSchema,
+  bulkImportSchema,
+  bulkStatusSchema,
+  bulkAssignSchema,
 };

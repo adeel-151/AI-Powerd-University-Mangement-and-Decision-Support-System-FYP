@@ -32,6 +32,26 @@ class StudentsController {
     const summary = await StudentsService.getAcademicSummary(req.params.id, req.user);
     return ApiResponse.success(res, summary, 'Academic summary retrieved successfully');
   });
+
+  static validateBulk = asyncHandler(async (req, res) => {
+    const report = await StudentsService.validateBulkStudents(req.body.rows, req.user);
+    return ApiResponse.success(res, report, 'Bulk students validation completed');
+  });
+
+  static importBulk = asyncHandler(async (req, res) => {
+    const result = await StudentsService.importBulkStudents(req.body.students, req.user, req);
+    return ApiResponse.created(res, result, `Successfully imported ${result.importedCount} students.`);
+  });
+
+  static bulkUpdateStatus = asyncHandler(async (req, res) => {
+    const result = await StudentsService.bulkUpdateStatus(req.body.studentIds, req.body.status, req.user, req);
+    return ApiResponse.success(res, result, `Successfully updated status of ${result.updatedCount} students.`);
+  });
+
+  static bulkAssign = asyncHandler(async (req, res) => {
+    const result = await StudentsService.bulkAssign(req.body.studentIds, req.body, req.user, req);
+    return ApiResponse.success(res, result, `Successfully assigned ${result.updatedCount} students.`);
+  });
 }
 
 module.exports = StudentsController;

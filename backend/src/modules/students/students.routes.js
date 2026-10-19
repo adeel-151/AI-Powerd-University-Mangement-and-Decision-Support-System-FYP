@@ -5,6 +5,10 @@ const {
   createStudentSchema,
   updateStudentSchema,
   queryStudentSchema,
+  bulkValidateSchema,
+  bulkImportSchema,
+  bulkStatusSchema,
+  bulkAssignSchema,
 } = require('./students.validation');
 const {
   createInvoiceSchema,
@@ -14,22 +18,57 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const scopeDepartment = require('../../middleware/scope-department');
 const { ROLES } = require('../../constants/roles');
 
 const router = express.Router();
 
 router.use(authenticate);
 
-// List students (Admins, Teachers)
+// List students (Admins, Teachers) - scoped by department if department admin
 router.get(
   '/',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  scopeDepartment,
   validateRequest(queryStudentSchema, 'query'),
   StudentsController.listStudents
 );
 
 // Self profile for authenticated student
 router.get('/me', StudentsController.getCurrentStudent);
+
+// Bulk Operations (Admins)
+router.post(
+  '/bulk-validate',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(bulkValidateSchema),
+  StudentsController.validateBulk
+);
+
+router.post(
+  '/bulk-import',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(bulkImportSchema),
+  StudentsController.importBulk
+);
+
+router.patch(
+  '/bulk-status',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(bulkStatusSchema),
+  StudentsController.bulkUpdateStatus
+);
+
+router.patch(
+  '/bulk-assign',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(bulkAssignSchema),
+  StudentsController.bulkAssign
+);
 
 // Student academic summary & transcript preview
 router.get('/:id/academic-summary', StudentsController.getAcademicSummary);
@@ -41,6 +80,7 @@ router.get('/:id', StudentsController.getStudentById);
 router.post(
   '/',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   validateRequest(createStudentSchema),
   StudentsController.createStudent
 );
@@ -49,6 +89,7 @@ router.post(
 router.put(
   '/:id',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   validateRequest(updateStudentSchema),
   StudentsController.updateStudent
 );
