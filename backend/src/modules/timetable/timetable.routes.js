@@ -5,6 +5,8 @@ const {
   updateSlotSchema,
   queryTimetableSchema,
   queryWeeklyScheduleSchema,
+  checkCollisionSchema,
+  autoGenerateTimetableSchema,
 } = require('./timetable.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -15,6 +17,23 @@ const { ROLES } = require('../../constants/roles');
 const router = express.Router();
 
 router.use(authenticate);
+
+// Pre-flight collision checker (Admins & Teachers)
+router.post(
+  '/check-collision',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(checkCollisionSchema),
+  TimetableController.checkCollision
+);
+
+// Auto-generate conflict-free timetable slots (Admins)
+router.post(
+  '/auto-generate',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(autoGenerateTimetableSchema),
+  TimetableController.autoGenerateTimetable
+);
 
 // Weekly schedule view (All authenticated users: students, teachers, admins)
 router.get(

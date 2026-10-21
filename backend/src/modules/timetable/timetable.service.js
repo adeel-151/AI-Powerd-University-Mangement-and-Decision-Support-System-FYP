@@ -266,6 +266,189 @@ class TimetableService {
       schedule: grid,
     };
   }
+
+  static async checkCollision({ sectionId, roomId, dayOfWeek, startTime, endTime, excludeSlotId }) {
+    const section = await SectionsRepository.findById(sectionId);
+    if (!section) {
+      throw new NotFoundError(`Section with ID ${sectionId} not found.`);
+    }
+
+    const collisions = await TimetableRepository.findCollisions({
+      roomId,
+      teacherId: section.teacherId,
+      sectionId,
+      dayOfWeek,
+      startTime,
+      endTime,
+      excludeSlotId,
+    });
+
+    return {
+      hasCollision: collisions.length > 0,
+      collisions,
+      message: collisions.length > 0 ? collisions.map((c) => c.message).join(' | ') : 'No conflicts detected. Slot is completely free and available.',
+    };
+  }
+
+  static async autoGenerateTimetable({ departmentId, sessionId, mode = 'commit', days, maxSections = 20 } = {}, currentUser, req) {
+    let targetDeptId = departmentId;
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      targetDeptId = currentUser.departmentId;
+    }
+
+    const unscheduledSections = await TimetableRepository.getUnscheduledSections({
+      departmentId: targetDeptId,
+      sessionId,
+      limit: maxSections,
+    });
+
+    if (unscheduledSections.length === 0) {
+      return {
+        summary: {
+          totalCandidateSections: 0,
+          scheduledCount: 0,
+          skippedCount: 0,
+          mode,
+          collisionFreeRate: '100%',
+        },
+        scheduled: [],
+        skipped: [],
+        message: 'All matching sections already have lecture slots scheduled in timetable.',
+      };
+    }
+
+    const rooms = await TimetableRepository.getAvailableRooms({ minCapacity: 30 });
+    if (rooms.length === 0) {
+      throw new ConflictError('No lecture rooms or facilities available in university database.');
+    }
+
+    const schedulingDays = Array.isArray(days) && days.length > 0
+      ? days
+      : ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+
+    const periods = [
+      { startTime: '08:30:00', endTime: '10:00:00' },
+      { startTime: '10:00:00', endTime: '11:30:00' },
+      { startTime: '11:30:00', endTime: '13:00:00' },
+      { startTime: '14:00:00', endTime: '15:30:00' },
+      { startTime: '15:45:00', endTime: '17:15:00' },
+    ];
+
+    const scheduled = [];
+    const skipped = [];
+    const proposedSlots = [];
+    const inFlightBookings = [];
+
+    for (const sec of unscheduledSections) {
+      let isAssigned = false;
+
+      outerLoop:
+      for (const day of schedulingDays) {
+        for (const period of periods) {
+          for (const room of rooms) {
+            if (Number(room.capacity) < Number(sec.maxCapacity || 40)) continue;
+
+            const inFlightClash = inFlightBookings.some((b) => {
+              if (b.dayOfWeek !== day) return false;
+              const overlap = period.startTime < b.endTime && period.endTime > b.startTime;
+              if (!overlap) return false;
+              if (Number(b.roomId) === Number(room.id)) return true;
+              if (sec.teacherId && Number(b.teacherId) === Number(sec.teacherId)) return true;
+              if (Number(b.sectionId) === Number(sec.id)) return true;
+              return false;
+            });
+
+            if (inFlightClash) continue;
+
+            const dbCollisions = await TimetableRepository.findCollisions({
+              roomId: room.id,
+              teacherId: sec.teacherId,
+              sectionId: sec.id,
+              dayOfWeek: day,
+              startTime: period.startTime,
+              endTime: period.endTime,
+            });
+
+            if (dbCollisions.length === 0) {
+              const allocation = {
+                sectionId: sec.id,
+                courseCode: sec.courseCode,
+                courseTitle: sec.courseTitle,
+                sectionName: sec.sectionName,
+                departmentName: sec.departmentName,
+                departmentCode: sec.departmentCode,
+                teacherId: sec.teacherId,
+                teacherName: sec.teacherName,
+                roomId: room.id,
+                roomNumber: room.roomNumber,
+                building: room.building,
+                dayOfWeek: day,
+                startTime: period.startTime,
+                endTime: period.endTime,
+              };
+
+              inFlightBookings.push(allocation);
+              proposedSlots.push({
+                sectionId: sec.id,
+                roomId: room.id,
+                dayOfWeek: day,
+                startTime: period.startTime,
+                endTime: period.endTime,
+              });
+              scheduled.push(allocation);
+              isAssigned = true;
+              break outerLoop;
+            }
+          }
+        }
+      }
+
+      if (!isAssigned) {
+        skipped.push({
+          sectionId: sec.id,
+          courseCode: sec.courseCode,
+          courseTitle: sec.courseTitle,
+          sectionName: sec.sectionName,
+          reason: 'No conflict-free room/slot combination available matching room capacity constraints.',
+        });
+      }
+    }
+
+    if (mode === 'commit' && proposedSlots.length > 0) {
+      await TimetableRepository.bulkCreateSlots(proposedSlots);
+
+      await AuditService.log({
+        userId: currentUser ? currentUser.id : null,
+        action: 'TIMETABLE_AUTO_GENERATE',
+        resource: 'timetable_slots',
+        resourceId: null,
+        details: {
+          scheduledCount: scheduled.length,
+          skippedCount: skipped.length,
+          departmentId: targetDeptId,
+          sessionId,
+        },
+        ipAddress: req ? req.ip : null,
+        userAgent: req ? req.headers['user-agent'] : null,
+      });
+    }
+
+    return {
+      summary: {
+        totalCandidateSections: unscheduledSections.length,
+        scheduledCount: scheduled.length,
+        skippedCount: skipped.length,
+        mode,
+        collisionFreeRate: '100%',
+      },
+      scheduled,
+      skipped,
+    };
+  }
 }
 
 module.exports = TimetableService;

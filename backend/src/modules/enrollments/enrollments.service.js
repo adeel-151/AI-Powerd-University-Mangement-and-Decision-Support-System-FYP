@@ -316,6 +316,11 @@ class EnrollmentsService {
 
     return updatedEnrollment;
   }
+
+  static getGradeFromScore(score) {
+    return getGradeFromScore(score);
+  }
 }
 
 module.exports = EnrollmentsService;
+

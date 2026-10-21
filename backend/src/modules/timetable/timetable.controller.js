@@ -32,6 +32,16 @@ class TimetableController {
     const weekly = await TimetableService.getWeeklySchedule(req.query, req.user);
     return ApiResponse.success(res, weekly, 'Weekly timetable schedule retrieved successfully');
   });
+
+  static checkCollision = asyncHandler(async (req, res) => {
+    const check = await TimetableService.checkCollision(req.body);
+    return ApiResponse.success(res, check, 'Collision check performed successfully');
+  });
+
+  static autoGenerateTimetable = asyncHandler(async (req, res) => {
+    const result = await TimetableService.autoGenerateTimetable(req.body, req.user, req);
+    return ApiResponse.success(res, result, 'Timetable auto-generation executed successfully');
+  });
 }
 
 module.exports = TimetableController;

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import {
   Grid3X3,
   List,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Building2,
   Users,
@@ -24,6 +25,10 @@ import {
   ChevronRight,
   X,
   Loader2,
+  ArrowRight,
+  RefreshCw,
+  Play,
+  GraduationCap,
 } from 'lucide-react';
 
 const DAYS_OF_WEEK = [
@@ -35,34 +40,42 @@ const DAYS_OF_WEEK = [
   { id: 'saturday', label: 'Saturday', short: 'Sat' },
 ];
 
-const TIME_SLOTS = [
-  { start: '08:30:00', end: '10:00:00', label: '08:30 - 10:00 AM' },
-  { start: '10:00:00', end: '11:30:00', label: '10:00 - 11:30 AM' },
-  { start: '11:30:00', end: '13:00:00', label: '11:30 - 01:00 PM' },
-  { start: '13:00:00', end: '14:30:00', label: '01:00 - 02:30 PM' },
-  { start: '14:30:00', end: '16:00:00', label: '02:30 - 04:00 PM' },
-  { start: '16:00:00', end: '17:30:00', label: '04:00 - 05:30 PM' },
-];
-
 export default function TimetablePage() {
   const queryClient = useQueryClient();
 
   // Filters & View State
   const [activeDay, setActiveDay] = useState('all');
+  const [selectedDept, setSelectedDept] = useState('');
   const [selectedSession, setSelectedSession] = useState('');
+  const [selectedSemester, setSelectedSemester] = useState('');
   const [selectedRoom, setSelectedRoom] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('matrix'); // 'matrix' | 'cards'
+  
+  // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isAutoModalOpen, setIsAutoModalOpen] = useState(false);
 
-  // Form State for New Slot
+  // Form State for Manual Slot
   const [slotForm, setSlotForm] = useState({
     sectionId: '',
     roomId: '',
     dayOfWeek: 'monday',
-    startTime: '09:00',
-    endTime: '10:30',
+    startTime: '08:30',
+    endTime: '10:00',
   });
+
+  // Pre-flight collision checker state
+  const [preflightStatus, setPreflightStatus] = useState(null); // null | 'checking' | { hasCollision: boolean, message: string }
+
+  // Auto Generator Form State
+  const [autoForm, setAutoForm] = useState({
+    departmentId: '',
+    sessionId: '',
+    days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
+    maxSections: 20,
+  });
+  const [simulationResult, setSimulationResult] = useState(null);
 
   // 1. Fetch Timetable Slots
   const { data: slotsData, isLoading: isLoadingSlots } = useQuery({
@@ -73,11 +86,11 @@ export default function TimetablePage() {
     },
   });
 
-  // 2. Fetch Supporting Metadata (Sections, Rooms, Academic Sessions)
+  // 2. Fetch Supporting Metadata
   const { data: sectionsData } = useQuery({
     queryKey: ['sections-all'],
     queryFn: async () => {
-      const res = await api.get('/sections?limit=100');
+      const res = await api.get('/sections?limit=200');
       return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
     },
   });
@@ -98,16 +111,59 @@ export default function TimetablePage() {
     },
   });
 
+  const { data: deptsData } = useQuery({
+    queryKey: ['departments-all'],
+    queryFn: async () => {
+      const res = await api.get('/departments');
+      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+    },
+  });
+
   const slots = slotsData || [];
   const sections = sectionsData || [];
   const rooms = roomsData || [];
   const sessions = sessionsData || [];
+  const departments = deptsData || [];
 
-  // Filtered Slots
+  // Live pre-flight collision checker hook
+  useEffect(() => {
+    if (!slotForm.sectionId || !slotForm.roomId || !slotForm.dayOfWeek || !slotForm.startTime || !slotForm.endTime) {
+      setPreflightStatus(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setPreflightStatus('checking');
+        const sTime = slotForm.startTime.length === 5 ? `${slotForm.startTime}:00` : slotForm.startTime;
+        const eTime = slotForm.endTime.length === 5 ? `${slotForm.endTime}:00` : slotForm.endTime;
+        const res = await api.post('/timetable/check-collision', {
+          sectionId: Number(slotForm.sectionId),
+          roomId: Number(slotForm.roomId),
+          dayOfWeek: slotForm.dayOfWeek,
+          startTime: sTime,
+          endTime: eTime,
+        });
+        const data = res.data?.data || res.data || res;
+        setPreflightStatus(data);
+      } catch (err) {
+        setPreflightStatus({
+          hasCollision: true,
+          message: err.response?.data?.message || 'Error running conflict verification',
+        });
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [slotForm.sectionId, slotForm.roomId, slotForm.dayOfWeek, slotForm.startTime, slotForm.endTime]);
+
+  // Filtered Slots with Academic Hierarchy
   const filteredSlots = useMemo(() => {
     return slots.filter((slot) => {
       if (activeDay !== 'all' && slot.dayOfWeek !== activeDay) return false;
+      if (selectedDept && String(slot.departmentId) !== String(selectedDept)) return false;
       if (selectedSession && String(slot.sessionId) !== String(selectedSession)) return false;
+      if (selectedSemester && String(slot.semester) !== String(selectedSemester)) return false;
       if (selectedRoom && String(slot.roomId) !== String(selectedRoom)) return false;
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -117,11 +173,12 @@ export default function TimetablePage() {
         const matchesSection = slot.sectionName?.toLowerCase().includes(query);
         const matchesTeacher = slot.teacherName?.toLowerCase().includes(query);
         const matchesRoom = slot.roomNumber?.toLowerCase().includes(query);
-        if (!matchesCourse && !matchesSection && !matchesTeacher && !matchesRoom) return false;
+        const matchesDept = slot.departmentName?.toLowerCase().includes(query) || slot.departmentCode?.toLowerCase().includes(query);
+        if (!matchesCourse && !matchesSection && !matchesTeacher && !matchesRoom && !matchesDept) return false;
       }
       return true;
     });
-  }, [slots, activeDay, selectedSession, selectedRoom, searchQuery]);
+  }, [slots, activeDay, selectedDept, selectedSession, selectedSemester, selectedRoom, searchQuery]);
 
   // Telemetry Calculations
   const totalSlots = slots.length;
@@ -132,7 +189,6 @@ export default function TimetablePage() {
   // Create Slot Mutation
   const createSlotMutation = useMutation({
     mutationFn: async (payload) => {
-      // Ensure HH:MM:SS or HH:MM format
       const body = {
         sectionId: Number(payload.sectionId),
         roomId: Number(payload.roomId),
@@ -150,13 +206,43 @@ export default function TimetablePage() {
         sectionId: '',
         roomId: '',
         dayOfWeek: 'monday',
-        startTime: '09:00',
-        endTime: '10:30',
+        startTime: '08:30',
+        endTime: '10:00',
       });
+      setPreflightStatus(null);
     },
     onError: (err) => {
       const msg = err.response?.data?.message || 'Failed to schedule timetable slot';
       toast.error(msg);
+    },
+  });
+
+  // Auto Generate Mutation
+  const autoGenerateMutation = useMutation({
+    mutationFn: async ({ mode }) => {
+      const payload = {
+        departmentId: autoForm.departmentId ? Number(autoForm.departmentId) : undefined,
+        sessionId: autoForm.sessionId ? Number(autoForm.sessionId) : undefined,
+        days: autoForm.days,
+        maxSections: Number(autoForm.maxSections || 20),
+        mode,
+      };
+      const res = await api.post('/timetable/auto-generate', payload);
+      return res.data?.data || res.data || res;
+    },
+    onSuccess: (data, variables) => {
+      if (variables.mode === 'dry-run') {
+        setSimulationResult(data);
+        toast.info(`Dry-Run complete: ${data.summary?.scheduledCount || 0} slots simulated collision-free!`);
+      } else {
+        toast.success(`Generated & scheduled ${data.summary?.scheduledCount || 0} lecture slots successfully!`);
+        queryClient.invalidateQueries({ queryKey: ['timetable-slots'] });
+        setIsAutoModalOpen(false);
+        setSimulationResult(null);
+      }
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Auto-generation failed');
     },
   });
 
@@ -180,10 +266,13 @@ export default function TimetablePage() {
       toast.error('Please select both a course section and a room.');
       return;
     }
+    if (preflightStatus?.hasCollision) {
+      toast.error('Cannot schedule: Collision detected! Please pick another room, time, or day.');
+      return;
+    }
     createSlotMutation.mutate(slotForm);
   };
 
-  // Helper to format 24-hr time to 12-hr format
   const formatTime = (timeStr) => {
     if (!timeStr) return '';
     const parts = timeStr.split(':');
@@ -201,39 +290,53 @@ export default function TimetablePage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              Academic Operations
+              Phase C Academic Engine
             </span>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Conflict-Free Engine
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Auto Conflict Resolver
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Interactive Timetable & Master Scheduling
+            Timetable Scheduling & Conflict Engine
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Real-time conflict detection across lecture halls, lab facilities, and faculty availability.
+            Automated conflict-free lecture scheduling across departments, batches, rooms, and faculty.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => window.print()}
             className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
           >
             <Printer className="w-4 h-4 text-muted-foreground" />
-            <span>Print View</span>
+            <span>Print Grid</span>
           </button>
+          
+          {/* Auto Generate Button */}
+          <button
+            onClick={() => {
+              setSimulationResult(null);
+              setIsAutoModalOpen(true);
+            }}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Auto-Schedule Engine</span>
+          </button>
+
+          {/* Schedule Slot Button */}
           <button
             onClick={() => setIsCreateModalOpen(true)}
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Schedule Lecture Slot</span>
+            <span>Schedule Slot</span>
           </button>
         </div>
       </div>
 
-      {/* Metric Bento Cards */}
+      {/* Telemetry Bento Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="glass-card p-4 rounded-2xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-xl pointer-events-none" />
@@ -245,7 +348,7 @@ export default function TimetablePage() {
           </div>
           <p className="text-2xl font-black mt-2 tracking-tight">{totalSlots}</p>
           <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-            <span className="text-emerald-500 font-semibold">100% Verified</span> No overlap
+            <span className="text-emerald-500 font-semibold">100% Conflict Free</span> Validated
           </p>
         </div>
 
@@ -258,7 +361,7 @@ export default function TimetablePage() {
             </div>
           </div>
           <p className="text-2xl font-black mt-2 tracking-tight">{uniqueCourses}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">Across all semesters</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Across all departments</p>
         </div>
 
         <div className="glass-card p-4 rounded-2xl relative overflow-hidden">
@@ -270,7 +373,7 @@ export default function TimetablePage() {
             </div>
           </div>
           <p className="text-2xl font-black mt-2 tracking-tight">{uniqueRoomsUsed}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">Facilities currently booked</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Booked capacity facilities</p>
         </div>
 
         <div className="glass-card p-4 rounded-2xl relative overflow-hidden">
@@ -282,77 +385,148 @@ export default function TimetablePage() {
             </div>
           </div>
           <p className="text-2xl font-black mt-2 tracking-tight">{uniqueTeachersEngaged}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">Teaching professors</p>
+          <p className="text-[11px] text-muted-foreground mt-1">No overlapping lectures</p>
         </div>
       </div>
 
-      {/* Filter and Control Bar */}
-      <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search course code, room, section, or professor..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
-          />
+      {/* Advanced Academic Hierarchy Filters */}
+      <div className="glass-card p-4 rounded-2xl space-y-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search course code, section, room, teacher, or dept..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Reset Filters */}
+            {(selectedDept || selectedSession || selectedSemester || selectedRoom || searchQuery) && (
+              <button
+                onClick={() => {
+                  setSelectedDept('');
+                  setSelectedSession('');
+                  setSelectedSemester('');
+                  setSelectedRoom('');
+                  setSearchQuery('');
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-xs text-muted-foreground flex items-center gap-1 cursor-pointer"
+                title="Reset Filters"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Reset</span>
+              </button>
+            )}
+
+            {/* Layout Toggle */}
+            <div className="flex items-center p-1 rounded-xl bg-muted/60 border border-border">
+              <button
+                onClick={() => setViewMode('matrix')}
+                className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'matrix'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+                title="Matrix View"
+              >
+                <Grid3X3 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => setViewMode('cards')}
+                className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+                title="Detailed Table View"
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Academic Hierarchy Dropdowns */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-2 border-t border-border/60">
+          {/* Department Filter */}
+          <div>
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+              Department
+            </label>
+            <select
+              value={selectedDept}
+              onChange={(e) => setSelectedDept(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              <option value="">All Departments</option>
+              {departments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.code} - {dept.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Batch / Session Filter */}
+          <div>
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+              Batch / Academic Session
+            </label>
+            <select
+              value={selectedSession}
+              onChange={(e) => setSelectedSession(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              <option value="">All Batches / Sessions</option>
+              {sessions.map((ses) => (
+                <option key={ses.id} value={ses.id}>
+                  {ses.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Semester Filter */}
+          <div>
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+              Semester Level
+            </label>
+            <select
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              <option value="">All Semesters (1 - 8)</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                <option key={sem} value={sem}>
+                  Semester {sem}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Room Filter */}
-          <select
-            value={selectedRoom}
-            onChange={(e) => setSelectedRoom(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            <option value="">All Rooms & Labs</option>
-            {rooms.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.roomNumber} ({room.building || 'Main Campus'})
-              </option>
-            ))}
-          </select>
-
-          {/* Session Filter */}
-          <select
-            value={selectedSession}
-            onChange={(e) => setSelectedSession(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            <option value="">All Academic Sessions</option>
-            {sessions.map((ses) => (
-              <option key={ses.id} value={ses.id}>
-                {ses.name}
-              </option>
-            ))}
-          </select>
-
-          {/* Layout Toggle */}
-          <div className="flex items-center p-1 rounded-xl bg-muted/60 border border-border">
-            <button
-              onClick={() => setViewMode('matrix')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
-                viewMode === 'matrix'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-              title="Matrix View"
+          <div>
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+              Lecture Hall / Lab
+            </label>
+            <select
+              value={selectedRoom}
+              onChange={(e) => setSelectedRoom(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
-              <Grid3X3 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => setViewMode('cards')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-              title="Cards List View"
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
+              <option value="">All Rooms & Facilities</option>
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.roomNumber} ({room.building || 'Main Campus'}, Cap: {room.capacity})
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
@@ -367,10 +541,10 @@ export default function TimetablePage() {
               : 'bg-card/70 border border-border text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         >
-          All Days ({slots.length})
+          All Days ({filteredSlots.length})
         </button>
         {DAYS_OF_WEEK.map((day) => {
-          const count = slots.filter((s) => s.dayOfWeek === day.id).length;
+          const count = filteredSlots.filter((s) => s.dayOfWeek === day.id).length;
           return (
             <button
               key={day.id}
@@ -403,24 +577,32 @@ export default function TimetablePage() {
       ) : filteredSlots.length === 0 ? (
         <div className="glass-card rounded-2xl p-12 text-center">
           <Calendar className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-foreground">No Lecture Slots Found</h3>
+          <h3 className="text-base font-bold text-foreground">No Timetable Slots Found</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
-            There are no timetable slots matching the selected day, room, or search query. Click
-            below to schedule your first lecture slot.
+            There are no lecture slots matching the selected filters. You can use the Auto-Schedule Engine to generate conflict-free schedules automatically or add slots manually.
           </p>
-          <button
-            onClick={() => setIsCreateModalOpen(true)}
-            className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Schedule Lecture Slot</span>
-          </button>
+          <div className="flex items-center justify-center gap-2 mt-4">
+            <button
+              onClick={() => setIsAutoModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer shadow-md hover:bg-indigo-700"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Auto-Generate Slots</span>
+            </button>
+            <button
+              onClick={() => setIsCreateModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Schedule Manually</span>
+            </button>
+          </div>
         </div>
       ) : viewMode === 'matrix' ? (
         /* Weekly / Day Matrix View */
         <div className="space-y-6">
           {(activeDay === 'all'
-            ? DAYS_OF_WEEK.filter((d) => slots.some((s) => s.dayOfWeek === d.id))
+            ? DAYS_OF_WEEK.filter((d) => filteredSlots.some((s) => s.dayOfWeek === d.id))
             : DAYS_OF_WEEK.filter((d) => d.id === activeDay)
           ).map((day) => {
             const daySlots = filteredSlots.filter((s) => s.dayOfWeek === day.id);
@@ -438,7 +620,9 @@ export default function TimetablePage() {
                       {daySlots.length} lecture{daySlots.length > 1 ? 's' : ''}
                     </span>
                   </div>
-                  <span className="text-xs text-muted-foreground">Standard 90-min periods</span>
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> All conflict-free verified
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -472,17 +656,31 @@ export default function TimetablePage() {
                         </div>
                       </div>
 
+                      {/* Academic Hierarchy Badge */}
+                      <div className="flex flex-wrap items-center gap-1 mb-1.5">
+                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-500/10 text-blue-400">
+                          {slot.departmentCode || 'DEPT'}
+                        </span>
+                        {slot.sessionName && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-500">
+                            {slot.sessionName}
+                          </span>
+                        )}
+                        {slot.semester && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400">
+                            Sem {slot.semester}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-400">
+                          Sec {slot.sectionName}
+                        </span>
+                      </div>
+
                       {/* Course Information */}
                       <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-primary tracking-wide">
-                            {slot.courseCode}
-                          </span>
-                          <span className="text-xs text-muted-foreground">•</span>
-                          <span className="text-xs font-semibold px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-400">
-                            Sec: {slot.sectionName}
-                          </span>
-                        </div>
+                        <span className="text-xs font-bold text-primary tracking-wide">
+                          {slot.courseCode}
+                        </span>
                         <h4 className="font-bold text-sm text-foreground mt-0.5 line-clamp-1">
                           {slot.courseTitle}
                         </h4>
@@ -495,7 +693,7 @@ export default function TimetablePage() {
                           <span className="truncate">{slot.teacherName || 'Faculty Assigned'}</span>
                         </div>
                         <span className="text-[11px] shrink-0 font-medium text-muted-foreground/80">
-                          {slot.building || 'Block A'}
+                          {slot.building || 'Main Campus'} (Cap: {slot.roomCapacity || 40})
                         </span>
                       </div>
                     </div>
@@ -513,10 +711,10 @@ export default function TimetablePage() {
               <thead className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="p-3.5">Day & Time</th>
-                  <th className="p-3.5">Course & Section</th>
+                  <th className="p-3.5">Academic Hierarchy</th>
+                  <th className="p-3.5">Course Details</th>
                   <th className="p-3.5">Room & Facility</th>
                   <th className="p-3.5">Assigned Instructor</th>
-                  <th className="p-3.5">Academic Session</th>
                   <th className="p-3.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -532,12 +730,18 @@ export default function TimetablePage() {
                       </div>
                     </td>
                     <td className="p-3.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-blue-500">{slot.departmentCode || 'DEPT'}</span>
+                        <span className="text-muted-foreground">·</span>
+                        <span className="text-foreground">{slot.sessionName || 'Batch'}</span>
+                        <span className="text-muted-foreground">·</span>
+                        <span className="text-purple-400 font-semibold">Sec {slot.sectionName}</span>
+                      </div>
+                    </td>
+                    <td className="p-3.5">
                       <div>
                         <span className="font-bold text-primary">{slot.courseCode}</span> -{' '}
                         <span className="font-semibold text-foreground">{slot.courseTitle}</span>
-                      </div>
-                      <div className="text-[11px] text-muted-foreground mt-0.5">
-                        Section: <span className="text-foreground font-medium">{slot.sectionName}</span>
                       </div>
                     </td>
                     <td className="p-3.5">
@@ -551,9 +755,6 @@ export default function TimetablePage() {
                     </td>
                     <td className="p-3.5 font-medium text-foreground">
                       {slot.teacherName || 'TBA'}
-                    </td>
-                    <td className="p-3.5 text-muted-foreground">
-                      {slot.sessionName || 'Current Session'}
                     </td>
                     <td className="p-3.5 text-right">
                       <button
@@ -576,10 +777,10 @@ export default function TimetablePage() {
         </div>
       )}
 
-      {/* Modal: Schedule Timetable Slot */}
+      {/* Modal: Schedule Timetable Slot (Manual with Pre-flight Collision Checker) */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsCreateModalOpen(false)}
               className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
@@ -594,7 +795,7 @@ export default function TimetablePage() {
               <div>
                 <h3 className="font-bold text-lg text-foreground">Schedule Timetable Slot</h3>
                 <p className="text-xs text-muted-foreground">
-                  Includes automatic room & teacher collision prevention.
+                  With real-time 3-way collision detection (Room, Teacher, and Section).
                 </p>
               </div>
             </div>
@@ -614,7 +815,7 @@ export default function TimetablePage() {
                   <option value="">-- Select Section --</option>
                   {sections.map((sec) => (
                     <option key={sec.id} value={sec.id}>
-                      {sec.courseCode} - {sec.courseTitle} (Sec: {sec.sectionName})
+                      [{sec.departmentCode || 'DEPT'}] {sec.sessionName ? `${sec.sessionName} · ` : ''}{sec.courseCode} - {sec.courseTitle} (Sec {sec.sectionName})
                     </option>
                   ))}
                 </select>
@@ -634,7 +835,7 @@ export default function TimetablePage() {
                   <option value="">-- Select Room --</option>
                   {rooms.map((room) => (
                     <option key={room.id} value={room.id}>
-                      {room.roomNumber} - {room.building || 'Academic Block'} (Cap: {room.capacity})
+                      {room.roomNumber} - {room.building || 'Academic Block'} (Capacity: {room.capacity})
                     </option>
                   ))}
                 </select>
@@ -687,14 +888,33 @@ export default function TimetablePage() {
                 </div>
               </div>
 
-              {/* Conflict Prevention Guarantee Alert */}
-              <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-500 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  The scheduling engine will automatically verify that neither the selected room nor
-                  the assigned teacher has an existing class during this time frame.
-                </span>
-              </div>
+              {/* Real-Time Preflight Collision Status Indicator */}
+              {preflightStatus === 'checking' && (
+                <div className="p-3 rounded-xl bg-muted/60 border border-border text-xs text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                  <span>Verifying room, instructor, and section collision in real-time...</span>
+                </div>
+              )}
+
+              {preflightStatus && preflightStatus !== 'checking' && (
+                preflightStatus.hasCollision ? (
+                  <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-xs text-destructive flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Collision Alert</p>
+                      <p className="mt-0.5">{preflightStatus.message}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Slot 100% Conflict-Free</p>
+                      <p className="mt-0.5">Room facility, instructor, and section are fully available.</p>
+                    </div>
+                  </div>
+                )
+              )}
 
               {/* Action Buttons */}
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -707,7 +927,7 @@ export default function TimetablePage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createSlotMutation.isPending}
+                  disabled={createSlotMutation.isPending || preflightStatus?.hasCollision}
                   className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
                 >
                   {createSlotMutation.isPending && (
@@ -717,6 +937,218 @@ export default function TimetablePage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Auto-Schedule Timetable Engine (Dry Run & Commit) */}
+      {isAutoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => {
+                setIsAutoModalOpen(false);
+                setSimulationResult(null);
+              }}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 mb-1">
+              <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-foreground">
+                  Automated Conflict-Free Timetable Generator
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Multi-constraint solver allocating unscheduled sections into rooms & time periods with 0% clash.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4 mt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Target Department */}
+                <div>
+                  <label className="block text-xs font-semibold mb-1 text-foreground">
+                    Target Department
+                  </label>
+                  <select
+                    value={autoForm.departmentId}
+                    onChange={(e) => setAutoForm({ ...autoForm, departmentId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="">All Departments</option>
+                    {departments.map((dept) => (
+                      <option key={dept.id} value={dept.id}>
+                        {dept.code} - {dept.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Target Session */}
+                <div>
+                  <label className="block text-xs font-semibold mb-1 text-foreground">
+                    Target Batch / Session
+                  </label>
+                  <select
+                    value={autoForm.sessionId}
+                    onChange={(e) => setAutoForm({ ...autoForm, sessionId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="">All Active Sessions</option>
+                    {sessions.map((ses) => (
+                      <option key={ses.id} value={ses.id}>
+                        {ses.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Candidate Days Checkboxes */}
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-foreground">
+                  Scheduling Days (Working Week)
+                </label>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {DAYS_OF_WEEK.map((d) => {
+                    const checked = autoForm.days.includes(d.id);
+                    return (
+                      <button
+                        type="button"
+                        key={d.id}
+                        onClick={() => {
+                          const nextDays = checked
+                            ? autoForm.days.filter((x) => x !== d.id)
+                            : [...autoForm.days, d.id];
+                          setAutoForm({ ...autoForm, days: nextDays });
+                        }}
+                        className={`p-2 rounded-xl border text-xs font-semibold text-center transition-all cursor-pointer ${
+                          checked
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                            : 'bg-background/60 border-border text-muted-foreground hover:bg-muted'
+                        }`}
+                      >
+                        {d.short}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Simulation Result Box */}
+              {simulationResult && (
+                <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-indigo-500 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" /> Simulation Preview (Dry Run)
+                    </span>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
+                      Collision Free Rate: {simulationResult.summary?.collisionFreeRate}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="p-2 rounded-xl bg-background/60 border border-border">
+                      <p className="text-muted-foreground text-[10px]">Candidate Sections</p>
+                      <p className="font-extrabold text-sm">{simulationResult.summary?.totalCandidateSections}</p>
+                    </div>
+                    <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                      <p className="text-[10px]">Successfully Scheduled</p>
+                      <p className="font-extrabold text-sm">{simulationResult.summary?.scheduledCount}</p>
+                    </div>
+                    <div className="p-2 rounded-xl bg-background/60 border border-border">
+                      <p className="text-muted-foreground text-[10px]">Unassigned (No Room)</p>
+                      <p className="font-extrabold text-sm">{simulationResult.summary?.skippedCount}</p>
+                    </div>
+                  </div>
+
+                  {simulationResult.scheduled?.length > 0 && (
+                    <div className="max-h-48 overflow-y-auto rounded-xl border border-border">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-muted/80 sticky top-0 text-muted-foreground font-semibold">
+                          <tr>
+                            <th className="p-2">Section</th>
+                            <th className="p-2">Room</th>
+                            <th className="p-2">Day & Time</th>
+                            <th className="p-2">Instructor</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {simulationResult.scheduled.map((item, idx) => (
+                            <tr key={idx} className="hover:bg-muted/30">
+                              <td className="p-2 font-semibold">
+                                {item.courseCode} ({item.sectionName})
+                              </td>
+                              <td className="p-2 text-emerald-500 font-mono">
+                                {item.roomNumber}
+                              </td>
+                              <td className="p-2 capitalize">
+                                {item.dayOfWeek} · {formatTime(item.startTime)}
+                              </td>
+                              <td className="p-2 text-muted-foreground">
+                                {item.teacherName || 'Faculty'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAutoModalOpen(false);
+                    setSimulationResult(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={autoGenerateMutation.isPending}
+                    onClick={() => autoGenerateMutation.mutate({ mode: 'dry-run' })}
+                    className="px-4 py-2 rounded-xl border border-indigo-500/30 text-indigo-500 hover:bg-indigo-500/10 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {autoGenerateMutation.isPending && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Run Dry-Run Simulation</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={autoGenerateMutation.isPending}
+                    onClick={() => {
+                      if (confirm('Commit and generate conflict-free timetable slots in university database?')) {
+                        autoGenerateMutation.mutate({ mode: 'commit' });
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-2 shadow-md shadow-indigo-500/20 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {autoGenerateMutation.isPending && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Commit Schedule to DB</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -51,9 +51,33 @@ const queryWeeklyScheduleSchema = Joi.object({
   'object.min': 'At least one filter (sectionId, roomId, teacherId, or studentId) must be provided for weekly schedule',
 });
 
+const checkCollisionSchema = Joi.object({
+  sectionId: Joi.number().integer().positive().required(),
+  roomId: Joi.number().integer().positive().required(),
+  dayOfWeek: Joi.string()
+    .valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+    .required(),
+  startTime: Joi.string().pattern(timeRegex).required(),
+  endTime: Joi.string().pattern(timeRegex).required(),
+  excludeSlotId: Joi.number().integer().positive().optional().allow(null),
+});
+
+const autoGenerateTimetableSchema = Joi.object({
+  departmentId: Joi.number().integer().positive().optional().allow(null),
+  sessionId: Joi.number().integer().positive().optional().allow(null),
+  mode: Joi.string().valid('dry-run', 'commit').default('commit'),
+  days: Joi.array().items(
+    Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+  ).optional(),
+  maxSections: Joi.number().integer().min(1).max(100).default(20),
+});
+
 module.exports = {
   createSlotSchema,
   updateSlotSchema,
   queryTimetableSchema,
   queryWeeklyScheduleSchema,
+  checkCollisionSchema,
+  autoGenerateTimetableSchema,
 };
+

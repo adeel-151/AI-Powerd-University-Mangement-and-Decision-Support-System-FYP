@@ -331,6 +331,93 @@ class TimetableRepository {
     const result = await query(sql, params);
     return result.rows;
   }
+
+  static async getUnscheduledSections({ departmentId, sessionId, limit = 50 } = {}) {
+    let sql = `
+      SELECT 
+        s.id,
+        s.section_name AS "sectionName",
+        s.max_capacity AS "maxCapacity",
+        s.teacher_id AS "teacherId",
+        u.first_name || ' ' || u.last_name AS "teacherName",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        c.credit_hours AS "creditHours",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        ses.id AS "sessionId",
+        ses.name AS "sessionName",
+        COALESCE(
+          (SELECT MODE() WITHIN GROUP (ORDER BY st.current_semester) FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id),
+          1
+        )::int AS "semester",
+        COALESCE(
+          (SELECT SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-') FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id LIMIT 1),
+          SUBSTRING(ses.code FROM '^[0-9]{4}'),
+          '2026'
+        ) AS "batchYear"
+      FROM sections s
+      JOIN courses c ON c.id = s.course_id
+      JOIN departments d ON d.id = c.department_id
+      JOIN academic_sessions ses ON ses.id = s.session_id
+      LEFT JOIN teachers t ON t.id = s.teacher_id
+      LEFT JOIN users u ON u.id = t.user_id
+      LEFT JOIN timetable_slots ts ON ts.section_id = s.id
+      WHERE ts.id IS NULL
+    `;
+    const params = [];
+    let pIdx = 1;
+
+    if (departmentId) {
+      sql += ` AND c.department_id = $${pIdx++}`;
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      sql += ` AND s.session_id = $${pIdx++}`;
+      params.push(sessionId);
+    }
+
+    sql += ` ORDER BY s.id ASC LIMIT $${pIdx++}`;
+    params.push(limit);
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async getAvailableRooms({ minCapacity = 30 } = {}) {
+    const sql = `
+      SELECT id, room_number AS "roomNumber", building, capacity
+      FROM rooms
+      WHERE capacity >= $1
+      ORDER BY capacity ASC, room_number ASC
+    `;
+    const result = await query(sql, [minCapacity]);
+    return result.rows;
+  }
+
+  static async bulkCreateSlots(slots, client) {
+    if (!slots || slots.length === 0) return [];
+    const values = [];
+    const params = [];
+    let pIdx = 1;
+
+    for (const slot of slots) {
+      values.push(`($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++})`);
+      params.push(slot.sectionId, slot.roomId, slot.dayOfWeek, slot.startTime, slot.endTime);
+    }
+
+    const sql = `
+      INSERT INTO timetable_slots (section_id, room_id, day_of_week, start_time, end_time)
+      VALUES ${values.join(', ')}
+      RETURNING id, section_id AS "sectionId", room_id AS "roomId", day_of_week AS "dayOfWeek",
+                start_time AS "startTime", end_time AS "endTime"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, params);
+    return result.rows;
+  }
 }
 
 module.exports = TimetableRepository;
