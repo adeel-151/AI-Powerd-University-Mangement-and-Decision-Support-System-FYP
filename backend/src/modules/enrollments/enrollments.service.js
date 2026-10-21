@@ -53,6 +53,7 @@ class EnrollmentsService {
         courseId: query.courseId,
         sessionId: query.sessionId,
         status: query.status,
+        departmentId: query.departmentId,
       }),
       EnrollmentsRepository.countAll({
         studentId: targetStudentId,
@@ -60,6 +61,7 @@ class EnrollmentsService {
         courseId: query.courseId,
         sessionId: query.sessionId,
         status: query.status,
+        departmentId: query.departmentId,
       }),
     ]);
 

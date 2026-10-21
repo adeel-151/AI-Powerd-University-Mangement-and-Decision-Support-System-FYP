@@ -72,15 +72,9 @@ const createStudentSchema = Joi.object({
     'any.required': 'City is required',
   }),
 
-  // Academic Admission Details
-  rollNumber: Joi.string().trim().min(3).max(50).required().messages({
-    'any.required': 'Roll number is required',
-    'string.max': 'Roll number cannot exceed 50 characters',
-  }),
-  registrationNo: Joi.string().trim().min(3).max(50).required().messages({
-    'any.required': 'Registration number is required',
-    'string.max': 'Registration number cannot exceed 50 characters',
-  }),
+  // Academic Admission Details (Auto-generated if left blank or omitted)
+  rollNumber: Joi.string().trim().max(50).allow('', null).optional(),
+  registrationNo: Joi.string().trim().max(50).allow('', null).optional(),
   programId: Joi.number().integer().positive().required().messages({
     'any.required': 'Degree program is required',
     'number.base': 'Degree program must be a valid number',
@@ -227,6 +221,13 @@ const bulkAssignSchema = Joi.object({
   'object.min': 'Specify target semester or degree program to assign',
 });
 
+const generateRollSchema = Joi.object({
+  programId: Joi.number().integer().positive().optional(),
+  departmentId: Joi.number().integer().positive().optional(),
+  deptCode: Joi.string().trim().max(10).optional(),
+  year: Joi.number().integer().min(2000).max(2100).optional(),
+});
+
 module.exports = {
   createStudentSchema,
   updateStudentSchema,
@@ -235,4 +236,5 @@ module.exports = {
   bulkImportSchema,
   bulkStatusSchema,
   bulkAssignSchema,
+  generateRollSchema,
 };

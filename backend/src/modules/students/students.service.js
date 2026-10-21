@@ -73,6 +73,16 @@ class StudentsService {
     return this.getStudentById(student.id, { id: userId, roles: [ROLES.STUDENT] });
   }
 
+  static async generateRollNumber(query) {
+    const { programId, departmentId, deptCode, year } = query;
+    return StudentsRepository.getNextRollNumber({
+      programId: programId ? parseInt(programId, 10) : undefined,
+      departmentId: departmentId ? parseInt(departmentId, 10) : undefined,
+      deptCode,
+      year: year ? parseInt(year, 10) : new Date().getFullYear(),
+    });
+  }
+
   static async createStudent(data, currentUser, req) {
     const semester = Number(data.currentSemester) || 1;
 
@@ -101,17 +111,45 @@ class StudentsService {
       throw new NotFoundError(`Degree Program with ID ${data.programId} does not exist.`);
     }
 
+    // Department boundary check for Department Admins
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (Number(currentUser.departmentId) !== Number(program.departmentId)) {
+        throw new AuthorizationError('You are only authorized to admit students into your assigned department.');
+      }
+    }
+
+    // Auto-generate sequential roll number & registration number if not provided, empty, or 'AUTO'
+    let finalRollNumber = data.rollNumber ? String(data.rollNumber).trim() : '';
+    let finalRegistrationNo = data.registrationNo ? String(data.registrationNo).trim() : '';
+
+    if (!finalRollNumber || finalRollNumber.toUpperCase() === 'AUTO') {
+      const admissionYear = data.admissionDate ? new Date(data.admissionDate).getFullYear() : new Date().getFullYear();
+      const generated = await StudentsRepository.getNextRollNumber({
+        programId: data.programId,
+        year: admissionYear,
+      });
+      finalRollNumber = generated.rollNumber;
+    }
+
+    if (!finalRegistrationNo || finalRegistrationNo.toUpperCase() === 'AUTO') {
+      finalRegistrationNo = finalRollNumber;
+    }
+
     // Verify uniqueness of roll number & registration number
     const [existingRoll, existingReg] = await Promise.all([
-      StudentsRepository.findByRollNumber(data.rollNumber),
-      StudentsRepository.findByRegistrationNo(data.registrationNo),
+      StudentsRepository.findByRollNumber(finalRollNumber),
+      StudentsRepository.findByRegistrationNo(finalRegistrationNo),
     ]);
 
     if (existingRoll) {
-      throw new ConflictError(`Student with roll number "${data.rollNumber}" already exists in records.`);
+      throw new ConflictError(`Student with roll number "${finalRollNumber}" already exists in records.`);
     }
     if (existingReg) {
-      throw new ConflictError(`Student with registration number "${data.registrationNo}" already exists in records.`);
+      throw new ConflictError(`Student with registration number "${finalRegistrationNo}" already exists in records.`);
     }
 
     // If userId not provided, check email uniqueness before starting transaction
@@ -162,8 +200,8 @@ class StudentsService {
       const student = await StudentsRepository.create(
         {
           userId: targetUserId,
-          rollNumber: data.rollNumber,
-          registrationNo: data.registrationNo,
+          rollNumber: finalRollNumber,
+          registrationNo: finalRegistrationNo,
           programId: data.programId,
           currentSemester: semester,
           cgpa: normalizedCgpa,
@@ -343,9 +381,10 @@ class StudentsService {
     const candidateRolls = rows.map((r) => r.rollNumber || r.roll_number || r['Roll Number'] || '').filter(Boolean);
     const candidateRegs = rows.map((r) => r.registrationNo || r.registration_no || r['Registration Number'] || '').filter(Boolean);
 
-    const [existingEmailsInDb, { rolls: existingRollsInDb, regs: existingRegsInDb }] = await Promise.all([
+    const [existingEmailsInDb, { rolls: existingRollsInDb, regs: existingRegsInDb }, deptSeqMap] = await Promise.all([
       StudentsRepository.findExistingEmails(candidateEmails),
       StudentsRepository.findExistingRollsAndRegs(candidateRolls, candidateRegs),
+      StudentsRepository.getAllDepartmentMaxSequences(),
     ]);
 
     const seenEmailsInBatch = new Set();
@@ -400,40 +439,14 @@ class StudentsService {
         seenEmailsInBatch.add(email);
       }
 
-      // 3. Roll Number Duplicate Check
-      if (!rollNumber || rollNumber.length < 3) {
-        errors.push({ row: rowNum, field: 'rollNumber', value: rollNumber, reason: 'Roll number is required (min 3 characters).' });
-        rowHasError = true;
-      } else if (seenRollsInBatch.has(rollNumber.toLowerCase())) {
-        errors.push({ row: rowNum, field: 'rollNumber', value: rollNumber, reason: 'Duplicate roll number in uploaded batch.' });
-        rowHasError = true;
-      } else if (existingRollsInDb.includes(rollNumber.toLowerCase())) {
-        errors.push({ row: rowNum, field: 'rollNumber', value: rollNumber, reason: 'Roll number already exists in student records.' });
-        rowHasError = true;
-      } else {
-        seenRollsInBatch.add(rollNumber.toLowerCase());
-      }
-
-      // 4. Registration Number Duplicate Check
-      if (!registrationNo || registrationNo.length < 3) {
-        errors.push({ row: rowNum, field: 'registrationNo', value: registrationNo, reason: 'Registration number is required.' });
-        rowHasError = true;
-      } else if (seenRegsInBatch.has(registrationNo.toLowerCase())) {
-        errors.push({ row: rowNum, field: 'registrationNo', value: registrationNo, reason: 'Duplicate registration number in uploaded batch.' });
-        rowHasError = true;
-      } else if (existingRegsInDb.includes(registrationNo.toLowerCase())) {
-        errors.push({ row: rowNum, field: 'registrationNo', value: registrationNo, reason: 'Registration number already exists in records.' });
-        rowHasError = true;
-      } else {
-        seenRegsInBatch.add(registrationNo.toLowerCase());
-      }
-
-      // 5. Program Resolution & Department Scoping
+      // 3. Program Resolution & Department Scoping
       const matchedProg = programMap.get(rawProg) || programMap.get(rawProg.toUpperCase()) || programMap.get(rawProg.toLowerCase());
+      let progDeptCode = 'CS';
       if (!matchedProg) {
         errors.push({ row: rowNum, field: 'program', value: rawProg, reason: `Unknown degree program "${rawProg}". Must match a valid university program.` });
         rowHasError = true;
       } else {
+        progDeptCode = matchedProg.departmentCode || matchedProg.code.replace('BS', '') || 'CS';
         // Department boundary check for Department Admins
         if (
           currentUser &&
@@ -450,6 +463,44 @@ class StudentsService {
             rowHasError = true;
           }
         }
+      }
+
+      // 4. Sequential Roll Number Resolution & Duplicate Check
+      let finalRoll = rollNumber;
+      let finalReg = registrationNo;
+      let isAutoGenerated = false;
+
+      if (!finalRoll || finalRoll.toUpperCase() === 'AUTO') {
+        const targetYear = admissionDate ? new Date(admissionDate).getFullYear() : new Date().getFullYear();
+        deptSeqMap[progDeptCode] = (deptSeqMap[progDeptCode] || 0) + 1;
+        const nextSeq = deptSeqMap[progDeptCode];
+        finalRoll = `US-${targetYear}-${progDeptCode}-${String(nextSeq).padStart(5, '0')}`;
+        isAutoGenerated = true;
+      }
+
+      if (seenRollsInBatch.has(finalRoll.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'rollNumber', value: finalRoll, reason: 'Duplicate roll number in uploaded batch.' });
+        rowHasError = true;
+      } else if (existingRollsInDb.includes(finalRoll.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'rollNumber', value: finalRoll, reason: 'Roll number already exists in student records.' });
+        rowHasError = true;
+      } else {
+        seenRollsInBatch.add(finalRoll.toLowerCase());
+      }
+
+      // 5. Registration Number Check
+      if (!finalReg || finalReg.toUpperCase() === 'AUTO') {
+        finalReg = finalRoll;
+      }
+
+      if (seenRegsInBatch.has(finalReg.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'registrationNo', value: finalReg, reason: 'Duplicate registration number in uploaded batch.' });
+        rowHasError = true;
+      } else if (existingRegsInDb.includes(finalReg.toLowerCase())) {
+        errors.push({ row: rowNum, field: 'registrationNo', value: finalReg, reason: 'Registration number already exists in records.' });
+        rowHasError = true;
+      } else {
+        seenRegsInBatch.add(finalReg.toLowerCase());
       }
 
       // 6. Semester & CGPA Business Rules
@@ -481,8 +532,9 @@ class StudentsService {
           guardianPhone,
           address,
           city,
-          rollNumber,
-          registrationNo,
+          rollNumber: finalRoll,
+          registrationNo: finalReg,
+          autoGenerated: isAutoGenerated,
           programId: matchedProg.id,
           programName: matchedProg.name,
           programCode: matchedProg.code,

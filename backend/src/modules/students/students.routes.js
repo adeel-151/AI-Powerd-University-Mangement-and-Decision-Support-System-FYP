@@ -9,6 +9,7 @@ const {
   bulkImportSchema,
   bulkStatusSchema,
   bulkAssignSchema,
+  generateRollSchema,
 } = require('./students.validation');
 const {
   createInvoiceSchema,
@@ -68,6 +69,14 @@ router.patch(
   scopeDepartment,
   validateRequest(bulkAssignSchema),
   StudentsController.bulkAssign
+);
+
+// Auto-generate next department sequential roll number (Admins)
+router.get(
+  '/generate-roll-number',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest(generateRollSchema, 'query'),
+  StudentsController.generateRollNumber
 );
 
 // Student academic summary & transcript preview

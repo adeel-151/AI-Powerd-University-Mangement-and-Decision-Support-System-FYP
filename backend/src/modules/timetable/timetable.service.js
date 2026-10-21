@@ -4,7 +4,7 @@ const RoomsRepository = require('../university/rooms/rooms.repository');
 const StudentsRepository = require('../students/students.repository');
 const TeachersRepository = require('../teachers/teachers.repository');
 const AuditService = require('../../services/audit.service');
-const { NotFoundError, ConflictError, ValidationError } = require('../../errors/app-error');
+const { NotFoundError, ConflictError, ValidationError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
 class TimetableService {
@@ -65,6 +65,17 @@ class TimetableService {
       throw new NotFoundError(`Section with ID ${data.sectionId} not found.`);
     }
 
+    // Boundary check for Department Admins
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (Number(section.departmentId) !== Number(currentUser.departmentId)) {
+        throw new AuthorizationError('You are only authorized to schedule timetable slots for courses within your assigned department.');
+      }
+    }
+
     // 2. Validate room exists
     const room = await RoomsRepository.findById(data.roomId);
     if (!room) {
@@ -120,6 +131,17 @@ class TimetableService {
       throw new NotFoundError(`Timetable slot with ID ${id} not found.`);
     }
 
+    // Boundary check for Department Admins
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (Number(existing.departmentId) !== Number(currentUser.departmentId)) {
+        throw new AuthorizationError('You are only authorized to update timetable slots for courses within your assigned department.');
+      }
+    }
+
     const roomId = data.roomId || existing.roomId;
     const dayOfWeek = data.dayOfWeek || existing.dayOfWeek;
     const startTime = data.startTime || existing.startTime;
@@ -170,6 +192,17 @@ class TimetableService {
     const existing = await TimetableRepository.findById(id);
     if (!existing) {
       throw new NotFoundError(`Timetable slot with ID ${id} not found.`);
+    }
+
+    // Boundary check for Department Admins
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (Number(existing.departmentId) !== Number(currentUser.departmentId)) {
+        throw new AuthorizationError('You are only authorized to delete timetable slots for courses within your assigned department.');
+      }
     }
 
     await TimetableRepository.deleteSlot(id);

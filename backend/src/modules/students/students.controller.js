@@ -18,6 +18,11 @@ class StudentsController {
     return ApiResponse.success(res, student, 'Your student profile retrieved successfully');
   });
 
+  static generateRollNumber = asyncHandler(async (req, res) => {
+    const result = await StudentsService.generateRollNumber(req.query);
+    return ApiResponse.success(res, result, 'Roll number generated successfully');
+  });
+
   static createStudent = asyncHandler(async (req, res) => {
     const student = await StudentsService.createStudent(req.body, req.user, req);
     return ApiResponse.created(res, student, 'Student profile created successfully');

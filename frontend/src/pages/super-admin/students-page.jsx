@@ -55,6 +55,8 @@ export default function StudentsPage() {
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
   const [activeEnrollTab, setActiveEnrollTab] = useState('personal'); // 'personal' | 'guardian' | 'academic'
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingRoll, setIsGeneratingRoll] = useState(false);
+  const [rollSequenceMeta, setRollSequenceMeta] = useState(null);
 
   // Bulk Operations State
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
@@ -189,20 +191,21 @@ export default function StudentsPage() {
       'cnic', 'fatherName', 'guardianPhone', 'address', 'city',
       'admissionQuota', 'previousDegree'
     ];
+    // Notice: Leaving rollNumber blank or 'AUTO' triggers automatic sequential generation by department!
     const sample1 = [
-      'Ali', 'Hassan', 'ali.hassan26@unismart.test', 'BSCS-F26-101', 'REG-2026-CS-101',
+      'Ali', 'Hassan', 'ali.hassan26@unismart.test', 'AUTO', 'AUTO',
       'BSCS', '1', '0.00', '0300-1234567', 'Male',
       '35201-1234567-1', 'Hassan Tariq', '0300-7654321', 'House 14 Sector G-10', 'Islamabad',
       'merit', 'FSc Pre-Engineering'
     ];
     const sample2 = [
-      'Ayesha', 'Malik', 'ayesha.malik26@unismart.test', 'BSCS-F26-102', 'REG-2026-CS-102',
-      'BSCS', '1', '0.00', '0301-2345678', 'Female',
+      'Ayesha', 'Malik', 'ayesha.malik26@unismart.test', 'AUTO', 'AUTO',
+      'BSCY', '1', '0.00', '0301-2345678', 'Female',
       '35202-2345678-2', 'Malik Riaz', '0301-9876543', 'Street 5 Bahria Town', 'Rawalpindi',
       'merit', 'ICS Computer Science'
     ];
     const sample3 = [
-      'Hamza', 'Farooq', 'hamza.farooq26@unismart.test', 'BSSE-F26-201', 'REG-2026-SE-201',
+      'Hamza', 'Farooq', 'hamza.farooq26@unismart.test', 'AUTO', 'AUTO',
       'BSSE', '3', '3.45', '0302-3456789', 'Male',
       '35201-3456789-3', 'Farooq Ahmed', '0302-8765432', 'House 22 Gulberg III', 'Lahore',
       'self_finance', 'A-Levels Science'
@@ -404,20 +407,45 @@ export default function StudentsPage() {
     setIsDetailsOpen(true);
   };
 
-  // Helper: auto-generate standard Roll & Registration Number
-  const handleAutoGenerateCodes = () => {
-    const selectedProgObj = programs.find((p) => p.id === Number(formData.programId));
-    const pCode = selectedProgObj?.code || 'BSCS';
-    const yearCode = 'F26';
-    const randNum = Math.floor(100 + Math.random() * 900);
-    const generatedRoll = `${pCode}-${yearCode}-${randNum}`;
-    const generatedReg = `REG-2026-${pCode.replace('BS', '') || 'CS'}-${randNum}`;
-    setFormData((prev) => ({
-      ...prev,
-      rollNumber: generatedRoll,
-      registrationNo: generatedReg,
-    }));
-    toast.info(`Generated standard format: ${generatedRoll}`);
+  // Helper: auto-generate standard sequential Roll & Registration Number from university engine
+  const handleAutoGenerateCodes = async (customProgId = null, customYear = null) => {
+    const targetProgId = customProgId || formData.programId || (programs[0]?.id);
+    if (!targetProgId) {
+      toast.warning('Please select a degree program first.');
+      return;
+    }
+    const admissionYear = customYear || (formData.admissionDate ? new Date(formData.admissionDate).getFullYear() : new Date().getFullYear());
+
+    try {
+      setIsGeneratingRoll(true);
+      const res = await api.get('/students/generate-roll-number', {
+        params: {
+          programId: Number(targetProgId),
+          year: admissionYear,
+        },
+      });
+
+      if (res.data?.data) {
+        const { rollNumber, registrationNo, departmentCode, nextSequence, currentMaxSequence } = res.data.data;
+        setFormData((prev) => ({
+          ...prev,
+          programId: Number(targetProgId),
+          rollNumber,
+          registrationNo,
+        }));
+        setRollSequenceMeta({
+          departmentCode,
+          nextSequence,
+          currentMaxSequence,
+        });
+        toast.success(`Generated ${rollNumber} (Dept: ${departmentCode}, Seq: #${nextSequence})`);
+      }
+    } catch (err) {
+      console.error('Failed to generate roll number:', err);
+      toast.error('Unable to fetch sequential roll number from server.');
+    } finally {
+      setIsGeneratingRoll(false);
+    }
   };
 
   // When semester changes, update academic rules
@@ -1477,7 +1505,11 @@ export default function StudentsPage() {
                       </label>
                       <select
                         value={formData.programId}
-                        onChange={(e) => setFormData({ ...formData, programId: Number(e.target.value) })}
+                        onChange={(e) => {
+                          const newProgId = Number(e.target.value);
+                          setFormData((prev) => ({ ...prev, programId: newProgId }));
+                          handleAutoGenerateCodes(newProgId);
+                        }}
                         className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer"
                       >
                         {programs.map((p) => (
@@ -1510,16 +1542,28 @@ export default function StudentsPage() {
                   {/* Roll & Registration with Auto-Generate Helper */}
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <Hash className="w-3.5 h-3.5 text-primary" /> Institutional Identifiers
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                          <Hash className="w-3.5 h-3.5 text-primary" /> Institutional Identifiers
+                        </span>
+                        {rollSequenceMeta && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+                            Dept: {rollSequenceMeta.departmentCode} · Seq #{rollSequenceMeta.nextSequence}
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={handleAutoGenerateCodes}
-                        className="text-[11px] font-semibold text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer"
+                        disabled={isGeneratingRoll}
+                        onClick={() => handleAutoGenerateCodes()}
+                        className="text-[11px] font-semibold text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
-                        <Sparkles className="w-3 h-3" />
-                        <span>Auto-Format Roll & Reg No</span>
+                        {isGeneratingRoll ? (
+                          <RefreshCw className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3 h-3" />
+                        )}
+                        <span>{isGeneratingRoll ? 'Calculating Next...' : 'Auto-Generate Next Roll No'}</span>
                       </button>
                     </div>
 
@@ -1531,7 +1575,7 @@ export default function StudentsPage() {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. BSCS-F26-042"
+                          placeholder="e.g. US-2026-CS-00402 or US-2026-CY-00851"
                           value={formData.rollNumber}
                           onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value })}
                           className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
@@ -1545,13 +1589,16 @@ export default function StudentsPage() {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. REG-2026-CS-042"
+                          placeholder="e.g. US-2026-CS-00402"
                           value={formData.registrationNo}
                           onChange={(e) => setFormData({ ...formData, registrationNo: e.target.value })}
                           className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-primary/20"
                         />
                       </div>
                     </div>
+                    <p className="text-[10px] text-slate-500 leading-tight">
+                      Sequence format: <span className="font-mono font-semibold text-slate-700">US-&#123;YEAR&#125;-&#123;DEPT&#125;-&#123;SEQUENCE&#125;</span>. Contiguous department-wise numbering ensures harmonious alignment across historical and new records.
+                    </p>
                   </div>
 
                   {/* Starting Term & Dynamic GPA Rules */}

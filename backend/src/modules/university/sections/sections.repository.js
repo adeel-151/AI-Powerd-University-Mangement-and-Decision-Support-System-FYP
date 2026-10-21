@@ -102,6 +102,7 @@ class SectionsRepository {
       SELECT 
         s.id,
         s.course_id AS "courseId",
+        c.department_id AS "departmentId",
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
         c.credit_hours AS "creditHours",

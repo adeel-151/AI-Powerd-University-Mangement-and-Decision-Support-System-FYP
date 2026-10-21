@@ -1,7 +1,7 @@
 const { query } = require('../../database/pool');
 
 class EnrollmentsRepository {
-  static async listAll({ limit, offset, studentId, sectionId, courseId, sessionId, status } = {}) {
+  static async listAll({ limit, offset, studentId, sectionId, courseId, sessionId, status, departmentId } = {}) {
     let sql = `
       SELECT 
         e.id,
@@ -13,6 +13,7 @@ class EnrollmentsRepository {
         e.section_id AS "sectionId",
         sec.section_name AS "sectionName",
         c.id AS "courseId",
+        c.department_id AS "departmentId",
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
         c.credit_hours AS "creditHours",
@@ -52,6 +53,10 @@ class EnrollmentsRepository {
       sql += ` AND sec.course_id = $${paramIndex++}`;
       params.push(courseId);
     }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
     if (sessionId) {
       sql += ` AND sec.session_id = $${paramIndex++}`;
       params.push(sessionId);
@@ -68,11 +73,12 @@ class EnrollmentsRepository {
     return result.rows;
   }
 
-  static async countAll({ studentId, sectionId, courseId, sessionId, status } = {}) {
+  static async countAll({ studentId, sectionId, courseId, sessionId, status, departmentId } = {}) {
     let sql = `
       SELECT COUNT(e.id)::int AS total
       FROM enrollments e
       JOIN sections sec ON sec.id = e.section_id
+      JOIN courses c ON c.id = sec.course_id
       WHERE 1=1
     `;
     const params = [];
@@ -89,6 +95,10 @@ class EnrollmentsRepository {
     if (courseId) {
       sql += ` AND sec.course_id = $${paramIndex++}`;
       params.push(courseId);
+    }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
     }
     if (sessionId) {
       sql += ` AND sec.session_id = $${paramIndex++}`;

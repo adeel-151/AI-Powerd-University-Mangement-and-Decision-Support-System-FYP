@@ -9,6 +9,7 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const scopeDepartment = require('../../middleware/scope-department');
 const { ROLES } = require('../../constants/roles');
 
 const router = express.Router();
@@ -18,6 +19,7 @@ router.use(authenticate);
 // List attendance sessions
 router.get(
   '/sessions',
+  scopeDepartment,
   validateRequest(queryAttendanceSessionSchema, 'query'),
   AttendanceController.listSessions
 );
@@ -29,6 +31,7 @@ router.get('/sessions/:id', AttendanceController.getSessionById);
 router.post(
   '/sessions',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  scopeDepartment,
   validateRequest(createAttendanceSessionSchema),
   AttendanceController.createSession
 );

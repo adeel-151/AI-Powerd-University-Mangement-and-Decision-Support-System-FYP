@@ -536,6 +536,102 @@ class StudentsRepository {
     const result = await query(sql, [studentIds, departmentId]);
     return result.rows;
   }
+
+  /**
+   * Fetch current maximum sequence numbers for all departments in a single query
+   * Returns a dictionary: { 'CS': 401, 'IT': 650, 'CY': 850, ... }
+   */
+  static async getAllDepartmentMaxSequences(client = null) {
+    const sql = `
+      SELECT 
+        dept_code,
+        COALESCE(MAX(seq), 0) AS max_seq
+      FROM (
+        SELECT 
+          substring(roll_number from 'US-[0-9]{4}-([A-Z]{2})-') as dept_code,
+          cast(substring(roll_number from 'US-[0-9]{4}-[A-Z]{2}-([0-9]{5})') as integer) as seq
+        FROM students
+        WHERE roll_number LIKE 'US-%'
+      ) t
+      GROUP BY dept_code
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const res = await executeQuery(sql);
+    const map = {};
+    for (const row of res.rows) {
+      if (row.dept_code) {
+        map[row.dept_code.toUpperCase()] = parseInt(row.max_seq, 10);
+      }
+    }
+    return map;
+  }
+
+  /**
+   * Automatically compute next sequential roll number based on department and year
+   * Format: US-{YEAR}-{DEPT_CODE}-{5_DIGIT_SEQUENCE} (e.g. US-2023-CY-00684, US-2026-CS-00402)
+   */
+  static async getNextRollNumber({ programId, departmentId, deptCode, year = new Date().getFullYear() }, client = null) {
+    let resolvedDeptCode = deptCode;
+    let resolvedDeptName = '';
+
+    const executeQuery = client ? client.query.bind(client) : query;
+
+    // Resolve deptCode if not provided directly
+    if (!resolvedDeptCode) {
+      if (programId) {
+        const progRes = await executeQuery(
+          `SELECT d.code, d.name FROM programs p JOIN departments d ON p.department_id = d.id WHERE p.id = $1`,
+          [programId]
+        );
+        if (progRes.rows[0]) {
+          resolvedDeptCode = progRes.rows[0].code;
+          resolvedDeptName = progRes.rows[0].name;
+        }
+      } else if (departmentId) {
+        const deptRes = await executeQuery(
+          `SELECT code, name FROM departments WHERE id = $1`,
+          [departmentId]
+        );
+        if (deptRes.rows[0]) {
+          resolvedDeptCode = deptRes.rows[0].code;
+          resolvedDeptName = deptRes.rows[0].name;
+        }
+      }
+    }
+
+    if (!resolvedDeptCode) {
+      resolvedDeptCode = 'CS';
+    }
+    resolvedDeptCode = resolvedDeptCode.toUpperCase().trim();
+
+    // Query highest 5-digit sequence for this department code
+    const seqSql = `
+      SELECT COALESCE(
+        MAX(
+          CAST(
+            substring(s.roll_number from 'US-[0-9]{4}-[A-Z]{2}-([0-9]{5})') AS INTEGER
+          )
+        ), 0
+      ) AS max_seq
+      FROM students s
+      WHERE s.roll_number LIKE ('US-%-' || $1 || '-%')
+    `;
+    const seqRes = await executeQuery(seqSql, [resolvedDeptCode]);
+    const maxSeq = parseInt(seqRes.rows[0]?.max_seq || 0, 10);
+    const nextSeq = maxSeq + 1;
+    const formattedSeq = String(nextSeq).padStart(5, '0');
+    const rollNumber = `US-${year}-${resolvedDeptCode}-${formattedSeq}`;
+
+    return {
+      rollNumber,
+      registrationNo: rollNumber,
+      departmentCode: resolvedDeptCode,
+      departmentName: resolvedDeptName,
+      year: String(year),
+      currentMaxSequence: maxSeq,
+      nextSequence: nextSeq,
+    };
+  }
 }
 
 module.exports = StudentsRepository;

@@ -8,6 +8,7 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const scopeDepartment = require('../../middleware/scope-department');
 const { requireFeatureFlag } = require('../../middleware/feature-flag');
 const { ROLES } = require('../../constants/roles');
 
@@ -48,6 +49,7 @@ router.post(
 router.get(
   '/risk-assessments',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  scopeDepartment,
   AiController.listRiskAssessments
 );
 

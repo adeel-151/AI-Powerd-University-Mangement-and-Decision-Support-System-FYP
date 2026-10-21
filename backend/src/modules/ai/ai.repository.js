@@ -96,7 +96,7 @@ class AiRepository {
     return result.rows[0];
   }
 
-  static async listRiskAssessments({ sectionId, riskBand, isFlagged } = {}) {
+  static async listRiskAssessments({ sectionId, riskBand, isFlagged, departmentId } = {}) {
     let sql = `
       SELECT 
         ra.id,
@@ -107,6 +107,7 @@ class AiRepository {
         sec.section_name AS "sectionName",
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
+        c.department_id AS "departmentId",
         ra.attendance_rate AS "attendanceRate",
         ra.assessment_average AS "assessmentAverage",
         ra.risk_band AS "riskBand",
@@ -134,6 +135,10 @@ class AiRepository {
     if (isFlagged !== undefined) {
       sql += ` AND ra.is_flagged = $${paramIndex++}`;
       params.push(isFlagged);
+    }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
     }
 
     sql += ` ORDER BY ra.attendance_rate ASC, ra.assessment_average ASC LIMIT 50`;

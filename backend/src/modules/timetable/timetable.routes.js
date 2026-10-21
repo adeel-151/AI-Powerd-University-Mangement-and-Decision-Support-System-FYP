@@ -9,6 +9,7 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const scopeDepartment = require('../../middleware/scope-department');
 const { ROLES } = require('../../constants/roles');
 
 const router = express.Router();
@@ -18,6 +19,7 @@ router.use(authenticate);
 // Weekly schedule view (All authenticated users: students, teachers, admins)
 router.get(
   '/weekly',
+  scopeDepartment,
   validateRequest(queryWeeklyScheduleSchema, 'query'),
   TimetableController.getWeeklySchedule
 );
@@ -25,6 +27,7 @@ router.get(
 // List slots with filtering
 router.get(
   '/',
+  scopeDepartment,
   validateRequest(queryTimetableSchema, 'query'),
   TimetableController.listSlots
 );
@@ -36,6 +39,7 @@ router.get('/:id', TimetableController.getSlotById);
 router.post(
   '/',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   validateRequest(createSlotSchema),
   TimetableController.createSlot
 );
@@ -44,6 +48,7 @@ router.post(
 router.put(
   '/:id',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   validateRequest(updateSlotSchema),
   TimetableController.updateSlot
 );
@@ -52,6 +57,7 @@ router.put(
 router.delete(
   '/:id',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   TimetableController.deleteSlot
 );
 

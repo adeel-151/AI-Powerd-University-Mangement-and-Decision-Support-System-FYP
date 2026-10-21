@@ -91,6 +91,7 @@ class TimetableRepository {
         ts.section_id AS "sectionId",
         sec.section_name AS "sectionName",
         c.id AS "courseId",
+        c.department_id AS "departmentId",
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
         ts.room_id AS "roomId",

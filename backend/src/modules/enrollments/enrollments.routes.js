@@ -10,6 +10,7 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const scopeDepartment = require('../../middleware/scope-department');
 const { ROLES } = require('../../constants/roles');
 
 const router = express.Router();
@@ -17,7 +18,7 @@ const router = express.Router();
 router.use(authenticate);
 
 // List enrollments (filtered for student, full for admins/teachers)
-router.get('/', validateRequest(queryEnrollmentSchema, 'query'), EnrollmentsController.listEnrollments);
+router.get('/', scopeDepartment, validateRequest(queryEnrollmentSchema, 'query'), EnrollmentsController.listEnrollments);
 
 // Get single enrollment by ID
 router.get('/:id', EnrollmentsController.getEnrollmentById);
@@ -26,6 +27,7 @@ router.get('/:id', EnrollmentsController.getEnrollmentById);
 router.post(
   '/',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.STUDENT),
+  scopeDepartment,
   validateRequest(createEnrollmentSchema),
   EnrollmentsController.enrollStudent
 );
@@ -34,6 +36,7 @@ router.post(
 router.post(
   '/bulk',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   validateRequest(bulkEnrollSchema),
   EnrollmentsController.bulkEnrollStudents
 );
