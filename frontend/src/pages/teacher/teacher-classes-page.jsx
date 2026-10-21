@@ -38,6 +38,11 @@ export default function TeacherClassesPage() {
   const [rosterSection, setRosterSection] = useState(null);
   const [rosterSearch, setRosterSearch] = useState('');
 
+  const [selectedDepartment, setSelectedDepartment] = useState('all');
+  const [selectedBatch, setSelectedBatch] = useState('all');
+  const [selectedSemester, setSelectedSemester] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
   // 1. Fetch Teacher Profile
   const { data: teacherProfile } = useQuery({
     queryKey: ['teacher-me'],
@@ -92,6 +97,27 @@ export default function TeacherClassesPage() {
   const slots = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
   const rosterStudents = Array.isArray(rosterStudentsData) ? rosterStudentsData : [];
 
+  const availableDepartments = Array.from(new Set(sections.map((s) => s.departmentName).filter(Boolean)));
+  const availableBatches = Array.from(new Set(sections.map((s) => s.batchYear).filter(Boolean))).sort();
+  const availableSemesters = Array.from(new Set(sections.map((s) => s.semester).filter(Boolean))).sort((a, b) => a - b);
+
+  const filteredSections = sections.filter((sec) => {
+    if (selectedDepartment !== 'all' && sec.departmentName !== selectedDepartment) return false;
+    if (selectedBatch !== 'all' && String(sec.batchYear) !== String(selectedBatch)) return false;
+    if (selectedSemester !== 'all' && String(sec.semester) !== String(selectedSemester)) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const code = (sec.courseCode || '').toLowerCase();
+      const title = (sec.courseTitle || '').toLowerCase();
+      const secName = (sec.sectionName || '').toLowerCase();
+      const dept = (sec.departmentName || '').toLowerCase();
+      if (!code.includes(q) && !title.includes(q) && !secName.includes(q) && !dept.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const hasActiveFilters = selectedDepartment !== 'all' || selectedBatch !== 'all' || selectedSemester !== 'all' || searchQuery.trim() !== '';
+
   const formatTime = (timeStr) => {
     if (!timeStr) return '';
     const parts = timeStr.split(':');
@@ -123,17 +149,17 @@ export default function TeacherClassesPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              Academic Load
+              Academic Load & Hierarchy
             </span>
             <span className="text-xs text-muted-foreground">
-              Fall 2026 Semester • Department of Computer Science
+              {teacherProfile?.departmentName ? `Department of ${teacherProfile.departmentName}` : 'Academic Faculty Load'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            My Classes & Lecture Schedule
+            My Assigned Classes & Schedule
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Overview of your assigned sections, enrolled student rosters, and weekly timetable slots.
+            Full academic hierarchy breakdown by Department, Batch, Semester, and Section.
           </p>
         </div>
 
@@ -148,25 +174,110 @@ export default function TeacherClassesPage() {
         </div>
       </div>
 
+      {/* Sections Filter & Hierarchy Navigator Deck */}
+      <div className="glass-card p-4 rounded-2xl space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-primary" />
+            <span className="text-sm font-bold text-foreground">
+              Assigned Cohorts ({filteredSections.length} of {sections.length})
+            </span>
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              onClick={() => {
+                setSelectedDepartment('all');
+                setSelectedBatch('all');
+                setSelectedSemester('all');
+                setSearchQuery('');
+              }}
+              className="text-xs text-primary hover:underline font-semibold self-start md:self-auto cursor-pointer"
+            >
+              Reset All Filters
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {/* 1. Search */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search course code, title, section..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+
+          {/* 2. Department Filter */}
+          <div>
+            <select
+              value={selectedDepartment}
+              onChange={(e) => setSelectedDepartment(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              <option value="all">All Departments ({availableDepartments.length})</option>
+              {availableDepartments.map((dept) => (
+                <option key={dept} value={dept}>
+                  Dept: {dept}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 3. Batch Filter */}
+          <div>
+            <select
+              value={selectedBatch}
+              onChange={(e) => setSelectedBatch(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              <option value="all">All Batches ({availableBatches.length})</option>
+              {availableBatches.map((b) => (
+                <option key={b} value={b}>
+                  Batch {b}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 4. Semester Filter */}
+          <div>
+            <select
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              <option value="all">All Semesters ({availableSemesters.length})</option>
+              {availableSemesters.map((sem) => (
+                <option key={sem} value={sem}>
+                  Semester {sem}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
       {/* Sections Cards Grid */}
       <div>
-        <h2 className="text-base font-bold text-foreground mb-3 flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-primary" />
-          <span>Assigned Sections & Course Cohorts ({sections.length})</span>
-        </h2>
-
         {isLoadingSections ? (
           <div className="glass-card rounded-2xl p-8 flex items-center justify-center gap-2 text-muted-foreground">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
-            <span className="text-xs">Loading course sections from PostgreSQL...</span>
+            <span className="text-xs">Loading course sections with academic hierarchy...</span>
           </div>
-        ) : sections.length === 0 ? (
+        ) : filteredSections.length === 0 ? (
           <div className="glass-card rounded-2xl p-8 text-center text-xs text-muted-foreground">
-            No sections currently assigned to your faculty profile for this semester.
+            {sections.length === 0
+              ? 'No sections currently assigned to your faculty profile for this semester.'
+              : 'No sections match the selected Department, Batch, or Semester filters.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sections.map((sec) => {
+            {filteredSections.map((sec) => {
               const enrolled = sec.enrolledStudentsCount ?? sec.enrolledCount ?? sec.currentEnrollment ?? 0;
               const cap = sec.maxCapacity ?? sec.capacity ?? 40;
               const percent = Math.min(100, Math.round((enrolled / cap) * 100));
@@ -176,19 +287,60 @@ export default function TeacherClassesPage() {
                   key={sec.id || sec.sectionId}
                   className="glass-card p-5 rounded-2xl space-y-4 hover:border-primary/40 transition-all relative overflow-hidden group flex flex-col justify-between"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-primary tracking-wide">
-                          {sec.courseCode}
-                        </span>
-                        <h3 className="font-bold text-base text-foreground mt-0.5 line-clamp-1">
-                          {sec.courseTitle}
-                        </h3>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                        Sec {sec.sectionName}
+                  <div className="space-y-3">
+                    {/* Academic Hierarchy Header Badges */}
+                    <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-border/60 text-[11px]">
+                      {/* Department Badge */}
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                        title={`Department: ${sec.departmentName || 'Computer Science'}`}
+                      >
+                        <Building2 className="w-3 h-3" />
+                        <span>{sec.departmentCode || sec.departmentName || 'CS'}</span>
                       </span>
+
+                      <span className="text-muted-foreground/40 text-[10px]">›</span>
+
+                      {/* Program & Batch Badge */}
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20"
+                        title={`Program & Batch`}
+                      >
+                        <span>{sec.programCode || 'BS'}</span>
+                        <span className="opacity-50">·</span>
+                        <span>Batch {sec.batchYear || '2026'}</span>
+                      </span>
+
+                      <span className="text-muted-foreground/40 text-[10px]">›</span>
+
+                      {/* Semester Badge */}
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <GraduationCap className="w-3 h-3" />
+                        <span>Semester {sec.semester || 1}</span>
+                      </span>
+
+                      <span className="text-muted-foreground/40 text-[10px]">›</span>
+
+                      {/* Section Badge */}
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        <Users className="w-3 h-3" />
+                        <span>Sec {sec.sectionName}</span>
+                      </span>
+                    </div>
+
+                    {/* Course Code & Title */}
+                    <div>
+                      <span className="text-xs font-bold text-primary tracking-wide">
+                        {sec.courseCode}
+                      </span>
+                      <h3 className="font-bold text-base text-foreground mt-0.5 line-clamp-1">
+                        {sec.courseTitle}
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <span>{sec.departmentName || 'Computer Science'}</span>
+                        <span>•</span>
+                        <span>{sec.sessionName || 'Fall 2026'}</span>
+                      </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs py-2 border-y border-border/60">
@@ -322,14 +474,24 @@ export default function TeacherClassesPage() {
                   </span>
                 </div>
 
+                {/* Academic Hierarchy Strip for Timetable */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                  <span className="font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                    {slot.departmentCode || 'CS'}
+                  </span>
+                  <span className="font-medium px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                    Batch {slot.batchYear || '2026'}
+                  </span>
+                  <span className="font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    Sem {slot.semester || 1}
+                  </span>
+                  <span className="font-extrabold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    Sec {slot.sectionName}
+                  </span>
+                </div>
+
                 <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-primary">{slot.courseCode}</span>
-                    <span className="text-xs text-muted-foreground">•</span>
-                    <span className="text-xs font-semibold px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-400">
-                      Sec {slot.sectionName}
-                    </span>
-                  </div>
+                  <span className="text-xs font-bold text-primary">{slot.courseCode}</span>
                   <h4 className="font-bold text-sm text-foreground mt-0.5 line-clamp-1">
                     {slot.courseTitle}
                   </h4>
@@ -359,21 +521,30 @@ export default function TeacherClassesPage() {
               <X className="w-5 h-5" />
             </button>
 
-            {/* Modal Header */}
-            <div className="pb-4 border-b border-border">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                  {rosterSection.courseCode} • Section {rosterSection.sectionName}
+            {/* Modal Header with Full Academic Hierarchy */}
+            <div className="pb-4 border-b border-border space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-bold px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                  {rosterSection.departmentName || 'Computer Science'} ({rosterSection.departmentCode || 'CS'})
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {rosterSection.sessionName || 'Fall 2026'}
+                <span className="text-muted-foreground/50">›</span>
+                <span className="font-semibold px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                  {rosterSection.programCode || 'BSCS'} · Batch {rosterSection.batchYear || '2026'}
+                </span>
+                <span className="text-muted-foreground/50">›</span>
+                <span className="font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  Semester {rosterSection.semester || 1}
+                </span>
+                <span className="text-muted-foreground/50">›</span>
+                <span className="font-extrabold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                  Section {rosterSection.sectionName}
                 </span>
               </div>
               <h2 className="text-xl font-bold text-foreground">
-                Class Roster: {rosterSection.courseTitle}
+                Class Roster: {rosterSection.courseCode} — {rosterSection.courseTitle}
               </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Official enrolled students list synced directly from university registrar database.
+              <p className="text-xs text-muted-foreground">
+                Official enrolled students cohort synced directly from PostgreSQL database.
               </p>
             </div>
 
@@ -423,6 +594,8 @@ export default function TeacherClassesPage() {
                       <th className="p-3">#</th>
                       <th className="p-3">Roll Number</th>
                       <th className="p-3">Student Name</th>
+                      <th className="p-3">Batch & Program</th>
+                      <th className="p-3">Semester</th>
                       <th className="p-3">Email Address</th>
                       <th className="p-3">Status</th>
                     </tr>
@@ -438,6 +611,16 @@ export default function TeacherClassesPage() {
                           <div className="font-bold text-foreground">
                             {stu.studentName || `${stu.firstName || ''} ${stu.lastName || ''}`.trim() || 'Student'}
                           </div>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-mono text-xs text-purple-600 dark:text-purple-400 font-semibold">
+                            {stu.programCode || rosterSection.programCode || 'BSCS'} · Batch {stu.batchYear || rosterSection.batchYear || '2026'}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            Sem {stu.currentSemester || stu.semester || rosterSection.semester || 1}
+                          </span>
                         </td>
                         <td className="p-3 font-mono text-muted-foreground">
                           {stu.email || stu.studentEmail || 'N/A'}

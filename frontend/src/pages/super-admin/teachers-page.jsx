@@ -937,7 +937,7 @@ export default function TeachersPage() {
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[11px] uppercase">
                       <tr>
                         <th className="py-2.5 px-3">Course Code & Title</th>
-                        <th className="py-2.5 px-3">Section</th>
+                        <th className="py-2.5 px-3">Academic Cohort (Dept • Batch • Sem • Sec)</th>
                         <th className="py-2.5 px-3 text-center">Credit Hours</th>
                         <th className="py-2.5 px-3">Weekly Schedule</th>
                         <th className="py-2.5 px-3 text-right">Action</th>
@@ -952,8 +952,21 @@ export default function TeachersPage() {
                               {sec.courseTitle}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 font-semibold text-teal-700 font-mono">
-                            {sec.sectionName}
+                          <td className="py-2.5 px-3">
+                            <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                              <span className="font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                {sec.departmentCode || sec.departmentName || 'CS'}
+                              </span>
+                              <span className="font-medium px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                                Batch {sec.batchYear || '2026'}
+                              </span>
+                              <span className="font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Sem {sec.semester || 1}
+                              </span>
+                              <span className="font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                Sec {sec.sectionName}
+                              </span>
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-center font-bold text-slate-800">
                             {sec.creditHours}
@@ -1010,7 +1023,7 @@ export default function TeachersPage() {
                   <option value="">-- Choose an open unassigned section --</option>
                   {unassignedSections.map((sec) => (
                     <option key={sec.id} value={sec.id}>
-                      {sec.courseCode} - {sec.courseTitle} [{sec.sectionName}] ({sec.creditHours} Cr Hrs - {sec.departmentName})
+                      [{sec.departmentCode || 'CS'}] Batch {sec.batchYear || '2026'} · Sem {sec.semester || 1} · Sec {sec.sectionName} — {sec.courseCode} {sec.courseTitle} ({sec.creditHours} Cr Hrs)
                     </option>
                   ))}
                 </select>

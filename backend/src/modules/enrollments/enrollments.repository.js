@@ -8,12 +8,20 @@ class EnrollmentsRepository {
         e.student_id AS "studentId",
         st.roll_number AS "studentRollNumber",
         st.registration_no AS "studentRegistrationNo",
+        st.current_semester AS "currentSemester",
+        st.current_semester AS "semester",
         u.first_name || ' ' || u.last_name AS "studentName",
         u.email AS "studentEmail",
         e.section_id AS "sectionId",
         sec.section_name AS "sectionName",
         c.id AS "courseId",
         c.department_id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        p.id AS "programId",
+        p.name AS "programName",
+        p.code AS "programCode",
+        COALESCE(SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-'), SUBSTRING(ses.code FROM '^[0-9]{4}'), '2026') AS "batchYear",
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
         c.credit_hours AS "creditHours",
@@ -31,8 +39,10 @@ class EnrollmentsRepository {
       FROM enrollments e
       JOIN students st ON st.id = e.student_id
       JOIN users u ON u.id = st.user_id
+      LEFT JOIN programs p ON p.id = st.program_id
       JOIN sections sec ON sec.id = e.section_id
       JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
       JOIN academic_sessions ses ON ses.id = sec.session_id
       LEFT JOIN teachers t ON t.id = sec.teacher_id
       LEFT JOIN users tu ON tu.id = t.user_id

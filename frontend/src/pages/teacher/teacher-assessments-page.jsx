@@ -231,10 +231,10 @@ export default function TeacherAssessmentsPage() {
             onChange={(e) => setSelectedSectionId(e.target.value)}
             className="px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
-            <option value="">All Assigned Sections</option>
+            <option value="">All Assigned Sections ({sections.length})</option>
             {sections.map((sec) => (
               <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
-                {sec.courseCode} — Sec {sec.sectionName} ({sec.courseTitle})
+                [{sec.departmentCode || 'CS'}] Batch {sec.batchYear || '2026'} · Sem {sec.semester || 1} · Sec {sec.sectionName} — {sec.courseCode} ({sec.courseTitle})
               </option>
             ))}
           </select>
@@ -547,10 +547,10 @@ export default function TeacherAssessmentsPage() {
                   }
                   className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
                 >
-                  <option value="">-- Select Section --</option>
+                  <option value="">-- Select Target Section & Cohort --</option>
                   {sections.map((sec) => (
                     <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
-                      {sec.courseCode} — Sec {sec.sectionName} ({sec.courseTitle})
+                      [{sec.departmentCode || 'CS'}] Batch {sec.batchYear || '2026'} · Sem {sec.semester || 1} · Sec {sec.sectionName} — {sec.courseCode} ({sec.courseTitle})
                     </option>
                   ))}
                 </select>

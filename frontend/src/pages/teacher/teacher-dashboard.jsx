@@ -494,6 +494,22 @@ export default function TeacherDashboard() {
                       </span>
                     </div>
 
+                    {/* Academic Hierarchy Strip for Timetable */}
+                    <div className="flex flex-wrap items-center gap-1.5 my-1.5 text-[10px]">
+                      <span className="font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                        {slot.departmentCode || 'CS'}
+                      </span>
+                      <span className="font-medium px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                        Batch {slot.batchYear || '2026'}
+                      </span>
+                      <span className="font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        Sem {slot.semester || 1}
+                      </span>
+                      <span className="font-extrabold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        Sec {slot.sectionName}
+                      </span>
+                    </div>
+
                     <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1">
@@ -560,16 +576,16 @@ export default function TeacherDashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <div>
               <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-                Target Section
+                Target Section & Cohort
               </label>
               <select
                 value={selectedSectionId}
                 onChange={(e) => setSelectedSectionId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-border text-foreground font-medium outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-border text-foreground font-medium outline-none focus:ring-1 focus:ring-primary cursor-pointer truncate"
               >
                 {sections.map((s) => (
                   <option key={s.id || s.sectionId} value={s.id || s.sectionId}>
-                    {s.courseCode} — Section {s.sectionName}
+                    [{s.departmentCode || 'CS'}] Batch {s.batchYear || '2026'} · Sem {s.semester || 1} · Sec {s.sectionName} — {s.courseCode}
                   </option>
                 ))}
               </select>
@@ -587,6 +603,29 @@ export default function TeacherDashboard() {
                 className="w-full px-2.5 py-1.5 rounded-lg bg-card border border-border text-foreground font-medium outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
+
+            {activeSection && (
+              <div className="sm:col-span-3 flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-muted/30 border border-border/50 text-[11px]">
+                <span className="font-bold text-blue-600 dark:text-blue-400">
+                  {activeSection.departmentName || 'Computer Science'} ({activeSection.departmentCode || 'CS'})
+                </span>
+                <span className="text-muted-foreground/40">›</span>
+                <span className="font-semibold text-purple-600 dark:text-purple-400">
+                  {activeSection.programCode || 'BSCS'} · Batch {activeSection.batchYear || '2026'}
+                </span>
+                <span className="text-muted-foreground/40">›</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  Semester {activeSection.semester || 1}
+                </span>
+                <span className="text-muted-foreground/40">›</span>
+                <span className="font-extrabold text-amber-600 dark:text-amber-400">
+                  Section {activeSection.sectionName}
+                </span>
+                <span className="text-muted-foreground/60 ml-auto">
+                  {activeSection.sessionName || 'Fall 2026'}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Student Roster Table */}

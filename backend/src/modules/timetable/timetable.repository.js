@@ -11,6 +11,40 @@ class TimetableRepository {
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
         c.credit_hours AS "creditHours",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        COALESCE(
+          (SELECT p.name FROM enrollments e JOIN students st ON st.id = e.student_id JOIN programs p ON p.id = st.program_id WHERE e.section_id = sec.id LIMIT 1),
+          (SELECT p.name FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
+          d.name
+        ) AS "programName",
+        COALESCE(
+          (SELECT p.code FROM enrollments e JOIN students st ON st.id = e.student_id JOIN programs p ON p.id = st.program_id WHERE e.section_id = sec.id LIMIT 1),
+          (SELECT p.code FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
+          d.code
+        ) AS "programCode",
+        COALESCE(
+          (SELECT MODE() WITHIN GROUP (ORDER BY st.current_semester) FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = sec.id),
+          (CASE 
+            WHEN c.course_code ~ '[1-8][0-9]{2}' THEN 
+              CASE 
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 1 THEN 1
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 2 THEN 3
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 3 THEN 5
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int >= 4 THEN 7
+                ELSE 1
+              END
+            ELSE 1 
+          END),
+          1
+        )::int AS "semester",
+        COALESCE(
+          (SELECT SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-') FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = sec.id LIMIT 1),
+          SUBSTRING(ses.code FROM '^[0-9]{4}'),
+          SUBSTRING(ses.name FROM '[0-9]{4}'),
+          '2026'
+        ) AS "batchYear",
         ts.room_id AS "roomId",
         r.room_number AS "roomNumber",
         r.building,
@@ -27,6 +61,7 @@ class TimetableRepository {
       FROM timetable_slots ts
       JOIN sections sec ON sec.id = ts.section_id
       JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
       JOIN academic_sessions ses ON ses.id = sec.session_id
       JOIN rooms r ON r.id = ts.room_id
       LEFT JOIN teachers t ON t.id = sec.teacher_id

@@ -287,10 +287,44 @@ class TeachersRepository {
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
         c.credit_hours AS "creditHours",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
         ses.id AS "sessionId",
         ses.name AS "sessionName",
         ses.code AS "sessionCode",
         ses.is_active AS "isSessionActive",
+        COALESCE(
+          (SELECT p.name FROM enrollments e JOIN students st ON st.id = e.student_id JOIN programs p ON p.id = st.program_id WHERE e.section_id = s.id LIMIT 1),
+          (SELECT p.name FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
+          d.name
+        ) AS "programName",
+        COALESCE(
+          (SELECT p.code FROM enrollments e JOIN students st ON st.id = e.student_id JOIN programs p ON p.id = st.program_id WHERE e.section_id = s.id LIMIT 1),
+          (SELECT p.code FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
+          d.code
+        ) AS "programCode",
+        COALESCE(
+          (SELECT MODE() WITHIN GROUP (ORDER BY st.current_semester) FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id),
+          (CASE 
+            WHEN c.course_code ~ '[1-8][0-9]{2}' THEN 
+              CASE 
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 1 THEN 1
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 2 THEN 3
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 3 THEN 5
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int >= 4 THEN 7
+                ELSE 1
+              END
+            ELSE 1 
+          END),
+          1
+        )::int AS "semester",
+        COALESCE(
+          (SELECT SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-') FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id LIMIT 1),
+          SUBSTRING(ses.code FROM '^[0-9]{4}'),
+          SUBSTRING(ses.name FROM '[0-9]{4}'),
+          '2026'
+        ) AS "batchYear",
         (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "enrolledStudentsCount",
         (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "enrolledCount",
         (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "currentEnrollment",
@@ -315,6 +349,7 @@ class TeachersRepository {
         ) AS schedule
       FROM sections s
       JOIN courses c ON c.id = s.course_id
+      JOIN departments d ON d.id = c.department_id
       JOIN academic_sessions ses ON ses.id = s.session_id
       WHERE s.teacher_id = $1
     `;
@@ -412,8 +447,42 @@ class TeachersRepository {
         c.credit_hours AS "creditHours",
         d.id AS "departmentId",
         d.name AS "departmentName",
+        d.code AS "departmentCode",
         ses.id AS "sessionId",
-        ses.name AS "sessionName"
+        ses.name AS "sessionName",
+        ses.code AS "sessionCode",
+        COALESCE(
+          (SELECT p.name FROM enrollments e JOIN students st ON st.id = e.student_id JOIN programs p ON p.id = st.program_id WHERE e.section_id = s.id LIMIT 1),
+          (SELECT p.name FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
+          d.name
+        ) AS "programName",
+        COALESCE(
+          (SELECT p.code FROM enrollments e JOIN students st ON st.id = e.student_id JOIN programs p ON p.id = st.program_id WHERE e.section_id = s.id LIMIT 1),
+          (SELECT p.code FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
+          d.code
+        ) AS "programCode",
+        COALESCE(
+          (SELECT MODE() WITHIN GROUP (ORDER BY st.current_semester) FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id),
+          (CASE 
+            WHEN c.course_code ~ '[1-8][0-9]{2}' THEN 
+              CASE 
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 1 THEN 1
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 2 THEN 3
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 3 THEN 5
+                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int >= 4 THEN 7
+                ELSE 1
+              END
+            ELSE 1 
+          END),
+          1
+        )::int AS "semester",
+        COALESCE(
+          (SELECT SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-') FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id LIMIT 1),
+          SUBSTRING(ses.code FROM '^[0-9]{4}'),
+          SUBSTRING(ses.name FROM '[0-9]{4}'),
+          '2026'
+        ) AS "batchYear",
+        (SELECT COUNT(*)::int FROM enrollments WHERE section_id = s.id AND status = 'enrolled') AS "enrolledCount"
       FROM sections s
       JOIN courses c ON c.id = s.course_id
       JOIN departments d ON d.id = c.department_id

@@ -22,6 +22,9 @@ import {
   Loader2,
   Printer,
   FileSpreadsheet,
+  Building2,
+  ChevronRight,
+  GraduationCap,
 } from 'lucide-react';
 
 export default function TeacherAttendancePage() {
@@ -243,11 +246,11 @@ export default function TeacherAttendancePage() {
           <select
             value={selectedSectionId}
             onChange={(e) => setSelectedSectionId(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer max-w-md truncate"
           >
             {sections.map((sec) => (
               <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
-                {sec.courseCode} — Sec {sec.sectionName} ({sec.courseTitle})
+                [{sec.departmentCode || 'CS'}] Batch {sec.batchYear || '2026'} · Sem {sec.semester || 1} · Sec {sec.sectionName} — {sec.courseCode} ({sec.courseTitle})
               </option>
             ))}
           </select>
@@ -262,6 +265,72 @@ export default function TeacherAttendancePage() {
           </button>
         </div>
       </div>
+
+      {/* Selected Cohort Academic Hierarchy Cockpit Banner */}
+      {selectedSection && (
+        <div className="glass-card p-4 rounded-2xl border border-border/80 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Department */}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs">
+              <Building2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+              <div>
+                <span className="text-[10px] text-muted-foreground block leading-tight">Department</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400">
+                  {selectedSection.departmentName || 'Computer Science'} ({selectedSection.departmentCode || 'CS'})
+                </span>
+              </div>
+            </div>
+
+            <ChevronRight className="w-4 h-4 text-muted-foreground/40 hidden sm:block shrink-0" />
+
+            {/* Program & Batch */}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs">
+              <Calendar className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+              <div>
+                <span className="text-[10px] text-muted-foreground block leading-tight">Intake Batch</span>
+                <span className="font-bold text-purple-600 dark:text-purple-400">
+                  {selectedSection.programCode || 'BSCS'} · Batch {selectedSection.batchYear || '2026'}
+                </span>
+              </div>
+            </div>
+
+            <ChevronRight className="w-4 h-4 text-muted-foreground/40 hidden sm:block shrink-0" />
+
+            {/* Semester */}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
+              <GraduationCap className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <div>
+                <span className="text-[10px] text-muted-foreground block leading-tight">Current Semester</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  Semester {selectedSection.semester || 1}
+                </span>
+              </div>
+            </div>
+
+            <ChevronRight className="w-4 h-4 text-muted-foreground/40 hidden sm:block shrink-0" />
+
+            {/* Section */}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
+              <Users className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <div>
+                <span className="text-[10px] text-muted-foreground block leading-tight">Assigned Section</span>
+                <span className="font-extrabold text-amber-600 dark:text-amber-400">
+                  Section {selectedSection.sectionName}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <span className="text-xs font-mono font-bold text-primary block">
+              {selectedSection.courseCode}: {selectedSection.courseTitle}
+            </span>
+            <span className="text-[11px] text-muted-foreground">
+              {enrollments.length} enrolled students • {selectedSection.sessionName || 'Fall 2026'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Tabs Switcher: Live Sheet vs History */}
       <div className="flex items-center gap-2 border-b border-border pb-2">
