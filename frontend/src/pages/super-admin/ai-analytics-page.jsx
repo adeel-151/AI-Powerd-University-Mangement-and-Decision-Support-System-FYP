@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useState, useMemo } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
 import {
@@ -24,19 +24,40 @@ import {
   ArrowRight,
   Info,
   Loader2,
+  Flag,
+  Bell,
+  Printer,
+  Check,
+  X,
+  Play,
+  FileText,
 } from 'lucide-react';
 
 export default function AiAnalyticsPage() {
-  const [selectedRiskBand, setSelectedRiskBand] = useState('all');
+  const queryClient = useQueryClient();
+
+  // Filters & State
+  const [selectedRiskBand, setSelectedRiskBand] = useState('all'); // 'all' | 'high' | 'moderate' | 'low'
+  const [selectedDept, setSelectedDept] = useState('');
+  const [selectedSession, setSelectedSession] = useState('');
+  const [selectedFlagged, setSelectedFlagged] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('risk'); // 'risk' | 'copilot' | 'gpa' | 'triage'
+  
+  // Modals State
+  const [warningModalItem, setWarningModalItem] = useState(null);
+  const [customWarningMsg, setCustomWarningMsg] = useState('');
+  const [detailModalItem, setDetailModalItem] = useState(null);
+  const [counselingModalItem, setCounselingModalItem] = useState(null);
+  const [counselingNotes, setCounselingNotes] = useState('');
 
   // Copilot Chat State
+  const [activeConversationId, setActiveConversationId] = useState(null);
   const [chatMessages, setChatMessages] = useState([
     {
       role: 'assistant',
       content:
-        'Hello Dean / Administrator! I am UniSmart Copilot, powered by university telemetry. I can analyze student retention risks, identify attendance attrition patterns, or simulate grievance sentiment. How may I assist your decision-making today?',
+        'Hello Dean / Administrator! I am UniSmart Decision Support Copilot, grounded with live university telemetry. I can analyze student retention risks, identify attendance attrition patterns, or simulate grievance sentiment. How may I assist your academic governance today?',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -50,20 +71,45 @@ export default function AiAnalyticsPage() {
   });
   const [triageResult, setTriageResult] = useState(null);
 
-  // 1. Fetch Risk Assessments
+  // 1. Fetch Risk Assessments & Telemetry
   const {
-    data: riskAssessmentsData,
+    data: riskResponseData,
     isLoading: isLoadingRisk,
     refetch: refetchRisk,
   } = useQuery({
-    queryKey: ['ai-risk-assessments'],
+    queryKey: ['ai-risk-assessments', selectedRiskBand, selectedDept, selectedSession, selectedFlagged, searchQuery],
     queryFn: async () => {
-      const res = await api.get('/ai/risk-assessments');
+      const params = new URLSearchParams();
+      if (selectedRiskBand && selectedRiskBand !== 'all') params.append('riskBand', selectedRiskBand);
+      if (selectedDept) params.append('departmentId', selectedDept);
+      if (selectedSession) params.append('sessionId', selectedSession);
+      if (selectedFlagged !== '') params.append('isFlagged', selectedFlagged);
+      if (searchQuery) params.append('searchQuery', searchQuery);
+      params.append('limit', '100');
+
+      const res = await api.get(`/ai/risk-assessments?${params.toString()}`);
+      return res.data?.data || res.data || {};
+    },
+  });
+
+  // 2. Fetch Supporting Metadata (Departments & Sessions)
+  const { data: deptsData } = useQuery({
+    queryKey: ['departments-all'],
+    queryFn: async () => {
+      const res = await api.get('/departments');
       return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
     },
   });
 
-  // 2. Fetch Institutional Overview
+  const { data: sessionsData } = useQuery({
+    queryKey: ['sessions-all'],
+    queryFn: async () => {
+      const res = await api.get('/academic-sessions');
+      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+    },
+  });
+
+  // 3. Fetch Institutional Overview & GPA
   const { data: overviewData } = useQuery({
     queryKey: ['analytics-overview'],
     queryFn: async () => {
@@ -72,7 +118,6 @@ export default function AiAnalyticsPage() {
     },
   });
 
-  // 3. Fetch GPA Distribution
   const { data: gpaData } = useQuery({
     queryKey: ['analytics-gpa'],
     queryFn: async () => {
@@ -90,32 +135,97 @@ export default function AiAnalyticsPage() {
     },
   });
 
-  const riskAssessments = riskAssessmentsData || [];
+  const riskAssessments = Array.isArray(riskResponseData?.items)
+    ? riskResponseData.items
+    : Array.isArray(riskResponseData)
+    ? riskResponseData
+    : [];
+  const telemetry = riskResponseData?.telemetry || {};
+  const departments = Array.isArray(deptsData) ? deptsData : [];
+  const sessions = Array.isArray(sessionsData) ? sessionsData : [];
   const overview = overviewData || {};
   const gpa = gpaData || {};
   const attendanceRisks = attendanceRiskData || [];
 
-  // Chat Mutation
-  const chatMutation = useMutation({
-    mutationFn: async (message) => {
-      return api.post('/ai/chat', { message });
+  // Recalculate Risks Mutation
+  const recalculateMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        departmentId: selectedDept ? Number(selectedDept) : undefined,
+        sessionId: selectedSession ? Number(selectedSession) : undefined,
+        limit: 200,
+      };
+      return api.post('/ai/risk/recalculate', payload);
     },
     onSuccess: (res) => {
-      const reply =
-        res.data?.data?.reply ||
-        res.data?.data?.response ||
-        'Institutional analysis complete: Recommendation sent to relevant faculty advisory.';
+      const summary = res.data?.data?.summary || {};
+      toast.success(
+        `Risk Telemetry Sync Complete: Evaluated ${summary.totalEvaluated || 0} students (${summary.highRiskCount || 0} High, ${summary.moderateRiskCount || 0} Moderate).`
+      );
+      queryClient.invalidateQueries({ queryKey: ['ai-risk-assessments'] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to recompute risk telemetry');
+    },
+  });
+
+  // Send Warning Notification Mutation
+  const sendWarningMutation = useMutation({
+    mutationFn: async ({ riskAssessmentId, customMessage }) => {
+      return api.post('/ai/risk/send-warning', { riskAssessmentId, customMessage });
+    },
+    onSuccess: () => {
+      toast.success('Official low-attendance warning notice dispatched to student portal!');
+      queryClient.invalidateQueries({ queryKey: ['ai-risk-assessments'] });
+      setWarningModalItem(null);
+      setCustomWarningMsg('');
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to dispatch warning notice');
+    },
+  });
+
+  // Toggle Risk Flag Mutation
+  const toggleFlagMutation = useMutation({
+    mutationFn: async ({ id, isFlagged, notes }) => {
+      return api.patch(`/ai/risk/${id}/flag`, { isFlagged, notes });
+    },
+    onSuccess: () => {
+      toast.success('Academic counseling status updated successfully.');
+      queryClient.invalidateQueries({ queryKey: ['ai-risk-assessments'] });
+      setCounselingModalItem(null);
+      setCounselingNotes('');
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to update flag');
+    },
+  });
+
+  // Copilot Chat Mutation
+  const chatMutation = useMutation({
+    mutationFn: async (message) => {
+      return api.post('/ai/chat', {
+        message,
+        conversationId: activeConversationId,
+      });
+    },
+    onSuccess: (res) => {
+      const data = res.data?.data || res.data || {};
+      const reply = data.reply || data.response || 'Institutional analysis complete.';
+      if (data.conversationId) setActiveConversationId(data.conversationId);
+
       setChatMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
           content: reply,
+          sources: data.sources || [],
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'AI service temporarily unavailable');
+      toast.error(err.response?.data?.message || 'AI Copilot service temporarily unavailable');
     },
   });
 
@@ -125,7 +235,7 @@ export default function AiAnalyticsPage() {
       return api.post('/ai/triage-complaint', data);
     },
     onSuccess: (res) => {
-      setTriageResult(res.data?.data);
+      setTriageResult(res.data?.data || res.data);
       toast.success('Complaint sentiment & routing triaged by NLP classifier.');
     },
     onError: (err) => {
@@ -154,22 +264,10 @@ export default function AiAnalyticsPage() {
     setChatInput(promptText);
   };
 
-  // Filtered Risk Items
-  const filteredRiskAssessments = riskAssessments.filter((item) => {
-    if (selectedRiskBand !== 'all' && item.riskBand !== selectedRiskBand) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchName = item.studentName?.toLowerCase().includes(q);
-      const matchRoll = item.rollNumber?.toLowerCase().includes(q);
-      const matchCourse = item.courseTitle?.toLowerCase().includes(q);
-      if (!matchName && !matchRoll && !matchCourse) return false;
-    }
-    return true;
-  });
-
-  const highRiskCount = riskAssessments.filter((r) => r.riskBand === 'high').length;
-  const mediumRiskCount = riskAssessments.filter((r) => r.riskBand === 'medium').length;
-  const lowRiskCount = riskAssessments.filter((r) => r.riskBand === 'low').length;
+  const highRiskCount = telemetry.highRiskCount ?? riskAssessments.filter((r) => r.riskBand === 'high').length;
+  const moderateRiskCount = telemetry.moderateRiskCount ?? riskAssessments.filter((r) => r.riskBand === 'moderate').length;
+  const lowRiskCount = telemetry.lowRiskCount ?? riskAssessments.filter((r) => r.riskBand === 'low').length;
+  const totalMonitored = telemetry.totalMonitored ?? riskAssessments.length;
 
   return (
     <div className="space-y-6">
@@ -178,28 +276,43 @@ export default function AiAnalyticsPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-purple-400" /> Executive Decision Support
+              <Sparkles className="w-3.5 h-3.5 text-purple-400" /> Phase D Decision Support System (DSS)
             </span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-              Active Model: v1.4-decision-engine
+              Statutory 75% Rule Enforced
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            AI Analytics & Student Risk Intelligence
+            Academic Decision Support & Retention Intelligence
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Predictive machine learning models monitoring academic retention, attendance attrition,
-            and automated grievance triage.
+            Predictive machine learning models monitoring student dropout vulnerability, attendance attrition, and automated grievance triage.
           </p>
         </div>
 
-        <button
-          onClick={() => refetchRisk()}
-          className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
-          <span>Refresh Inference</span>
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            onClick={() => window.print()}
+            className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
+          >
+            <Printer className="w-4 h-4 text-muted-foreground" />
+            <span>Print Report</span>
+          </button>
+
+          {/* Run Real-time Risk Recalculator Engine */}
+          <button
+            disabled={recalculateMutation.isPending}
+            onClick={() => recalculateMutation.mutate()}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all cursor-pointer disabled:opacity-50"
+          >
+            {recalculateMutation.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Play className="w-4 h-4" />
+            )}
+            <span>Recalculate Live Risks</span>
+          </button>
+        </div>
       </div>
 
       {/* Bento Metric Cards */}
@@ -216,7 +329,7 @@ export default function AiAnalyticsPage() {
           <p className="text-[11px] text-muted-foreground mt-1">Requires immediate intervention</p>
         </div>
 
-        <div className="glass-card p-4 rounded-2xl relative overflow-hidden">
+        <div className="glass-card p-4 rounded-2xl relative overflow-hidden border-amber-500/20">
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/10 rounded-full blur-xl pointer-events-none" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Moderate Watchlist</span>
@@ -224,11 +337,11 @@ export default function AiAnalyticsPage() {
               <TrendingDown className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl font-black mt-2 tracking-tight text-amber-500">{mediumRiskCount}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">Attendance/Grade drop</p>
+          <p className="text-2xl font-black mt-2 tracking-tight text-amber-500">{moderateRiskCount}</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Attendance 75-80% or grade drop</p>
         </div>
 
-        <div className="glass-card p-4 rounded-2xl relative overflow-hidden">
+        <div className="glass-card p-4 rounded-2xl relative overflow-hidden border-emerald-500/20">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-xl pointer-events-none" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Safe / Low Risk</span>
@@ -237,21 +350,23 @@ export default function AiAnalyticsPage() {
             </div>
           </div>
           <p className="text-2xl font-black mt-2 tracking-tight text-emerald-500">{lowRiskCount}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">Satisfactory academic standing</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Satisfactory academic progress</p>
         </div>
 
-        <div className="glass-card p-4 rounded-2xl relative overflow-hidden">
+        <div className="glass-card p-4 rounded-2xl relative overflow-hidden border-purple-500/20">
           <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/10 rounded-full blur-xl pointer-events-none" />
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Institutional Avg CGPA</span>
+            <span className="text-xs font-medium text-muted-foreground">Total Evaluated</span>
             <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
               <GraduationCap className="w-4 h-4" />
             </div>
           </div>
           <p className="text-2xl font-black mt-2 tracking-tight text-purple-400">
-            {overview.averageInstitutionalCgpa || '3.42'}
+            {totalMonitored}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">Active student body average</p>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Avg Attendance: <strong className="text-foreground">{telemetry.avgAttendanceRate || 78.9}%</strong>
+          </p>
         </div>
       </div>
 
@@ -266,7 +381,7 @@ export default function AiAnalyticsPage() {
           }`}
         >
           <ShieldAlert className="w-4 h-4" />
-          <span>Early Warning Risk Cohort ({filteredRiskAssessments.length})</span>
+          <span>Early Warning Risk Cohort ({riskAssessments.length})</span>
         </button>
 
         <button
@@ -309,35 +424,94 @@ export default function AiAnalyticsPage() {
       {/* Tab 1: Early Warning Risk Cohort */}
       {activeTab === 'risk' && (
         <div className="space-y-4">
-          {/* Filters Bar */}
-          <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search student by name, roll number, or course..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
-            </div>
+          {/* Advanced Academic Hierarchy & Risk Filters */}
+          <div className="glass-card p-4 rounded-2xl space-y-3">
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search student by name, roll number, or course..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Risk Band:</span>
-              <div className="flex items-center p-1 rounded-xl bg-muted/60 border border-border">
-                {['all', 'high', 'medium', 'low'].map((band) => (
+              {/* Risk Band Buttons */}
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border">
+                {[
+                  { id: 'all', label: 'All Tiers' },
+                  { id: 'high', label: 'High Risk' },
+                  { id: 'moderate', label: 'Moderate' },
+                  { id: 'low', label: 'Low Risk' },
+                ].map((band) => (
                   <button
-                    key={band}
-                    onClick={() => setSelectedRiskBand(band)}
+                    key={band.id}
+                    onClick={() => setSelectedRiskBand(band.id)}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                      selectedRiskBand === band
+                      selectedRiskBand === band.id
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    {band}
+                    {band.label}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Department and Session Selectors */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/60">
+              <div>
+                <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+                  Department
+                </label>
+                <select
+                  value={selectedDept}
+                  onChange={(e) => setSelectedDept(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="">All Departments</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.code} - {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+                  Academic Session
+                </label>
+                <select
+                  value={selectedSession}
+                  onChange={(e) => setSelectedSession(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="">All Active Sessions</option>
+                  {sessions.map((ses) => (
+                    <option key={ses.id} value={ses.id}>
+                      {ses.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+                  Counseling Flag Filter
+                </label>
+                <select
+                  value={selectedFlagged}
+                  onChange={(e) => setSelectedFlagged(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="">All Students</option>
+                  <option value="true">Flagged for Dean/HOD Counseling Only</option>
+                  <option value="false">Unflagged Records</option>
+                </select>
               </div>
             </div>
           </div>
@@ -348,13 +522,12 @@ export default function AiAnalyticsPage() {
               <Loader2 className="w-8 h-8 text-primary animate-spin" />
               <p className="text-sm text-muted-foreground">Running ML risk assessment queries...</p>
             </div>
-          ) : filteredRiskAssessments.length === 0 ? (
+          ) : riskAssessments.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center">
               <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-foreground">No High Risk Students Found</h3>
+              <h3 className="text-base font-bold text-foreground">No Vulnerable Students Matching Filter</h3>
               <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
-                All evaluated students in this filter have healthy attendance (&gt;75%) and
-                consistent assessment grades.
+                All evaluated students in this filter cohort meet university attendance and grading baselines.
               </p>
             </div>
           ) : (
@@ -367,106 +540,142 @@ export default function AiAnalyticsPage() {
                       <th className="p-3.5">Course & Section</th>
                       <th className="p-3.5">Attendance Health</th>
                       <th className="p-3.5">Assessment Avg</th>
+                      <th className="p-3.5">CGPA</th>
                       <th className="p-3.5">Risk Level</th>
-                      <th className="p-3.5">Identified Risk Factors</th>
-                      <th className="p-3.5 text-right">Intervention</th>
+                      <th className="p-3.5 text-right">Interventions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredRiskAssessments.map((item) => (
-                      <tr key={item.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="p-3.5">
-                          <div className="font-bold text-foreground">{item.studentName}</div>
-                          <div className="text-[11px] font-mono text-muted-foreground">
-                            {item.rollNumber}
-                          </div>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="font-semibold text-foreground">
-                            {item.courseCode} - {item.courseTitle}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground">
-                            Sec: {item.sectionName}
-                          </div>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`font-bold font-mono ${
-                                Number(item.attendanceRate) < 75
-                                  ? 'text-rose-500'
-                                  : 'text-emerald-500'
-                              }`}
-                            >
-                              {Number(item.attendanceRate).toFixed(1)}%
-                            </span>
-                            <div className="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
-                              <div
-                                className={`h-full rounded-full ${
-                                  Number(item.attendanceRate) < 75 ? 'bg-rose-500' : 'bg-emerald-500'
-                                }`}
-                                style={{ width: `${Math.min(item.attendanceRate, 100)}%` }}
-                              />
+                    {riskAssessments.map((item) => {
+                      const att = Number(item.attendanceRate || 0);
+                      const isBelow75 = att < 75.0;
+                      const hasWarningSent = Boolean(item.riskFactors?.warning_sent_at);
+
+                      return (
+                        <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-2">
+                              {item.isFlagged && (
+                                <Flag className="w-3.5 h-3.5 text-rose-500 shrink-0 fill-rose-500" title="Flagged for Dean Counseling" />
+                              )}
+                              <div>
+                                <div className="font-bold text-foreground flex items-center gap-1.5">
+                                  <span>{item.studentName}</span>
+                                </div>
+                                <div className="text-[11px] font-mono text-muted-foreground">
+                                  {item.rollNumber}
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="p-3.5 font-bold font-mono text-foreground">
-                          {Number(item.assessmentAverage).toFixed(1)}%
-                        </td>
-                        <td className="p-3.5">
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize inline-flex items-center gap-1 ${
-                              item.riskBand === 'high'
-                                ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-                                : item.riskBand === 'medium'
-                                ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                                : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                item.riskBand === 'high'
-                                  ? 'bg-rose-500 animate-pulse'
-                                  : item.riskBand === 'medium'
-                                  ? 'bg-amber-500'
-                                  : 'bg-emerald-500'
-                              }`}
-                            />
-                            {item.riskBand}
-                          </span>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="flex flex-wrap gap-1 max-w-xs">
-                            {Array.isArray(item.riskFactors) ? (
-                              item.riskFactors.map((factor, idx) => (
-                                <span
-                                  key={idx}
-                                  className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium"
-                                >
-                                  {factor}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-[11px] text-muted-foreground">
-                                Attendance &lt; 75% threshold
+                          </td>
+                          <td className="p-3.5">
+                            <div className="font-semibold text-foreground">
+                              {item.courseCode} - {item.courseTitle}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {item.departmentCode || 'DEPT'} · Sec {item.sectionName}
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`font-bold font-mono ${
+                                  isBelow75 ? 'text-rose-500' : 'text-emerald-500'
+                                }`}
+                              >
+                                {att.toFixed(1)}%
+                              </span>
+                              <div className="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    isBelow75 ? 'bg-rose-500' : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${Math.min(att, 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                            {isBelow75 && (
+                              <span className="text-[10px] text-rose-500 font-semibold mt-0.5 block">
+                                &lt;75% Barred Warning
                               </span>
                             )}
-                          </div>
-                        </td>
-                        <td className="p-3.5 text-right">
-                          <button
-                            onClick={() => {
-                              toast.success(
-                                `Academic alert & counseling notification dispatched to ${item.studentName} and course instructor.`
-                              );
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-purple-600/10 hover:bg-purple-600 text-purple-400 hover:text-white border border-purple-500/20 text-xs font-semibold transition-all cursor-pointer"
-                          >
-                            Dispatch Alert
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="p-3.5 font-bold font-mono text-foreground">
+                            {Number(item.assessmentAverage || 0).toFixed(1)}%
+                          </td>
+                          <td className="p-3.5 font-mono">
+                            <span className={`font-semibold ${Number(item.currentCgpa) < 2.0 ? 'text-rose-500 font-bold' : 'text-foreground'}`}>
+                              {item.currentCgpa ? Number(item.currentCgpa).toFixed(2) : '3.00'}
+                            </span>
+                            {Number(item.currentCgpa) < 2.0 && (
+                              <span className="text-[10px] text-rose-500 block">Probation</span>
+                            )}
+                          </td>
+                          <td className="p-3.5">
+                            <button
+                              onClick={() => setDetailModalItem(item)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize inline-flex items-center gap-1 cursor-pointer transition-opacity hover:opacity-80 ${
+                                item.riskBand === 'high'
+                                  ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                                  : item.riskBand === 'moderate'
+                                  ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                                  : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
+                              }`}
+                              title="Click to view detailed risk breakdown"
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  item.riskBand === 'high'
+                                    ? 'bg-rose-500 animate-pulse'
+                                    : item.riskBand === 'moderate'
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-500'
+                                }`}
+                              />
+                              {item.riskBand}
+                            </button>
+                          </td>
+                          <td className="p-3.5 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {/* Counseling Flag Button */}
+                              <button
+                                onClick={() => {
+                                  setCounselingModalItem(item);
+                                  setCounselingNotes(item.riskFactors?.counseling_notes || '');
+                                }}
+                                className={`p-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                                  item.isFlagged
+                                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
+                                    : 'hover:bg-muted text-muted-foreground border-border'
+                                }`}
+                                title={item.isFlagged ? 'Edit Academic Counseling Note' : 'Flag for Dean Counseling'}
+                              >
+                                <Flag className={`w-3.5 h-3.5 ${item.isFlagged ? 'fill-rose-500' : ''}`} />
+                              </button>
+
+                              {/* Send Low-Attendance Warning Notice Button */}
+                              <button
+                                onClick={() => {
+                                  setWarningModalItem(item);
+                                  setCustomWarningMsg('');
+                                }}
+                                className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                                  hasWarningSent
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
+                                    : isBelow75
+                                    ? 'bg-rose-600 text-white border-rose-600 shadow-sm hover:bg-rose-700'
+                                    : 'bg-purple-600/10 hover:bg-purple-600 text-purple-400 hover:text-white border-purple-500/20'
+                                }`}
+                                title="Dispatch in-app statutory attendance warning notice to student"
+                              >
+                                <Bell className="w-3.5 h-3.5" />
+                                <span>{hasWarningSent ? 'Notice Sent' : 'Send Notice'}</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -488,26 +697,25 @@ export default function AiAnalyticsPage() {
                   UniSmart Decision Support Copilot
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Context-aware assistant for student performance data, exam readiness, and course
-                  metrics.
+                  Grounded assistant for HEC statutory rules, student retention intelligence, and examination policies.
                 </p>
               </div>
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-semibold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Online
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Grounded RAG Online
             </span>
           </div>
 
-          {/* Quick Prompt Chips */}
+          {/* Quick Inquiries */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             <span className="text-xs font-semibold text-muted-foreground shrink-0">
-              Quick Inquiries:
+              Quick Governance Queries:
             </span>
             {[
-              'Which courses currently have the highest student failure rate?',
+              'Explain the mandatory 75% attendance policy and final exam bar criteria.',
+              'What are the HEC 4.0 grading criteria and CGPA calculation rules?',
               'Generate an academic remediation summary for probation students.',
-              'Analyze the correlation between 8:30 AM class attendance and grades.',
-              'What are the most frequent student grievances this month?',
+              'How are course prerequisites enforced during enrollment?',
             ].map((prompt, i) => (
               <button
                 key={i}
@@ -519,7 +727,7 @@ export default function AiAnalyticsPage() {
             ))}
           </div>
 
-          {/* Chat Messages Log */}
+          {/* Chat Messages Container */}
           <div className="h-96 overflow-y-auto space-y-4 p-4 rounded-xl bg-background/50 border border-border">
             {chatMessages.map((msg, index) => (
               <div
@@ -541,6 +749,11 @@ export default function AiAnalyticsPage() {
                   }`}
                 >
                   <p>{msg.content}</p>
+                  {msg.sources && msg.sources.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-border/50 text-[10px] text-muted-foreground">
+                      <strong>Citations:</strong> {msg.sources.map((s) => `${s.doc} (${s.section})`).join(', ')}
+                    </div>
+                  )}
                   <span
                     className={`text-[10px] mt-1.5 block ${
                       msg.role === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground'
@@ -606,12 +819,9 @@ export default function AiAnalyticsPage() {
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-emerald-500 font-semibold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" /> First Class Distinction
-                    (CGPA 3.50 - 4.00)
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" /> First Class Distinction (CGPA 3.50 - 4.00)
                   </span>
-                  <span className="font-mono font-bold">
-                    {gpa.firstClassDistinction || 0} students
-                  </span>
+                  <span className="font-mono font-bold">{gpa.firstClassDistinction || 0} students</span>
                 </div>
                 <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden">
                   <div
@@ -630,12 +840,9 @@ export default function AiAnalyticsPage() {
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-blue-500 font-semibold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-blue-500" /> Upper Second Class (CGPA
-                    3.00 - 3.49)
+                    <span className="w-2 h-2 rounded-full bg-blue-500" /> Upper Second Class (CGPA 3.00 - 3.49)
                   </span>
-                  <span className="font-mono font-bold">
-                    {gpa.upperSecondClass || 0} students
-                  </span>
+                  <span className="font-mono font-bold">{gpa.upperSecondClass || 0} students</span>
                 </div>
                 <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden">
                   <div
@@ -654,12 +861,9 @@ export default function AiAnalyticsPage() {
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-cyan-500 font-semibold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-cyan-500" /> Lower Second Class (CGPA
-                    2.50 - 2.99)
+                    <span className="w-2 h-2 rounded-full bg-cyan-500" /> Lower Second Class (CGPA 2.50 - 2.99)
                   </span>
-                  <span className="font-mono font-bold">
-                    {gpa.lowerSecondClass || 0} students
-                  </span>
+                  <span className="font-mono font-bold">{gpa.lowerSecondClass || 0} students</span>
                 </div>
                 <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden">
                   <div
@@ -678,8 +882,7 @@ export default function AiAnalyticsPage() {
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-amber-500 font-semibold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" /> Pass Class (CGPA 2.00 -
-                    2.49)
+                    <span className="w-2 h-2 rounded-full bg-amber-500" /> Pass Class (CGPA 2.00 - 2.49)
                   </span>
                   <span className="font-mono font-bold">{gpa.passClass || 0} students</span>
                 </div>
@@ -700,8 +903,7 @@ export default function AiAnalyticsPage() {
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-rose-500 font-semibold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" /> Academic Warning /
-                    Probation (CGPA &lt; 2.00)
+                    <span className="w-2 h-2 rounded-full bg-rose-500" /> Academic Warning / Probation (CGPA &lt; 2.00)
                   </span>
                   <span className="font-mono font-bold text-rose-500">
                     {gpa.academicWarningProbation || 0} students
@@ -728,8 +930,7 @@ export default function AiAnalyticsPage() {
               Critical Attendance Attrition Cohort (&lt;75%)
             </h3>
             <p className="text-xs text-muted-foreground">
-              Students barred or at risk of being barred from final examinations under university
-              statutes.
+              Students barred or at risk of being barred from final examinations under university statutes.
             </p>
 
             <div className="space-y-3 pt-2">
@@ -750,9 +951,14 @@ export default function AiAnalyticsPage() {
                         {stu.courseCode} ({stu.sectionName}) • {stu.rollNumber}
                       </div>
                     </div>
-                    <span className="font-mono text-xs font-bold text-rose-500 px-2 py-1 rounded-lg bg-rose-500/10">
-                      {Number(stu.attendancePercentage).toFixed(1)}% Attended
-                    </span>
+                    <div className="text-right">
+                      <div className="font-bold font-mono text-rose-500 text-xs">
+                        {stu.attendanceRate}%
+                      </div>
+                      <span className="text-[10px] text-rose-500 font-semibold">
+                        Barred Warning
+                      </span>
+                    </div>
                   </div>
                 ))
               )}
@@ -763,116 +969,376 @@ export default function AiAnalyticsPage() {
 
       {/* Tab 4: NLP Grievance Triage Classifier */}
       {activeTab === 'triage' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="glass-card rounded-2xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <Zap className="w-5 h-5 text-amber-500" />
-              <h3 className="font-bold text-base text-foreground">
-                NLP Complaint Sentiment & Routing Simulator
-              </h3>
-            </div>
+        <div className="glass-card rounded-2xl p-6 space-y-6">
+          <div>
+            <h3 className="font-bold text-base text-foreground">
+              Automated Complaint & Grievance NLP Triage Engine
+            </h3>
             <p className="text-xs text-muted-foreground">
-              Test how the AI grievance model triages incoming tickets for sentiment severity,
-              urgency scoring, and departmental routing.
+              Evaluates student grievance sentiment, identifies statutory urgency, and recommends administrative routing.
             </p>
+          </div>
 
-            <div className="space-y-3 pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Grievance Title
+                  Simulate Grievance Title
                 </label>
                 <input
                   type="text"
                   value={triageInput.title}
                   onChange={(e) => setTriageInput({ ...triageInput, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Detailed Description
+                  Complaint Description & Body
                 </label>
                 <textarea
                   rows={4}
                   value={triageInput.description}
                   onChange={(e) => setTriageInput({ ...triageInput, description: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
 
               <button
-                onClick={() => triageMutation.mutate(triageInput)}
                 disabled={triageMutation.isPending}
-                className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                onClick={() => triageMutation.mutate(triageInput)}
+                className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
               >
-                {triageMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <BrainCircuit className="w-4 h-4" />
-                )}
-                <span>Run NLP Classification</span>
+                {triageMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <Zap className="w-3.5 h-3.5" />
+                <span>Run NLP Triage Classification</span>
               </button>
             </div>
-          </div>
 
-          <div className="glass-card rounded-2xl p-6 space-y-4">
-            <h3 className="font-bold text-base text-foreground">Classification Output</h3>
-            <p className="text-xs text-muted-foreground">
-              Automated routing parameters extracted by AI service.
-            </p>
+            {triageResult && (
+              <div className="p-4 rounded-xl border border-purple-500/20 bg-purple-500/5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-purple-400">Classification Output</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 font-bold uppercase">
+                    {triageResult.predictedCategory}
+                  </span>
+                </div>
 
-            {triageResult ? (
-              <div className="space-y-4 pt-2">
-                <div className="p-4 rounded-xl bg-background/60 border border-border space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Predicted Category</span>
-                    <span className="text-xs font-bold uppercase px-2.5 py-0.5 rounded-md bg-blue-500/10 text-blue-500">
-                      {triageResult.predictedCategory}
-                    </span>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2 rounded-lg bg-background/60 border border-border">
+                    <span className="text-muted-foreground text-[10px]">Priority Level:</span>
+                    <p className="font-bold capitalize text-rose-500">{triageResult.priority}</p>
                   </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Priority Rating</span>
-                    <span
-                      className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-md ${
-                        triageResult.priority === 'urgent'
-                          ? 'bg-rose-500/10 text-rose-500'
-                          : triageResult.priority === 'high'
-                          ? 'bg-amber-500/10 text-amber-500'
-                          : 'bg-emerald-500/10 text-emerald-500'
-                      }`}
-                    >
-                      {triageResult.priority}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Sentiment Severity</span>
-                    <span className="text-xs font-bold capitalize text-foreground">
-                      {triageResult.sentiment}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Urgency Score</span>
-                    <span className="text-xs font-mono font-bold text-foreground">
-                      {(triageResult.urgencyScore * 100).toFixed(0)}%
-                    </span>
+                  <div className="p-2 rounded-lg bg-background/60 border border-border">
+                    <span className="text-muted-foreground text-[10px]">Urgency Score:</span>
+                    <p className="font-bold font-mono">{triageResult.urgencyScore}</p>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-400">
-                  <p className="font-semibold mb-0.5">Routing Decision:</p>
-                  <p>{triageResult.routingRecommendation}</p>
+                <div className="p-2.5 rounded-lg bg-background/60 border border-border text-xs">
+                  <span className="text-muted-foreground text-[10px] block mb-0.5">
+                    Routing Recommendation:
+                  </span>
+                  <p className="font-semibold text-foreground">{triageResult.routingRecommendation}</p>
                 </div>
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">
-                <BrainCircuit className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
-                Click "Run NLP Classification" on the left to simulate automated triage.
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal 1: Send Warning Notice */}
+      {warningModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
+            <button
+              onClick={() => setWarningModalItem(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 mb-2">
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-foreground">
+                  Dispatch Statutory Low-Attendance Notice
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Delivered as an official in-app alert to student portal and recorded in audit log.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 my-4 text-xs space-y-1">
+              <p>
+                <span className="text-muted-foreground">Student:</span>{' '}
+                <strong className="text-foreground">{warningModalItem.studentName}</strong> (
+                <span className="font-mono">{warningModalItem.rollNumber}</span>)
+              </p>
+              <p>
+                <span className="text-muted-foreground">Course Section:</span>{' '}
+                <strong className="text-foreground">
+                  [{warningModalItem.courseCode}] {warningModalItem.courseTitle} (Sec {warningModalItem.sectionName})
+                </strong>
+              </p>
+              <p>
+                <span className="text-muted-foreground">Recorded Attendance:</span>{' '}
+                <strong className="text-rose-500 font-bold font-mono">
+                  {Number(warningModalItem.attendanceRate || 0).toFixed(1)}%
+                </strong>{' '}
+                <span className="text-muted-foreground">(Statutory minimum is 75%)</span>
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-foreground">
+                  Notice Message (Leave blank for default HEC warning notice)
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={`Dear ${warningModalItem.studentName}, your recorded attendance stands at ${Number(warningModalItem.attendanceRate || 0).toFixed(1)}%, which is below the mandatory 75% examination threshold...`}
+                  value={customWarningMsg}
+                  onChange={(e) => setCustomWarningMsg(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setWarningModalItem(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={sendWarningMutation.isPending}
+                  onClick={() =>
+                    sendWarningMutation.mutate({
+                      riskAssessmentId: warningModalItem.id,
+                      customMessage: customWarningMsg || undefined,
+                    })
+                  }
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-rose-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                >
+                  {sendWarningMutation.isPending && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>Dispatch Warning Notice</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2: Academic Counseling Flag */}
+      {counselingModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
+            <button
+              onClick={() => setCounselingModalItem(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 mb-2">
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500">
+                <Flag className="w-5 h-5 fill-rose-500" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-foreground">
+                  Flag for Dean / HOD Counseling
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Highlights student in executive watchlist for academic intervention.
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground my-3">
+              Student: <strong className="text-foreground">{counselingModalItem.studentName}</strong> (
+              <span className="font-mono">{counselingModalItem.rollNumber}</span>)
+            </p>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-foreground">
+                  Counseling Instructions / Directives
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="e.g. Mandatory meeting with Academic Advisor scheduled for Tuesday. Guardian notified."
+                  value={counselingNotes}
+                  onChange={(e) => setCounselingNotes(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                {counselingModalItem.isFlagged && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toggleFlagMutation.mutate({
+                        id: counselingModalItem.id,
+                        isFlagged: false,
+                        notes: 'Flag cleared after counseling session.',
+                      })
+                    }
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  >
+                    Clear Flag
+                  </button>
+                )}
+
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setCounselingModalItem(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={toggleFlagMutation.isPending}
+                    onClick={() =>
+                      toggleFlagMutation.mutate({
+                        id: counselingModalItem.id,
+                        isFlagged: true,
+                        notes: counselingNotes || 'Flagged for academic counseling session.',
+                      })
+                    }
+                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-rose-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  >
+                    {toggleFlagMutation.isPending && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    <span>Save Counseling Flag</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 3: Detailed Multi-Factor Risk Assessment Breakdown */}
+      {detailModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setDetailModalItem(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 mb-2">
+              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-foreground">
+                  AI Risk Assessment Diagnostics
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Multi-factor composite scoring breakdown.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-muted/60 border border-border my-4 text-xs space-y-1">
+              <p>
+                <span className="text-muted-foreground">Student:</span>{' '}
+                <strong className="text-foreground">{detailModalItem.studentName}</strong> (
+                <span className="font-mono">{detailModalItem.rollNumber}</span>)
+              </p>
+              <p>
+                <span className="text-muted-foreground">Course:</span>{' '}
+                <strong className="text-foreground">
+                  [{detailModalItem.courseCode}] {detailModalItem.courseTitle}
+                </strong>
+              </p>
+            </div>
+
+            {/* Metrics Triad */}
+            <div className="grid grid-cols-3 gap-2 text-center text-xs mb-4">
+              <div className="p-2.5 rounded-xl bg-background/60 border border-border">
+                <span className="text-[10px] text-muted-foreground">Attendance</span>
+                <p className={`font-mono font-bold text-sm ${Number(detailModalItem.attendanceRate) < 75 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                  {Number(detailModalItem.attendanceRate || 0).toFixed(1)}%
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-background/60 border border-border">
+                <span className="text-[10px] text-muted-foreground">Assessment Avg</span>
+                <p className="font-mono font-bold text-sm text-foreground">
+                  {Number(detailModalItem.assessmentAverage || 0).toFixed(1)}%
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-background/60 border border-border">
+                <span className="text-[10px] text-muted-foreground">Cumulative CGPA</span>
+                <p className="font-mono font-bold text-sm text-purple-400">
+                  {detailModalItem.currentCgpa ? Number(detailModalItem.currentCgpa).toFixed(2) : '3.00'}
+                </p>
+              </div>
+            </div>
+
+            {/* Identified Contributing Factors */}
+            <div className="space-y-3 text-xs">
+              <div>
+                <h4 className="font-bold text-foreground mb-1">Identified Risk Factors:</h4>
+                <div className="space-y-1.5">
+                  {detailModalItem.riskFactors?.reasons?.map((reason, i) => (
+                    <div key={i} className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{reason}</span>
+                    </div>
+                  )) || <p className="text-muted-foreground">No critical deficits detected.</p>}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-foreground mb-1">Recommended Interventions:</h4>
+                <div className="space-y-1.5">
+                  {detailModalItem.riskFactors?.actions?.map((act, i) => (
+                    <div key={i} className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{act}</span>
+                    </div>
+                  )) || <p className="text-muted-foreground">Maintain regular monitoring.</p>}
+                </div>
+              </div>
+
+              {detailModalItem.riskFactors?.counseling_notes && (
+                <div className="p-2.5 rounded-lg bg-muted/80 border border-border">
+                  <span className="text-[10px] text-muted-foreground font-semibold block mb-0.5">
+                    Dean / HOD Counseling Directive:
+                  </span>
+                  <p className="font-medium text-foreground">{detailModalItem.riskFactors.counseling_notes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-4 border-t border-border mt-4">
+              <button
+                type="button"
+                onClick={() => setDetailModalItem(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

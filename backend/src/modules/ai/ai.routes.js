@@ -4,6 +4,10 @@ const {
   chatMessageSchema,
   generateQuestionsSchema,
   triageComplaintSchema,
+  recalculateRisksSchema,
+  toggleRiskFlagSchema,
+  sendRiskWarningSchema,
+  queryRiskAssessmentsSchema,
 } = require('./ai.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -45,12 +49,48 @@ router.post(
   AiController.triageComplaint
 );
 
-// Student Early Warning Risk Intelligence (Admins, Teachers)
+// Executive Risk Telemetry Summary (Admins, Teachers)
+router.get(
+  '/risk/telemetry',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  scopeDepartment,
+  validateRequest(queryRiskAssessmentsSchema, 'query'),
+  AiController.getRiskTelemetry
+);
+
+// Run Dynamic Risk Recalculation Engine (Admins)
+router.post(
+  '/risk/recalculate',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(recalculateRisksSchema),
+  AiController.recalculateRisks
+);
+
+// Toggle Student Risk Flag & Counseling Notes (Admins, Teachers)
+router.patch(
+  '/risk/:id/flag',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(toggleRiskFlagSchema),
+  AiController.toggleRiskFlag
+);
+
+// Dispatch Official Low-Attendance Warning Notice (Admins, Teachers)
+router.post(
+  '/risk/send-warning',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(sendRiskWarningSchema),
+  AiController.sendRiskWarning
+);
+
+// Student Early Warning Risk Intelligence Roster (Admins, Teachers)
 router.get(
   '/risk-assessments',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
   scopeDepartment,
+  validateRequest(queryRiskAssessmentsSchema, 'query'),
   AiController.listRiskAssessments
 );
 
 module.exports = router;
+

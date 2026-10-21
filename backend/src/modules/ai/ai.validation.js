@@ -31,9 +31,43 @@ const triageComplaintSchema = Joi.object({
   description: Joi.string().trim().required(),
 });
 
+const recalculateRisksSchema = Joi.object({
+  departmentId: Joi.number().integer().positive().optional().allow(null),
+  sessionId: Joi.number().integer().positive().optional().allow(null),
+  sectionId: Joi.number().integer().positive().optional().allow(null),
+  limit: Joi.number().integer().min(1).max(500).default(100),
+});
+
+const toggleRiskFlagSchema = Joi.object({
+  isFlagged: Joi.boolean().required(),
+  notes: Joi.string().trim().max(500).optional().allow('', null),
+});
+
+const sendRiskWarningSchema = Joi.object({
+  riskAssessmentId: Joi.number().integer().positive().required(),
+  customMessage: Joi.string().trim().max(1000).optional().allow('', null),
+});
+
+const queryRiskAssessmentsSchema = Joi.object({
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(200).default(50),
+  departmentId: Joi.number().integer().positive(),
+  sessionId: Joi.number().integer().positive(),
+  sectionId: Joi.number().integer().positive(),
+  riskBand: Joi.string().valid('all', 'low', 'moderate', 'high').default('all'),
+  isFlagged: Joi.alternatives().try(Joi.boolean(), Joi.string().valid('true', 'false', '')),
+  searchQuery: Joi.string().trim().max(100).allow(''),
+  q: Joi.string().trim().max(100).allow(''),
+});
+
 module.exports = {
   createConversationSchema,
   chatMessageSchema,
   generateQuestionsSchema,
   triageComplaintSchema,
+  recalculateRisksSchema,
+  toggleRiskFlagSchema,
+  sendRiskWarningSchema,
+  queryRiskAssessmentsSchema,
 };
+

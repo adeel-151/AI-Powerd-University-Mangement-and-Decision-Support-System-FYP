@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
 import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
+import AiCopilotWidget from '../components/ai/AiCopilotWidget';
 import { BrandLogo, BrandIcon } from '../components/common/brand-logo';
 
 export default function DashboardLayout({ portalType = 'admin' }) {
@@ -383,6 +384,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         isOpen={isAnnouncementsModalOpen}
         onClose={() => setIsAnnouncementsModalOpen(false)}
       />
+
+      {/* Global Grounded AI Copilot Assistant */}
+      <AiCopilotWidget />
     </div>
   );
 }

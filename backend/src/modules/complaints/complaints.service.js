@@ -1,5 +1,6 @@
 const ComplaintsRepository = require('./complaints.repository');
 const StudentsRepository = require('../students/students.repository');
+const AiService = require('../ai/ai.service');
 const AuditService = require('../../services/audit.service');
 const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
@@ -98,22 +99,30 @@ class ComplaintsService {
       studentId = studentProfile.id;
     }
 
-    // AI Automated Triage Analysis
-    const textCorpus = `${data.title} ${data.description}`.toLowerCase();
+    // AI Automated Grievance Triage Analysis (NLP sentiment, urgency & priority)
     let predictedCategory = data.category;
     let urgencyScore = 0.5;
     let priority = data.priority || 'medium';
 
-    if (textCorpus.includes('harass') || textCorpus.includes('threat') || textCorpus.includes('danger')) {
-      predictedCategory = 'harassment';
-      urgencyScore = 0.95;
-      priority = 'urgent';
-    } else if (textCorpus.includes('grade') || textCorpus.includes('marks') || textCorpus.includes('paper')) {
-      predictedCategory = 'examination';
-      urgencyScore = 0.65;
-    } else if (textCorpus.includes('water') || textCorpus.includes('ac') || textCorpus.includes('bench') || textCorpus.includes('electricity')) {
-      predictedCategory = 'facilities';
-      urgencyScore = 0.45;
+    try {
+      const triage = await AiService.triageComplaint({
+        title: data.title,
+        description: data.description,
+      });
+
+      if (triage) {
+        if (triage.predictedCategory && triage.predictedCategory !== 'other') {
+          predictedCategory = triage.predictedCategory;
+        }
+        if (typeof triage.urgencyScore === 'number') {
+          urgencyScore = Math.min(Math.max(triage.urgencyScore, 0.0), 1.0);
+        }
+        if (!data.priority && triage.priority) {
+          priority = triage.priority;
+        }
+      }
+    } catch {
+      // In case of microservice timeout or error, preserve user inputs safely
     }
 
     const complaint = await ComplaintsRepository.create({

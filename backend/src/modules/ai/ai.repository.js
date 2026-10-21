@@ -96,24 +96,94 @@ class AiRepository {
     return result.rows[0];
   }
 
-  static async listRiskAssessments({ sectionId, riskBand, isFlagged, departmentId } = {}) {
+  static async listRiskAssessments({ sectionId, riskBand, isFlagged, departmentId, sessionId, searchQuery, limit = 50, offset = 0 } = {}) {
     let sql = `
       SELECT 
         ra.id,
         ra.student_id AS "studentId",
         st.roll_number AS "rollNumber",
         u.first_name || ' ' || u.last_name AS "studentName",
+        u.email AS "studentEmail",
+        st.cgpa AS "currentCgpa",
         ra.section_id AS "sectionId",
         sec.section_name AS "sectionName",
+        c.id AS "courseId",
         c.course_code AS "courseCode",
         c.title AS "courseTitle",
-        c.department_id AS "departmentId",
+        d.id AS "departmentId",
+        d.code AS "departmentCode",
+        d.name AS "departmentName",
+        ses.id AS "sessionId",
+        ses.name AS "sessionName",
         ra.attendance_rate AS "attendanceRate",
         ra.assessment_average AS "assessmentAverage",
         ra.risk_band AS "riskBand",
         ra.risk_factors AS "riskFactors",
         ra.is_flagged AS "isFlagged",
         ra.assessed_at AS "assessedAt"
+      FROM ai_risk_assessments ra
+      JOIN students st ON st.id = ra.student_id
+      JOIN users u ON u.id = st.user_id
+      JOIN sections sec ON sec.id = ra.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
+      JOIN academic_sessions ses ON ses.id = sec.session_id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (sectionId) {
+      sql += ` AND ra.section_id = $${paramIndex++}`;
+      params.push(sectionId);
+    }
+    if (riskBand && riskBand !== 'all') {
+      sql += ` AND ra.risk_band = $${paramIndex++}`;
+      params.push(riskBand);
+    }
+    if (isFlagged !== undefined && isFlagged !== '') {
+      sql += ` AND ra.is_flagged = $${paramIndex++}`;
+      params.push(isFlagged === true || isFlagged === 'true');
+    }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      sql += ` AND sec.session_id = $${paramIndex++}`;
+      params.push(sessionId);
+    }
+    if (searchQuery) {
+      sql += ` AND (
+        st.roll_number ILIKE $${paramIndex} OR
+        u.first_name ILIKE $${paramIndex} OR
+        u.last_name ILIKE $${paramIndex} OR
+        c.course_code ILIKE $${paramIndex} OR
+        c.title ILIKE $${paramIndex}
+      )`;
+      params.push(`%${searchQuery}%`);
+      paramIndex++;
+    }
+
+    sql += ` ORDER BY 
+      CASE ra.risk_band 
+        WHEN 'high' THEN 1 
+        WHEN 'moderate' THEN 2 
+        WHEN 'low' THEN 3 
+        ELSE 4 
+      END ASC,
+      ra.attendance_rate ASC,
+      ra.assessment_average ASC
+      LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
+    params.push(limit, offset);
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async countRiskAssessments({ sectionId, riskBand, isFlagged, departmentId, sessionId, searchQuery } = {}) {
+    let sql = `
+      SELECT COUNT(*)::int AS total
       FROM ai_risk_assessments ra
       JOIN students st ON st.id = ra.student_id
       JOIN users u ON u.id = st.user_id
@@ -128,24 +198,280 @@ class AiRepository {
       sql += ` AND ra.section_id = $${paramIndex++}`;
       params.push(sectionId);
     }
-    if (riskBand) {
+    if (riskBand && riskBand !== 'all') {
       sql += ` AND ra.risk_band = $${paramIndex++}`;
       params.push(riskBand);
     }
-    if (isFlagged !== undefined) {
+    if (isFlagged !== undefined && isFlagged !== '') {
       sql += ` AND ra.is_flagged = $${paramIndex++}`;
-      params.push(isFlagged);
+      params.push(isFlagged === true || isFlagged === 'true');
     }
     if (departmentId) {
       sql += ` AND c.department_id = $${paramIndex++}`;
       params.push(departmentId);
     }
+    if (sessionId) {
+      sql += ` AND sec.session_id = $${paramIndex++}`;
+      params.push(sessionId);
+    }
+    if (searchQuery) {
+      sql += ` AND (
+        st.roll_number ILIKE $${paramIndex} OR
+        u.first_name ILIKE $${paramIndex} OR
+        u.last_name ILIKE $${paramIndex} OR
+        c.course_code ILIKE $${paramIndex} OR
+        c.title ILIKE $${paramIndex}
+      )`;
+      params.push(`%${searchQuery}%`);
+      paramIndex++;
+    }
 
-    sql += ` ORDER BY ra.attendance_rate ASC, ra.assessment_average ASC LIMIT 50`;
+    const result = await query(sql, params);
+    return result.rows[0].total;
+  }
+
+  static async getRiskTelemetrySummary({ departmentId, sessionId } = {}) {
+    let sql = `
+      SELECT 
+        COUNT(*)::int AS "totalMonitored",
+        COUNT(CASE WHEN ra.risk_band = 'high' THEN 1 END)::int AS "highRiskCount",
+        COUNT(CASE WHEN ra.risk_band = 'moderate' THEN 1 END)::int AS "moderateRiskCount",
+        COUNT(CASE WHEN ra.risk_band = 'low' THEN 1 END)::int AS "lowRiskCount",
+        COUNT(CASE WHEN ra.is_flagged = true THEN 1 END)::int AS "flaggedCount",
+        COALESCE(ROUND(AVG(ra.attendance_rate), 1), 0.0)::float AS "avgAttendanceRate",
+        COALESCE(ROUND(AVG(ra.assessment_average), 1), 0.0)::float AS "avgAssessmentAverage",
+        COALESCE(ROUND(AVG(st.cgpa), 2), 0.00)::float AS "avgCgpa"
+      FROM ai_risk_assessments ra
+      JOIN students st ON st.id = ra.student_id
+      JOIN sections sec ON sec.id = ra.section_id
+      JOIN courses c ON c.id = sec.course_id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      sql += ` AND sec.session_id = $${paramIndex++}`;
+      params.push(sessionId);
+    }
+
+    const result = await query(sql, params);
+    return result.rows[0];
+  }
+
+  static async findRiskAssessmentById(id) {
+    const sql = `
+      SELECT 
+        ra.id,
+        ra.student_id AS "studentId",
+        st.user_id AS "userId",
+        st.roll_number AS "rollNumber",
+        u.first_name || ' ' || u.last_name AS "studentName",
+        u.email AS "studentEmail",
+        st.cgpa AS "currentCgpa",
+        ra.section_id AS "sectionId",
+        sec.section_name AS "sectionName",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        d.id AS "departmentId",
+        d.code AS "departmentCode",
+        d.name AS "departmentName",
+        ra.attendance_rate AS "attendanceRate",
+        ra.assessment_average AS "assessmentAverage",
+        ra.risk_band AS "riskBand",
+        ra.risk_factors AS "riskFactors",
+        ra.is_flagged AS "isFlagged",
+        ra.assessed_at AS "assessedAt"
+      FROM ai_risk_assessments ra
+      JOIN students st ON st.id = ra.student_id
+      JOIN users u ON u.id = st.user_id
+      JOIN sections sec ON sec.id = ra.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
+      WHERE ra.id = $1
+    `;
+    const result = await query(sql, [id]);
+    return result.rows[0] || null;
+  }
+
+  static async updateRiskAssessmentFlag(id, isFlagged, notes, client) {
+    const sql = `
+      UPDATE ai_risk_assessments
+      SET is_flagged = $2,
+          risk_factors = jsonb_set(
+            COALESCE(risk_factors, '{}'::jsonb),
+            '{counseling_notes}',
+            $3::jsonb,
+            true
+          )
+      WHERE id = $1
+      RETURNING id, student_id AS "studentId", is_flagged AS "isFlagged", risk_factors AS "riskFactors"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [
+      id,
+      isFlagged,
+      JSON.stringify(notes || 'Flagged for Dean / Academic Counselor intervention.'),
+    ]);
+    return result.rows[0] || null;
+  }
+
+  static async recordWarningSent(id, client) {
+    const sql = `
+      UPDATE ai_risk_assessments
+      SET risk_factors = jsonb_set(
+            COALESCE(risk_factors, '{}'::jsonb),
+            '{warning_sent_at}',
+            to_jsonb(CURRENT_TIMESTAMP),
+            true
+          )
+      WHERE id = $1
+      RETURNING id, risk_factors AS "riskFactors"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [id]);
+    return result.rows[0] || null;
+  }
+
+  static async getEnrollmentsForRiskCalculation({ departmentId, sessionId, sectionId, limit = 200 } = {}) {
+    let sql = `
+      SELECT 
+        e.student_id AS "studentId",
+        st.user_id AS "userId",
+        st.roll_number AS "rollNumber",
+        st.cgpa AS "currentCgpa",
+        e.section_id AS "sectionId",
+        sec.section_name AS "sectionName",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        d.id AS "departmentId",
+        d.code AS "departmentCode",
+        
+        -- 1. Real Attendance Aggregation from attendance_sessions & attendance_records
+        COALESCE(att_stats.total_sessions, 0)::int AS "totalAttendanceSessions",
+        COALESCE(att_stats.attended_sessions, 0)::int AS "attendedSessions",
+        COALESCE(att_stats.attendance_rate, 85.00)::numeric AS "computedAttendanceRate",
+        
+        -- 2. Real Continuous Assessment Marks Aggregation
+        COALESCE(marks_stats.avg_assessment_pct, 75.00)::numeric AS "computedAssessmentAverage",
+        
+        -- 3. Failed course backlog count
+        COALESCE(backlog_stats.failed_count, 0)::int AS "failedCoursesCount"
+        
+      FROM enrollments e
+      JOIN students st ON st.id = e.student_id
+      JOIN sections sec ON sec.id = e.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
+      
+      -- Left join attendance calculation
+      LEFT JOIN (
+        SELECT 
+          ar.student_id,
+          ases.section_id,
+          COUNT(*)::int AS total_sessions,
+          COUNT(CASE WHEN ar.status IN ('present', 'late') THEN 1 END)::int AS attended_sessions,
+          ROUND(
+            (COUNT(CASE WHEN ar.status IN ('present', 'late') THEN 1 END)::numeric / NULLIF(COUNT(*), 0)) * 100,
+            2
+          ) AS attendance_rate
+        FROM attendance_records ar
+        JOIN attendance_sessions ases ON ases.id = ar.session_id
+        GROUP BY ar.student_id, ases.section_id
+      ) att_stats ON att_stats.student_id = e.student_id AND att_stats.section_id = e.section_id
+      
+      -- Left join assignment submissions & exam results average
+      LEFT JOIN (
+        SELECT 
+          sub.student_id,
+          a.section_id,
+          ROUND(AVG((sub.marks_obtained / NULLIF(a.max_marks, 0)) * 100), 2) AS avg_assessment_pct
+        FROM submissions sub
+        JOIN assignments a ON a.id = sub.assignment_id
+        WHERE sub.marks_obtained IS NOT NULL
+        GROUP BY sub.student_id, a.section_id
+      ) marks_stats ON marks_stats.student_id = e.student_id AND marks_stats.section_id = e.section_id
+      
+      -- Left join failed courses backlog
+      LEFT JOIN (
+        SELECT 
+          enr.student_id,
+          COUNT(*)::int AS failed_count
+        FROM enrollments enr
+        WHERE enr.status = 'completed' AND enr.grade IN ('F', 'W')
+        GROUP BY enr.student_id
+      ) backlog_stats ON backlog_stats.student_id = e.student_id
+      
+      WHERE e.status = 'enrolled'
+    `;
+
+    const params = [];
+    let paramIndex = 1;
+
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      sql += ` AND sec.session_id = $${paramIndex++}`;
+      params.push(sessionId);
+    }
+    if (sectionId) {
+      sql += ` AND e.section_id = $${paramIndex++}`;
+      params.push(sectionId);
+    }
+
+    sql += ` ORDER BY e.id ASC LIMIT $${paramIndex++}`;
+    params.push(limit);
 
     const result = await query(sql, params);
     return result.rows;
   }
+
+  static async upsertRiskAssessment({ studentId, sectionId, attendanceRate, assessmentAverage, riskBand, riskFactors, isFlagged }, client) {
+    const sql = `
+      INSERT INTO ai_risk_assessments (
+        student_id,
+        section_id,
+        attendance_rate,
+        assessment_average,
+        risk_band,
+        risk_factors,
+        is_flagged,
+        assessed_at
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+      ON CONFLICT (student_id, section_id) DO UPDATE SET
+        attendance_rate = EXCLUDED.attendance_rate,
+        assessment_average = EXCLUDED.assessment_average,
+        risk_band = EXCLUDED.risk_band,
+        risk_factors = EXCLUDED.risk_factors,
+        is_flagged = ai_risk_assessments.is_flagged OR EXCLUDED.is_flagged,
+        assessed_at = CURRENT_TIMESTAMP
+      RETURNING id, student_id AS "studentId", section_id AS "sectionId",
+                attendance_rate AS "attendanceRate", assessment_average AS "assessmentAverage",
+                risk_band AS "riskBand", risk_factors AS "riskFactors", is_flagged AS "isFlagged",
+                assessed_at AS "assessedAt"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [
+      studentId,
+      sectionId,
+      attendanceRate,
+      assessmentAverage,
+      riskBand,
+      JSON.stringify(riskFactors || {}),
+      Boolean(isFlagged),
+    ]);
+    return result.rows[0];
+  }
 }
 
 module.exports = AiRepository;
+
