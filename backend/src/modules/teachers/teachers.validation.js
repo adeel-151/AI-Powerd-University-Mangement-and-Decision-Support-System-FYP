@@ -42,8 +42,43 @@ const queryTeacherSchema = Joi.object({
   status: Joi.string().valid('active', 'on_leave', 'resigned', 'retired'),
 });
 
+const bulkValidateTeacherSchema = Joi.object({
+  rows: Joi.array().items(Joi.object().unknown(true)).min(1).required().messages({
+    'any.required': 'Dataset rows array is required',
+    'array.min': 'At least one faculty row must be provided for pre-validation',
+  }),
+});
+
+const bulkImportTeacherSchema = Joi.object({
+  teachers: Joi.array().items(Joi.object().unknown(true)).min(1).required().messages({
+    'any.required': 'Validated teachers array is required',
+    'array.min': 'At least one validated teacher must be provided to commit',
+  }),
+});
+
+const bulkTeacherStatusSchema = Joi.object({
+  teacherIds: Joi.array().items(Joi.number().integer().positive()).min(1).required().messages({
+    'any.required': 'Teacher IDs array is required',
+    'array.min': 'At least one teacher ID must be selected',
+  }),
+  status: Joi.string().valid('active', 'on_leave', 'resigned', 'retired').required().messages({
+    'any.required': 'Target status is required',
+  }),
+});
+
+const allocateSectionSchema = Joi.object({
+  sectionId: Joi.number().integer().positive().required().messages({
+    'any.required': 'Section ID is required for allocation',
+  }),
+});
+
 module.exports = {
   createTeacherSchema,
   updateTeacherSchema,
   queryTeacherSchema,
+  bulkValidateTeacherSchema,
+  bulkImportTeacherSchema,
+  bulkTeacherStatusSchema,
+  allocateSectionSchema,
 };
+

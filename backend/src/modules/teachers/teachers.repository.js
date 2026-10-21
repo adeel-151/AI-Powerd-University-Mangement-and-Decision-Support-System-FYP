@@ -24,6 +24,26 @@ class TeachersRepository {
         t.joining_date AS "joiningDate",
         t.status,
         (SELECT COUNT(*)::int FROM sections WHERE teacher_id = t.id) AS "assignedSectionsCount",
+        (
+          SELECT COALESCE(SUM(c.credit_hours), 0)::int
+          FROM sections s
+          JOIN courses c ON c.id = s.course_id
+          LEFT JOIN academic_sessions ses ON ses.id = s.session_id
+          WHERE s.teacher_id = t.id AND (ses.is_active = TRUE OR ses.id IS NULL OR (SELECT COUNT(*) FROM academic_sessions WHERE is_active = TRUE) = 0)
+        ) AS "currentWorkloadHours",
+        (
+          SELECT COUNT(s.id)::int
+          FROM sections s
+          LEFT JOIN academic_sessions ses ON ses.id = s.session_id
+          WHERE s.teacher_id = t.id AND (ses.is_active = TRUE OR ses.id IS NULL OR (SELECT COUNT(*) FROM academic_sessions WHERE is_active = TRUE) = 0)
+        ) AS "activeSectionsCount",
+        CASE
+          WHEN t.designation ILIKE '%Professor%' AND t.designation NOT ILIKE '%Assistant%' AND t.designation NOT ILIKE '%Associate%' THEN 12
+          WHEN t.designation ILIKE '%Associate%' THEN 12
+          WHEN t.designation ILIKE '%Assistant%' THEN 15
+          WHEN t.designation ILIKE '%Lecturer%' THEN 18
+          ELSE 15
+        END AS "maxWorkloadHours",
         t.created_at AS "createdAt",
         t.updated_at AS "updatedAt"
       FROM teachers t
@@ -128,6 +148,27 @@ class TeachersRepository {
         t.specialization,
         t.joining_date AS "joiningDate",
         t.status,
+        (SELECT COUNT(*)::int FROM sections WHERE teacher_id = t.id) AS "assignedSectionsCount",
+        (
+          SELECT COALESCE(SUM(c.credit_hours), 0)::int
+          FROM sections s
+          JOIN courses c ON c.id = s.course_id
+          LEFT JOIN academic_sessions ses ON ses.id = s.session_id
+          WHERE s.teacher_id = t.id AND (ses.is_active = TRUE OR ses.id IS NULL OR (SELECT COUNT(*) FROM academic_sessions WHERE is_active = TRUE) = 0)
+        ) AS "currentWorkloadHours",
+        (
+          SELECT COUNT(s.id)::int
+          FROM sections s
+          LEFT JOIN academic_sessions ses ON ses.id = s.session_id
+          WHERE s.teacher_id = t.id AND (ses.is_active = TRUE OR ses.id IS NULL OR (SELECT COUNT(*) FROM academic_sessions WHERE is_active = TRUE) = 0)
+        ) AS "activeSectionsCount",
+        CASE
+          WHEN t.designation ILIKE '%Professor%' AND t.designation NOT ILIKE '%Assistant%' AND t.designation NOT ILIKE '%Associate%' THEN 12
+          WHEN t.designation ILIKE '%Associate%' THEN 12
+          WHEN t.designation ILIKE '%Assistant%' THEN 15
+          WHEN t.designation ILIKE '%Lecturer%' THEN 18
+          ELSE 15
+        END AS "maxWorkloadHours",
         t.created_at AS "createdAt",
         t.updated_at AS "updatedAt"
       FROM teachers t
@@ -288,6 +329,130 @@ class TeachersRepository {
 
     const result = await query(sql, params);
     return result.rows;
+  }
+
+  static async findExistingEmails(emails) {
+    if (!emails || emails.length === 0) return [];
+    const sql = `
+      SELECT LOWER(email) AS email
+      FROM users
+      WHERE LOWER(email) = ANY($1::text[])
+    `;
+    const result = await query(sql, [emails.map((e) => e.toLowerCase())]);
+    return result.rows.map((r) => r.email);
+  }
+
+  static async findExistingEmployeeIds(ids) {
+    if (!ids || ids.length === 0) return [];
+    const sql = `
+      SELECT LOWER(employee_id) AS "employeeId"
+      FROM teachers
+      WHERE LOWER(employee_id) = ANY($1::text[])
+    `;
+    const result = await query(sql, [ids.map((id) => id.toLowerCase())]);
+    return result.rows.map((r) => r.employeeId);
+  }
+
+  static async checkTimetableClash(teacherId, sectionId) {
+    const sql = `
+      SELECT 
+        ts_new.day_of_week AS "dayOfWeek",
+        ts_new.start_time AS "startTime",
+        ts_new.end_time AS "endTime",
+        c_exist.course_code AS "existingCourseCode",
+        c_exist.title AS "existingCourseTitle",
+        s_exist.section_name AS "existingSectionName"
+      FROM timetable_slots ts_new
+      JOIN sections s_exist ON s_exist.teacher_id = $1 AND s_exist.id != $2
+      JOIN timetable_slots ts_exist ON ts_exist.section_id = s_exist.id
+      JOIN courses c_exist ON c_exist.id = s_exist.course_id
+      WHERE ts_new.section_id = $2
+        AND ts_new.day_of_week = ts_exist.day_of_week
+        AND (ts_new.start_time < ts_exist.end_time AND ts_new.end_time > ts_exist.start_time)
+      LIMIT 1
+    `;
+    const result = await query(sql, [teacherId, sectionId]);
+    return result.rows[0] || null;
+  }
+
+  static async allocateSection(teacherId, sectionId, client) {
+    const sql = `
+      UPDATE sections
+      SET teacher_id = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2
+      RETURNING id, course_id AS "courseId", session_id AS "sessionId", teacher_id AS "teacherId", section_name AS "sectionName"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [teacherId, sectionId]);
+    return result.rows[0] || null;
+  }
+
+  static async deallocateSection(teacherId, sectionId, client) {
+    const sql = `
+      UPDATE sections
+      SET teacher_id = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2 AND teacher_id = $1
+      RETURNING id, course_id AS "courseId", section_name AS "sectionName"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [teacherId, sectionId]);
+    return result.rows[0] || null;
+  }
+
+  static async getUnassignedSections(departmentId) {
+    let sql = `
+      SELECT 
+        s.id,
+        s.section_name AS "sectionName",
+        s.max_capacity AS "maxCapacity",
+        s.status,
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        c.credit_hours AS "creditHours",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        ses.id AS "sessionId",
+        ses.name AS "sessionName"
+      FROM sections s
+      JOIN courses c ON c.id = s.course_id
+      JOIN departments d ON d.id = c.department_id
+      LEFT JOIN academic_sessions ses ON ses.id = s.session_id
+      WHERE s.teacher_id IS NULL AND s.status = 'open'
+    `;
+    const params = [];
+    if (departmentId) {
+      sql += ` AND c.department_id = $1`;
+      params.push(departmentId);
+    }
+    sql += ` ORDER BY c.course_code ASC, s.section_name ASC LIMIT 100`;
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async bulkUpdateStatus(teacherIds, status, departmentId) {
+    let sql = `
+      UPDATE teachers
+      SET status = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ANY($2::bigint[])
+    `;
+    const params = [status, teacherIds];
+    if (departmentId) {
+      sql += ` AND department_id = $3`;
+      params.push(departmentId);
+    }
+    sql += ` RETURNING id`;
+    const result = await query(sql, params);
+    return result.rows.map((r) => r.id);
+  }
+
+  static async checkDepartmentOwnership(teacherIds, departmentId) {
+    const sql = `
+      SELECT id FROM teachers
+      WHERE id = ANY($1::bigint[]) AND department_id = $2
+    `;
+    const result = await query(sql, [teacherIds, departmentId]);
+    return result.rows.map((r) => r.id);
   }
 }
 
