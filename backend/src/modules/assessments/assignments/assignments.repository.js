@@ -1,7 +1,16 @@
 const { query } = require('../../../database/pool');
 
 class AssignmentsRepository {
-  static async listAll({ limit, offset, sectionId, teacherId, courseId, status, search } = {}) {
+  static async listAll({ limit, offset, sectionId, teacherId, courseId, status, search, studentId } = {}) {
+    const params = [];
+    let paramIndex = 1;
+
+    let mySubJoin = 'AND 1=0';
+    if (studentId) {
+      mySubJoin = `AND my_sub.student_id = $${paramIndex++}`;
+      params.push(studentId);
+    }
+
     let sql = `
       SELECT 
         a.id,
@@ -22,6 +31,14 @@ class AssignmentsRepository {
         COUNT(sub.id)::int AS "submissionsCount",
         COUNT(sub.id) FILTER (WHERE sub.status = 'graded')::int AS "gradedCount",
         CASE WHEN a.due_date < CURRENT_TIMESTAMP THEN true ELSE false END AS "isPastDue",
+        COALESCE(bool_or(my_sub.id IS NOT NULL), false) AS "isSubmitted",
+        MAX(my_sub.id) AS "mySubmissionId",
+        MAX(my_sub.status) AS "mySubmissionStatus",
+        MAX(my_sub.marks_obtained) AS "myMarksObtained",
+        MAX(my_sub.feedback) AS "myFeedback",
+        MAX(my_sub.submitted_at) AS "mySubmittedAt",
+        MAX(my_sub.submission_text) AS "mySubmissionText",
+        MAX(my_sub.attachment_url) AS "myAttachmentUrl",
         a.created_at AS "createdAt",
         a.updated_at AS "updatedAt"
       FROM assignments a
@@ -31,10 +48,9 @@ class AssignmentsRepository {
       JOIN teachers t ON t.id = a.teacher_id
       JOIN users u ON u.id = t.user_id
       LEFT JOIN submissions sub ON sub.assignment_id = a.id
+      LEFT JOIN submissions my_sub ON my_sub.assignment_id = a.id ${mySubJoin}
       WHERE 1=1
     `;
-    const params = [];
-    let paramIndex = 1;
 
     if (sectionId) {
       sql += ` AND a.section_id = $${paramIndex++}`;
@@ -47,6 +63,10 @@ class AssignmentsRepository {
     if (courseId) {
       sql += ` AND sec.course_id = $${paramIndex++}`;
       params.push(courseId);
+    }
+    if (studentId) {
+      sql += ` AND a.section_id IN (SELECT section_id FROM enrollments WHERE student_id = $${paramIndex++} AND status = 'enrolled')`;
+      params.push(studentId);
     }
     if (status === 'active') {
       sql += ` AND a.due_date >= CURRENT_TIMESTAMP`;
@@ -66,7 +86,7 @@ class AssignmentsRepository {
     return result.rows;
   }
 
-  static async countAll({ sectionId, teacherId, courseId, status, search } = {}) {
+  static async countAll({ sectionId, teacherId, courseId, status, search, studentId } = {}) {
     let sql = `
       SELECT COUNT(a.id)::int AS total
       FROM assignments a
@@ -88,6 +108,10 @@ class AssignmentsRepository {
     if (courseId) {
       sql += ` AND sec.course_id = $${paramIndex++}`;
       params.push(courseId);
+    }
+    if (studentId) {
+      sql += ` AND a.section_id IN (SELECT section_id FROM enrollments WHERE student_id = $${paramIndex++} AND status = 'enrolled')`;
+      params.push(studentId);
     }
     if (status === 'active') {
       sql += ` AND a.due_date >= CURRENT_TIMESTAMP`;

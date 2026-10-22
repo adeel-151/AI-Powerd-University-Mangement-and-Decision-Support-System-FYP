@@ -24,6 +24,7 @@ import StudentCoursesPage from '../pages/student/student-courses-page';
 import StudentAttendancePage from '../pages/student/student-attendance-page';
 import StudentTimetablePage from '../pages/student/student-timetable-page';
 import StudentResultsPage from '../pages/student/student-results-page';
+import StudentAssessmentsPage from '../pages/student/student-assessments-page';
 import StudentComplaintsPage from '../pages/student/student-complaints-page';
 import ProfileSettingsPage from '../pages/common/profile-settings-page';
 
@@ -108,6 +109,7 @@ export default function AppRoutes() {
         <Route path="timetable" element={<StudentTimetablePage />} />
         <Route path="courses" element={<StudentCoursesPage />} />
         <Route path="attendance" element={<StudentAttendancePage />} />
+        <Route path="assessments" element={<StudentAssessmentsPage />} />
         <Route path="results" element={<StudentResultsPage />} />
         <Route path="complaints" element={<StudentComplaintsPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />

@@ -8,10 +8,26 @@ const { NotFoundError, AuthorizationError, ValidationError } = require('../../..
 const { ROLES } = require('../../../constants/roles');
 
 class AssignmentsService {
-  static async listAssignments(query) {
+  static async listAssignments(query, currentUser) {
     const page = parseInt(query.page, 10) || 1;
     const limit = parseInt(query.limit, 10) || 20;
     const offset = (page - 1) * limit;
+
+    let targetStudentId = query.studentId;
+
+    if (
+      currentUser &&
+      currentUser.roles &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.TEACHER)
+    ) {
+      const student = await StudentsRepository.findByUserId(currentUser.id);
+      if (student) {
+        targetStudentId = student.id;
+      }
+    }
 
     const [assignments, total] = await Promise.all([
       AssignmentsRepository.listAll({
@@ -22,6 +38,7 @@ class AssignmentsService {
         courseId: query.courseId,
         status: query.status,
         search: query.search,
+        studentId: targetStudentId,
       }),
       AssignmentsRepository.countAll({
         sectionId: query.sectionId,
@@ -29,6 +46,7 @@ class AssignmentsService {
         courseId: query.courseId,
         status: query.status,
         search: query.search,
+        studentId: targetStudentId,
       }),
     ]);
 

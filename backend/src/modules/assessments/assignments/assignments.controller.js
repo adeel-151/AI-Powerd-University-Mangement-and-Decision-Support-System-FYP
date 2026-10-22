@@ -4,7 +4,7 @@ const asyncHandler = require('../../../utils/async-handler');
 
 class AssignmentsController {
   static listAssignments = asyncHandler(async (req, res) => {
-    const result = await AssignmentsService.listAssignments(req.query);
+    const result = await AssignmentsService.listAssignments(req.query, req.user);
     return ApiResponse.paginated(res, result.assignments, result.pagination, 'Assignments retrieved successfully');
   });
 

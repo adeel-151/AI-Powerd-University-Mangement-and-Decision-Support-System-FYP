@@ -13,6 +13,7 @@ import {
   ClipboardCheck,
   Award,
   FileQuestion,
+  FileCheck,
   HelpCircle,
   Sun,
   Moon,
@@ -164,6 +165,14 @@ export default function CommandPalette({ isOpen, onClose }) {
       icon: ClipboardCheck,
       roles: ['student', 'super_admin'],
       action: () => navigate('/student/attendance'),
+    },
+    {
+      id: 'student-assessments',
+      title: 'Coursework, Assignments & Submissions',
+      category: 'Student Portal',
+      icon: FileCheck,
+      roles: ['student', 'super_admin'],
+      action: () => navigate('/student/assessments'),
     },
     {
       id: 'student-results',
