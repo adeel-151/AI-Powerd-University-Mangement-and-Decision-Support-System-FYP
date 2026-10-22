@@ -182,14 +182,14 @@ export default function StudentDashboard() {
     return filtered.length > 0 ? filtered : raw;
   }, [timetableSlotsData, enrolledCourses]);
 
-  // 6. Fetch Active Assignments
+  // 6. Fetch Active Assignments (Live Database)
   const { data: assignmentsData = [], refetch: refetchAssignments } = useQuery({
     queryKey: ['student-active-assignments'],
     queryFn: async () => {
       try {
         const res = await api.get('/assignments?limit=6');
-        const list = res.data?.data || res.data;
-        return Array.isArray(list) ? list : [];
+        const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : (res?.data?.data || []));
+        return list;
       } catch (err) {
         return [];
       }
@@ -763,9 +763,13 @@ export default function StudentDashboard() {
                 Required project submissions and assessment milestones.
               </p>
             </div>
-            <span className="text-xs font-mono font-bold text-muted-foreground">
-              {assignments.length} Due Tasks
-            </span>
+            <button
+              onClick={() => navigate('/student/assessments')}
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>View All ({assignments.length})</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           {assignments.length === 0 ? (
@@ -805,10 +809,10 @@ export default function StudentDashboard() {
                       </span>
                     </div>
                     <button
-                      onClick={() => toast.info(`Assignment "${item.title}" submission window is open.`)}
+                      onClick={() => navigate('/student/assessments')}
                       className="px-3.5 py-1.5 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground text-xs font-semibold transition-all cursor-pointer"
                     >
-                      Submit
+                      View & Submit
                     </button>
                   </div>
                 </div>

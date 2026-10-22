@@ -141,6 +141,7 @@ export default function StudentAssessmentsPage() {
     onSuccess: () => {
       toast.success('Assignment coursework submitted successfully!');
       queryClient.invalidateQueries({ queryKey: ['student-assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['student-active-assignments'] });
       setSubmissionModalOpen(false);
       setSubmissionText('');
       setAttachmentUrl('');
@@ -213,7 +214,9 @@ export default function StudentAssessmentsPage() {
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
                 Official Coursework & Submissions
               </span>
-              <span className="text-xs text-slate-400">• Fall 2026 Session</span>
+              <span className="text-xs text-slate-400">
+                • {assignmentsList[0]?.sessionName || 'Active Semester Session'}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Academic Assessments & Assignments
