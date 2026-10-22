@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import { BrandLogo } from '../../components/common/brand-logo';
 
+// UniSmart AI Authentication Portal with 1-Click Viva Demo Profiles
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
