@@ -150,6 +150,34 @@ class DepartmentsRepository {
     const result = await query(sql, [id]);
     return result.rows[0] || null;
   }
+
+  static async getDepartmentTelemetry(departmentId) {
+    const sql = `
+      SELECT
+        d.id,
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        d.office_location AS "officeLocation",
+        d.contact_email AS "contactEmail",
+        f.name AS "facultyName",
+        (SELECT COUNT(*)::int FROM teachers WHERE department_id = d.id) AS "teachersCount",
+        (SELECT COUNT(*)::int FROM students s JOIN programs p ON p.id = s.program_id WHERE p.department_id = d.id) AS "studentsCount",
+        (SELECT COUNT(*)::int FROM courses WHERE department_id = d.id) AS "coursesCount",
+        (SELECT COUNT(*)::int FROM programs WHERE department_id = d.id) AS "programsCount",
+        (SELECT COUNT(DISTINCT s.id)::int FROM sections s JOIN courses c ON c.id = s.course_id WHERE c.department_id = d.id) AS "sectionsCount",
+        (
+          SELECT ROUND(AVG(s.cgpa)::numeric, 2)::float
+          FROM students s
+          JOIN programs p ON p.id = s.program_id
+          WHERE p.department_id = d.id AND s.cgpa IS NOT NULL AND s.cgpa > 0
+        ) AS "averageCgpa"
+      FROM departments d
+      JOIN faculties f ON f.id = d.faculty_id
+      WHERE d.id = $1
+    `;
+    const result = await query(sql, [departmentId]);
+    return result.rows[0] || null;
+  }
 }
 
 module.exports = DepartmentsRepository;

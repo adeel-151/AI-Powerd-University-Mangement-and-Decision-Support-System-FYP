@@ -47,8 +47,9 @@ const queryWeeklyScheduleSchema = Joi.object({
   roomId: Joi.number().integer().positive(),
   teacherId: Joi.number().integer().positive(),
   studentId: Joi.number().integer().positive(),
+  departmentId: Joi.number().integer().positive(),
 }).min(1).messages({
-  'object.min': 'At least one filter (sectionId, roomId, teacherId, or studentId) must be provided for weekly schedule',
+  'object.min': 'At least one filter (sectionId, roomId, teacherId, studentId, or departmentId) must be provided for weekly schedule',
 });
 
 const checkCollisionSchema = Joi.object({

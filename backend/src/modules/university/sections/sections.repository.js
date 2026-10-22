@@ -1,7 +1,7 @@
 const { query } = require('../../../database/pool');
 
 class SectionsRepository {
-  static async listAll({ limit, offset, courseId, sessionId, teacherId, status, search } = {}) {
+  static async listAll({ limit, offset, departmentId, courseId, sessionId, teacherId, status, search } = {}) {
     let sql = `
       SELECT 
         s.id,
@@ -67,6 +67,10 @@ class SectionsRepository {
     const params = [];
     let paramIndex = 1;
 
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
     if (courseId) {
       sql += ` AND s.course_id = $${paramIndex++}`;
       params.push(courseId);
@@ -96,7 +100,7 @@ class SectionsRepository {
     return result.rows;
   }
 
-  static async countAll({ courseId, sessionId, teacherId, status, search } = {}) {
+  static async countAll({ departmentId, courseId, sessionId, teacherId, status, search } = {}) {
     let sql = `
       SELECT COUNT(s.id)::int AS total
       FROM sections s
@@ -106,6 +110,10 @@ class SectionsRepository {
     const params = [];
     let paramIndex = 1;
 
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
     if (courseId) {
       sql += ` AND s.course_id = $${paramIndex++}`;
       params.push(courseId);

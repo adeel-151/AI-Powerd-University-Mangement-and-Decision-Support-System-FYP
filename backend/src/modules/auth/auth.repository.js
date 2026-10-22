@@ -8,9 +8,11 @@ class AuthRepository {
    */
   static async findByEmail(email) {
     const sql = `
-      SELECT id, email, password_hash, first_name, last_name, phone_number, avatar_url, is_active, created_at
-      FROM users
-      WHERE LOWER(email) = LOWER($1)
+      SELECT u.id, u.email, u.password_hash, u.first_name, u.last_name, u.phone_number, u.avatar_url, u.is_active, u.created_at,
+             u.department_id, d.name AS department_name, d.code AS department_code
+      FROM users u
+      LEFT JOIN departments d ON d.id = u.department_id
+      WHERE LOWER(u.email) = LOWER($1)
     `;
     const result = await query(sql, [email]);
     return result.rows[0] || null;
@@ -23,9 +25,11 @@ class AuthRepository {
    */
   static async findById(id) {
     const sql = `
-      SELECT id, email, first_name, last_name, phone_number, avatar_url, is_active, created_at
-      FROM users
-      WHERE id = $1
+      SELECT u.id, u.email, u.first_name, u.last_name, u.phone_number, u.avatar_url, u.is_active, u.created_at,
+             u.department_id, d.name AS department_name, d.code AS department_code
+      FROM users u
+      LEFT JOIN departments d ON d.id = u.department_id
+      WHERE u.id = $1
     `;
     const result = await query(sql, [id]);
     return result.rows[0] || null;

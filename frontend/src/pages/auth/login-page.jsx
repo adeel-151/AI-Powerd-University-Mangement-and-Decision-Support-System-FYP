@@ -11,6 +11,7 @@ import {
   UserCheck,
   BookOpen,
   School,
+  Building2,
   Lock,
   Mail,
 } from 'lucide-react';
@@ -139,19 +140,27 @@ export default function LoginPage() {
                 <span>Quick Viva Demo Profiles:</span>
                 <span className="text-primary text-[11px]">1-Click Autofill</span>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button
                   type="button"
                   onClick={() => selectDemoAccount('admin@unismart.edu', 'Password123!')}
-                  className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
                 >
                   <School className="w-4 h-4" />
                   <span>Admin</span>
                 </button>
                 <button
                   type="button"
+                  onClick={() => selectDemoAccount('cs.admin@unismart.edu', 'Password123!')}
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                >
+                  <Building2 className="w-4 h-4" />
+                  <span>Dept Admin</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => selectDemoAccount('dr.tariq@unismart.edu', 'Password123!')}
-                  className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4" />
                   <span>Teacher</span>
@@ -159,7 +168,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => selectDemoAccount('adeel.student@unismart.edu', 'Password123!')}
-                  className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
                 >
                   <UserCheck className="w-4 h-4" />
                   <span>Student</span>

@@ -28,6 +28,14 @@ import StudentAssessmentsPage from '../pages/student/student-assessments-page';
 import StudentComplaintsPage from '../pages/student/student-complaints-page';
 import ProfileSettingsPage from '../pages/common/profile-settings-page';
 
+// Dedicated Department Admin Pages (FYP Sec 11.2)
+import DeptAdminDashboard from '../pages/dept-admin/dept-admin-dashboard';
+import DeptCoursesPage from '../pages/dept-admin/dept-courses-page';
+import DeptSectionsPage from '../pages/dept-admin/dept-sections-page';
+import DeptFacultyPage from '../pages/dept-admin/dept-faculty-page';
+import DeptStudentsPage from '../pages/dept-admin/dept-students-page';
+import DeptTimetablePage from '../pages/dept-admin/dept-timetable-page';
+
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
 
@@ -36,8 +44,11 @@ function IndexRedirect() {
   }
 
   const roles = user.roles || [];
-  if (roles.includes('super_admin') || roles.includes('department_admin')) {
+  if (roles.includes('super_admin')) {
     return <Navigate to="/admin" replace />;
+  }
+  if (roles.includes('department_admin')) {
+    return <Navigate to="/dept-admin" replace />;
   }
   if (roles.includes('teacher')) {
     return <Navigate to="/teacher" replace />;
@@ -58,11 +69,29 @@ export default function AppRoutes() {
       {/* Root Smart Redirect */}
       <Route path="/" element={<IndexRedirect />} />
 
-      {/* Super Admin & Department Admin Portal */}
+      {/* Dedicated Department Admin Portal (FYP Sec 11.2) */}
+      <Route
+        path="/dept-admin"
+        element={
+          <ProtectedRoute allowedRoles={['department_admin', 'super_admin']}>
+            <DashboardLayout portalType="dept-admin" />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<DeptAdminDashboard />} />
+        <Route path="courses" element={<DeptCoursesPage />} />
+        <Route path="sections" element={<DeptSectionsPage />} />
+        <Route path="faculty" element={<DeptFacultyPage />} />
+        <Route path="students" element={<DeptStudentsPage />} />
+        <Route path="timetable" element={<DeptTimetablePage />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
+      </Route>
+
+      {/* Super Admin Institutional Portal */}
       <Route
         path="/admin"
         element={
-          <ProtectedRoute allowedRoles={['super_admin', 'department_admin']}>
+          <ProtectedRoute allowedRoles={['super_admin']}>
             <DashboardLayout portalType="admin" />
           </ProtectedRoute>
         }

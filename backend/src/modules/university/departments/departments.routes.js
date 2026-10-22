@@ -21,6 +21,7 @@ router.get(
 );
 
 router.get('/:id', DepartmentsController.getDepartmentById);
+router.get('/:id/telemetry', DepartmentsController.getDepartmentTelemetry);
 
 router.post(
   '/',

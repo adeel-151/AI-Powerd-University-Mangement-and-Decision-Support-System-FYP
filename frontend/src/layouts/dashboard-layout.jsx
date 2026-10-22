@@ -119,6 +119,17 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Profile & Settings', path: '/admin/profile', icon: UserCheck },
       ];
     }
+    if (portalType === 'dept-admin') {
+      return [
+        { label: 'Department Overview', path: '/dept-admin', icon: LayoutDashboard },
+        { label: 'Department Courses', path: '/dept-admin/courses', icon: BookOpen },
+        { label: 'Class Sections', path: '/dept-admin/sections', icon: Layers },
+        { label: 'Faculty Directory', path: '/dept-admin/faculty', icon: Users },
+        { label: 'Student Roster', path: '/dept-admin/students', icon: GraduationCap },
+        { label: 'Class Timetable', path: '/dept-admin/timetable', icon: Calendar },
+        { label: 'Profile & Settings', path: '/dept-admin/profile', icon: UserCheck },
+      ];
+    }
     if (portalType === 'teacher') {
       return [
         { label: 'Teacher Overview', path: '/teacher', icon: LayoutDashboard },
@@ -147,6 +158,8 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   const roleLabel =
     portalType === 'admin'
       ? 'Institutional Admin'
+      : portalType === 'dept-admin'
+      ? `${user?.departmentName || 'Department'} Admin`
       : portalType === 'teacher'
       ? 'Faculty Member'
       : 'Undergraduate Student';
@@ -327,7 +340,9 @@ export default function DashboardLayout({ portalType = 'admin' }) {
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Portal</span>
               <ChevronRight className="w-3.5 h-3.5" />
-              <span className="font-semibold text-foreground capitalize">{portalType}</span>
+              <span className="font-semibold text-foreground capitalize">
+                {portalType === 'dept-admin' ? `${user?.departmentCode || 'Dept'} Admin` : portalType}
+              </span>
             </div>
           </div>
 

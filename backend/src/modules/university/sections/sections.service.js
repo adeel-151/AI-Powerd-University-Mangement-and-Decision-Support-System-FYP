@@ -8,11 +8,11 @@ const AuditService = require('../../../services/audit.service');
 class SectionsService {
   static async listSections(queryParams) {
     const { page, limit, offset } = getPaginationParams(queryParams);
-    const { courseId, sessionId, teacherId, status, search } = queryParams;
+    const { departmentId, courseId, sessionId, teacherId, status, search } = queryParams;
 
     const [sections, totalCount] = await Promise.all([
-      SectionsRepository.listAll({ limit, offset, courseId, sessionId, teacherId, status, search }),
-      SectionsRepository.countAll({ courseId, sessionId, teacherId, status, search }),
+      SectionsRepository.listAll({ limit, offset, departmentId, courseId, sessionId, teacherId, status, search }),
+      SectionsRepository.countAll({ departmentId, courseId, sessionId, teacherId, status, search }),
     ]);
 
     const pagination = buildPaginationMeta(page, limit, totalCount);

@@ -27,6 +27,7 @@ const updateSectionSchema = Joi.object({
 const listSectionsQuerySchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(10),
+  departmentId: Joi.number().integer().positive().optional(),
   courseId: Joi.number().integer().positive().optional(),
   sessionId: Joi.number().integer().positive().optional(),
   teacherId: Joi.number().integer().positive().optional(),

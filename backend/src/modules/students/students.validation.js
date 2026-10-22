@@ -31,45 +31,74 @@ const createStudentSchema = Joi.object({
   phoneNumber: Joi.string()
     .trim()
     .pattern(/^(\+92|0)?3[0-9]{2}-?[0-9]{7}$/)
-    .required()
-    .messages({
-      'any.required': 'Student contact phone number is required',
-      'string.pattern.base': 'Phone number must be a valid mobile number (e.g., 0300-1234567 or +923001234567)',
+    .when('userId', {
+      is: Joi.exist(),
+      then: Joi.optional(),
+      otherwise: Joi.required().messages({
+        'any.required': 'Student contact phone number is required',
+        'string.pattern.base': 'Phone number must be a valid mobile number (e.g., 0300-1234567 or +923001234567)',
+      }),
     }),
 
   // Identity & Guardian Details
-  gender: Joi.string().valid('Male', 'Female', 'Other').required().messages({
-    'any.required': 'Gender is required',
-    'any.only': 'Gender must be Male, Female, or Other',
+  gender: Joi.string().valid('Male', 'Female', 'Other').when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional().default('Male'),
+    otherwise: Joi.required().messages({
+      'any.required': 'Gender is required',
+      'any.only': 'Gender must be Male, Female, or Other',
+    }),
   }),
-  dateOfBirth: Joi.date().iso().max('now').required().messages({
-    'any.required': 'Date of birth is required',
-    'date.max': 'Date of birth cannot be in the future',
+  dateOfBirth: Joi.date().iso().max('now').when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'Date of birth is required',
+      'date.max': 'Date of birth cannot be in the future',
+    }),
   }),
   cnic: Joi.string()
     .trim()
     .pattern(/^[0-9]{5}-?[0-9]{7}-?[0-9]{1}$/)
-    .required()
-    .messages({
-      'any.required': 'CNIC / B-Form number is required',
-      'string.pattern.base': 'CNIC must be 13 digits (e.g. 35201-1234567-1 or 3520112345671)',
+    .when('userId', {
+      is: Joi.exist(),
+      then: Joi.optional(),
+      otherwise: Joi.required().messages({
+        'any.required': 'CNIC / B-Form number is required',
+        'string.pattern.base': 'CNIC must be 13 digits (e.g. 35201-1234567-1 or 3520112345671)',
+      }),
     }),
-  fatherName: Joi.string().trim().min(2).max(100).required().messages({
-    'any.required': 'Father / Guardian name is required',
+  fatherName: Joi.string().trim().min(2).max(100).when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'Father / Guardian name is required',
+    }),
   }),
   guardianPhone: Joi.string()
     .trim()
     .pattern(/^(\+92|0)?3[0-9]{2}-?[0-9]{7}$/)
-    .required()
-    .messages({
-      'any.required': 'Guardian / Emergency contact phone is required',
-      'string.pattern.base': 'Guardian phone must be a valid mobile number (e.g., 0300-1234567)',
+    .when('userId', {
+      is: Joi.exist(),
+      then: Joi.optional(),
+      otherwise: Joi.required().messages({
+        'any.required': 'Guardian / Emergency contact phone is required',
+        'string.pattern.base': 'Guardian phone must be a valid mobile number (e.g., 0300-1234567)',
+      }),
     }),
-  address: Joi.string().trim().min(5).max(300).required().messages({
-    'any.required': 'Permanent residential address is required',
+  address: Joi.string().trim().min(5).max(300).when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'Permanent residential address is required',
+    }),
   }),
-  city: Joi.string().trim().min(2).max(100).required().messages({
-    'any.required': 'City is required',
+  city: Joi.string().trim().min(2).max(100).when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional(),
+    otherwise: Joi.required().messages({
+      'any.required': 'City is required',
+    }),
   }),
 
   // Academic Admission Details (Auto-generated if left blank or omitted)
@@ -83,8 +112,7 @@ const createStudentSchema = Joi.object({
     .valid('merit', 'self_finance', 'sports', 'reserved', 'international', 'transfer')
     .default('merit'),
   admissionDate: Joi.date().iso().default(() => new Date().toISOString().split('T')[0]),
-  currentSemester: Joi.number().integer().min(1).max(12).required().messages({
-    'any.required': 'Starting semester is required',
+  currentSemester: Joi.number().integer().min(1).max(12).default(1).messages({
     'number.min': 'Semester must be between 1 and 12',
     'number.max': 'Semester must be between 1 and 12',
   }),
@@ -106,21 +134,33 @@ const createStudentSchema = Joi.object({
   previousGpa: Joi.number().precision(2).min(1.0).max(4.0).when('currentSemester', {
     is: 1,
     then: Joi.number().allow(null, 0).optional(),
-    otherwise: Joi.number().min(1.0).max(4.0).required().messages({
-      'any.required': 'Previous term GPA is required for students enrolling in Semester 2 or higher',
-      'number.min': 'Previous GPA must be at least 1.00',
-      'number.max': 'Previous GPA cannot exceed 4.00',
+    otherwise: Joi.when('userId', {
+      is: Joi.exist(),
+      then: Joi.number().min(1.0).max(4.0).optional().default(3.00),
+      otherwise: Joi.number().min(1.0).max(4.0).required().messages({
+        'any.required': 'Previous term GPA is required for students enrolling in Semester 2 or higher',
+        'number.min': 'Previous GPA must be at least 1.00',
+        'number.max': 'Previous GPA cannot exceed 4.00',
+      }),
     }),
   }),
-  previousDegree: Joi.string().trim().max(100).required().messages({
-    'any.required': 'Prior qualification / degree (e.g., FSc Pre-Engineering, ICS, A-Levels, Diploma) is required',
+  previousDegree: Joi.string().trim().max(100).when('userId', {
+    is: Joi.exist(),
+    then: Joi.optional().default('HSSC / A-Levels'),
+    otherwise: Joi.required().messages({
+      'any.required': 'Prior qualification / degree (e.g., FSc Pre-Engineering, ICS, A-Levels, Diploma) is required',
+    }),
   }),
   previousMarksPercentage: Joi.number().precision(2).min(40.0).max(100.0).when('currentSemester', {
     is: 1,
-    then: Joi.number().required().messages({
-      'any.required': 'Prior intermediate / high school marks percentage is required for Semester 1 fresh enrollment',
-      'number.min': 'Intermediate percentage must be at least 40.0% for university eligibility',
-      'number.max': 'Percentage cannot exceed 100.0%',
+    then: Joi.when('userId', {
+      is: Joi.exist(),
+      then: Joi.number().optional().default(70.0),
+      otherwise: Joi.number().required().messages({
+        'any.required': 'Prior intermediate / high school marks percentage is required for Semester 1 fresh enrollment',
+        'number.min': 'Intermediate percentage must be at least 40.0% for university eligibility',
+        'number.max': 'Percentage cannot exceed 100.0%',
+      }),
     }),
     otherwise: Joi.number().optional().allow(null),
   }),

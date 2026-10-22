@@ -95,6 +95,14 @@ class DepartmentsService {
 
     return { message: 'Department deleted successfully.' };
   }
+
+  static async getDepartmentTelemetry(id) {
+    const telemetry = await DepartmentsRepository.getDepartmentTelemetry(id);
+    if (!telemetry) {
+      throw new NotFoundError('Department');
+    }
+    return telemetry;
+  }
 }
 
 module.exports = DepartmentsService;

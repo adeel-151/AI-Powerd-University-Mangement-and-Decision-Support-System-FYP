@@ -28,6 +28,11 @@ class DepartmentsController {
     const result = await DepartmentsService.deleteDepartment(req.params.id, req.user?.id, req);
     return ApiResponse.success(res, result, StatusCodes.OK);
   });
+
+  static getDepartmentTelemetry = asyncHandler(async (req, res) => {
+    const telemetry = await DepartmentsService.getDepartmentTelemetry(req.params.id);
+    return ApiResponse.success(res, telemetry, StatusCodes.OK);
+  });
 }
 
 module.exports = DepartmentsController;

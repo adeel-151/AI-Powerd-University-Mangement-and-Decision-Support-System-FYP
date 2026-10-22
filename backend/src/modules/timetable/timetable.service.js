@@ -226,6 +226,15 @@ class TimetableService {
 
   static async getWeeklySchedule(query, currentUser) {
     let studentId = query.studentId;
+    let departmentId = query.departmentId;
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      departmentId = currentUser.departmentId || departmentId;
+    }
 
     if (
       currentUser &&
@@ -246,6 +255,7 @@ class TimetableService {
       roomId: query.roomId,
       teacherId: query.teacherId,
       studentId,
+      departmentId,
     });
 
     // Group slots cleanly by day of week

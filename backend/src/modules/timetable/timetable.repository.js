@@ -270,7 +270,7 @@ class TimetableRepository {
     return result.rows[0] || null;
   }
 
-  static async getWeeklySchedule({ sectionId, roomId, teacherId, studentId }) {
+  static async getWeeklySchedule({ sectionId, roomId, teacherId, studentId, departmentId }) {
     let sql = `
       SELECT 
         ts.id,
@@ -313,6 +313,10 @@ class TimetableRepository {
     if (teacherId) {
       sql += ` AND sec.teacher_id = $${paramIndex++}`;
       params.push(teacherId);
+    }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
     }
 
     sql += ` ORDER BY 
