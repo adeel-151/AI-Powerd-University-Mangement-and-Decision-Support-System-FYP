@@ -205,23 +205,22 @@ export default function StudentAssessmentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner / Hero */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-indigo-500/20 p-6 sm:p-8 text-white shadow-xl">
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-80 h-80 rounded-full bg-primary/20 blur-3xl pointer-events-none" />
+      {/* Top Banner / Hero (Clean White / Theme-aware) */}
+      <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-card border border-border p-6 sm:p-8 text-foreground shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 font-mono">
                 Official Coursework & Submissions
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-muted-foreground">
                 • {assignmentsList[0]?.sessionName || 'Active Semester Session'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
               Academic Assessments & Assignments
             </h1>
-            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
               Track course deadlines, review grading rubrics, upload your coursework solutions, and inspect constructive teacher feedback.
             </p>
           </div>
@@ -230,7 +229,7 @@ export default function StudentAssessmentsPage() {
             <button
               onClick={() => refetch()}
               disabled={isLoading || isRefetching}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-semibold backdrop-blur-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-muted/80 dark:hover:bg-muted border border-border text-xs font-semibold text-foreground transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefetching ? 'animate-spin' : ''}`} />
               <span>Sync Assignments</span>
@@ -239,40 +238,40 @@ export default function StudentAssessmentsPage() {
         </div>
 
         {/* 4 Quick Stat Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-6 pt-6 border-t border-white/10">
-          <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-6 pt-6 border-t border-border">
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-muted/40 border border-border">
+            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
               <span>Total Coursework</span>
-              <BookOpen className="w-4 h-4 text-indigo-400" />
+              <BookOpen className="w-4 h-4 text-primary" />
             </div>
-            <div className="text-2xl font-bold font-mono">{stats.total}</div>
+            <div className="text-2xl font-bold font-mono text-foreground">{stats.total}</div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-amber-300 mb-1">
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+            <div className="flex items-center justify-between text-xs text-amber-600 dark:text-amber-400 mb-1">
               <span>Pending Submission</span>
-              <Clock className="w-4 h-4 text-amber-400" />
+              <Clock className="w-4 h-4 text-amber-500" />
             </div>
-            <div className="text-2xl font-bold font-mono text-amber-400">{stats.pending}</div>
+            <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{stats.pending}</div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-cyan-300 mb-1">
+          <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+            <div className="flex items-center justify-between text-xs text-cyan-600 dark:text-cyan-400 mb-1">
               <span>Submitted Work</span>
-              <FileCheck className="w-4 h-4 text-cyan-400" />
+              <FileCheck className="w-4 h-4 text-cyan-500" />
             </div>
-            <div className="text-2xl font-bold font-mono text-cyan-300">{stats.submitted}</div>
+            <div className="text-2xl font-bold font-mono text-cyan-600 dark:text-cyan-400">{stats.submitted}</div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-emerald-300 mb-1">
+          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+            <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 mb-1">
               <span>Graded & Scored</span>
-              <Award className="w-4 h-4 text-emerald-400" />
+              <Award className="w-4 h-4 text-emerald-500" />
             </div>
             <div className="flex items-baseline gap-1.5 font-mono">
-              <span className="text-2xl font-bold text-emerald-400">{stats.graded}</span>
+              <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stats.graded}</span>
               {stats.averageScore > 0 && (
-                <span className="text-xs text-emerald-300/80 font-sans">({stats.averageScore}% avg)</span>
+                <span className="text-xs text-emerald-600/80 dark:text-emerald-400/80 font-sans">({stats.averageScore}% avg)</span>
               )}
             </div>
           </div>
@@ -497,12 +496,12 @@ export default function StudentAssessmentsPage() {
       {/* Submission Modal */}
       {submissionModalOpen && activeAssignment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-slate-900 dark:text-slate-100">
             {/* Modal Header */}
-            <div className="p-5 border-b border-border bg-gradient-to-r from-primary/10 via-indigo-500/5 to-purple-500/10 flex items-start justify-between">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/20 text-primary">
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/10 text-primary border border-primary/20">
                     {activeAssignment.courseCode}
                   </span>
                   <span className="text-xs text-muted-foreground">Section {activeAssignment.sectionName}</span>
@@ -514,17 +513,17 @@ export default function StudentAssessmentsPage() {
               </div>
               <button
                 onClick={() => setSubmissionModalOpen(false)}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <form onSubmit={handleSubmitWork} className="p-5 space-y-4 overflow-y-auto dashboard-scrollbar flex-1">
+            <form onSubmit={handleSubmitWork} className="p-5 space-y-4 overflow-y-auto dashboard-scrollbar flex-1 bg-white dark:bg-slate-900">
               {/* Assignment Instructions */}
               {activeAssignment.description && (
-                <div className="p-3.5 rounded-xl bg-muted/40 border border-border/60 text-xs text-foreground/90 space-y-1">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-muted/40 border border-slate-200 dark:border-slate-800 text-xs text-foreground/90 space-y-1">
                   <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                     Instructor Instructions:
                   </span>
@@ -534,8 +533,8 @@ export default function StudentAssessmentsPage() {
 
               {/* Previously Submitted Banner */}
               {activeAssignment.isSubmitted && (
-                <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-xs text-cyan-400 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div className="p-3 rounded-xl bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/20 text-xs text-cyan-700 dark:text-cyan-400 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
                   <span>
                     You have already submitted this assignment on{' '}
                     {activeAssignment.mySubmittedAt ? new Date(activeAssignment.mySubmittedAt).toLocaleString() : 'record'}.
@@ -557,7 +556,7 @@ export default function StudentAssessmentsPage() {
                   onChange={(e) => setSubmissionText(e.target.value)}
                   placeholder="Type or paste your written answers, equations, or explanations here..."
                   rows={6}
-                  className="w-full p-3 text-xs sm:text-sm rounded-xl bg-background border border-border text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none resize-y dashboard-scrollbar"
+                  className="w-full p-3 text-xs sm:text-sm rounded-xl bg-white dark:bg-background border border-slate-200 dark:border-slate-800 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none resize-y dashboard-scrollbar"
                 />
               </div>
 
@@ -572,7 +571,7 @@ export default function StudentAssessmentsPage() {
                   value={attachmentUrl}
                   onChange={(e) => setAttachmentUrl(e.target.value)}
                   placeholder="https://github.com/... or https://drive.google.com/..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-background border border-border text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none font-mono"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-white dark:bg-background border border-slate-200 dark:border-slate-800 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none font-mono"
                 />
                 <p className="text-[10px] text-muted-foreground">
                   Provide a link to your Google Drive document, GitHub repository, Figma project, or cloud PDF file.
@@ -580,11 +579,11 @@ export default function StudentAssessmentsPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSubmissionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -614,11 +613,11 @@ export default function StudentAssessmentsPage() {
       {/* Teacher Feedback & Evaluation Modal */}
       {feedbackModalOpen && activeAssignment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="p-5 border-b border-border bg-gradient-to-r from-emerald-500/10 via-cyan-500/5 to-emerald-500/10 flex items-start justify-between">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-500">
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                     Graded Submission
                   </span>
                   <span className="text-xs text-muted-foreground">{activeAssignment.courseCode}</span>
@@ -627,18 +626,18 @@ export default function StudentAssessmentsPage() {
               </div>
               <button
                 onClick={() => setFeedbackModalOpen(false)}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 bg-white dark:bg-slate-900">
               {/* Score Display */}
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+              <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-between">
                 <div>
                   <span className="text-xs text-muted-foreground block">Awarded Marks:</span>
-                  <div className="text-2xl font-black font-mono text-emerald-500">
+                  <div className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-500">
                     {activeAssignment.myMarksObtained} <span className="text-xs text-muted-foreground font-sans">/ {activeAssignment.maxMarks}</span>
                   </div>
                 </div>
@@ -653,10 +652,10 @@ export default function StudentAssessmentsPage() {
               {/* Teacher Feedback Text */}
               <div className="space-y-1.5">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <MessageSquare className="w-4 h-4 text-emerald-400" />
+                  <MessageSquare className="w-4 h-4 text-emerald-500" />
                   <span>Instructor Evaluation & Comments:</span>
                 </span>
-                <div className="p-3.5 rounded-xl bg-muted/40 border border-border text-xs leading-relaxed text-foreground whitespace-pre-wrap">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-muted/40 border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-foreground whitespace-pre-wrap">
                   {activeAssignment.myFeedback || 'No written comments provided by the course instructor.'}
                 </div>
               </div>
@@ -665,7 +664,7 @@ export default function StudentAssessmentsPage() {
               {activeAssignment.mySubmissionText && (
                 <div className="space-y-1.5">
                   <span className="text-xs font-semibold text-foreground">Your Submitted Solution:</span>
-                  <div className="p-3 rounded-xl bg-background border border-border text-xs text-muted-foreground max-h-32 overflow-y-auto dashboard-scrollbar whitespace-pre-wrap">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-slate-800 text-xs text-muted-foreground max-h-32 overflow-y-auto dashboard-scrollbar whitespace-pre-wrap">
                     {activeAssignment.mySubmissionText}
                   </div>
                 </div>
@@ -673,7 +672,7 @@ export default function StudentAssessmentsPage() {
 
               {/* Attached link if any */}
               {activeAssignment.myAttachmentUrl && (
-                <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border text-xs">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-slate-800 text-xs">
                   <span className="text-muted-foreground truncate mr-2">Attached URL:</span>
                   <a
                     href={activeAssignment.myAttachmentUrl}

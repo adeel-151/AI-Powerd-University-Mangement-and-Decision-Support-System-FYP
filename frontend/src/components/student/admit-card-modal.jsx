@@ -73,29 +73,30 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       {/* Modal Dialog Shell */}
       <div
-        className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-100"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Modal Top Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center p-2 shadow-inner">
-              <BrandIcon theme="dark" className="w-full h-full" />
+            <div className="w-10 h-10 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center p-2 shadow-xs">
+              <BrandIcon theme="light" className="w-full h-full block dark:hidden" />
+              <BrandIcon theme="dark" className="w-full h-full hidden dark:block" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-white tracking-tight">
+                <h3 className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">
                   Official Examination Admit Card
                 </h3>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border border-emerald-500/20">
                   <ShieldCheck className="w-3 h-3" />
                   Verified Roll No Slip
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Fall 2026 End-Semester Examinations • Office of the Controller of Examinations
               </p>
             </div>
@@ -111,7 +112,7 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer border border-slate-700/60"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700/60"
             >
               <X className="w-4 h-4" />
             </button>
@@ -119,7 +120,7 @@ export default function AdmitCardModal({ isOpen, onClose, student }) {
         </div>
 
         {/* 2. Document Paper Canvas (Clean Crisp Solid White Background!) */}
-        <div className="p-4 sm:p-6 bg-slate-200/90 dark:bg-slate-950 overflow-y-auto">
+        <div className="p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-950 overflow-y-auto">
           {/* Printable White Paper Slip Container */}
           <div
             id="printable-admit-card-slip"

@@ -40,28 +40,28 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       {/* Modal Dialog Shell */}
       <div
-        className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-100"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Modal Top Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-primary/20 text-primary border border-primary/30 shadow-inner">
-              <CreditCard className="w-5 h-5 text-primary" />
+            <div className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
+              <CreditCard className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-white tracking-tight">
+                <h3 className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">
                   Official Smart Student ID Card
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   RFID Encrypted
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Institutional Identification & Turnstile Smart Access • Batch {batch}
               </p>
             </div>
@@ -70,13 +70,13 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
           {/* Action Buttons */}
           <div className="flex items-center gap-2 self-end sm:self-auto">
             {/* View Mode Switcher */}
-            <div className="hidden sm:flex items-center p-1 rounded-xl bg-slate-800 border border-slate-700 text-xs">
+            <div className="hidden sm:flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
               <button
                 onClick={() => setActiveSide('both')}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                   activeSide === 'both'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 Full (Both)
@@ -86,7 +86,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                   activeSide === 'front'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 Front
@@ -96,7 +96,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                   activeSide === 'back'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 Back
@@ -113,7 +113,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700/60"
               title="Close (Esc)"
             >
               <X className="w-5 h-5" />
@@ -122,12 +122,12 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
         </div>
 
         {/* 2. Modal Body (Preview Area) */}
-        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-950/50 space-y-6">
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-50 dark:bg-slate-950/50 space-y-6">
           {/* Helpful Instructions Banner */}
-          <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3 text-xs text-blue-200">
-            <Sparkles className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex items-start gap-3 text-xs text-blue-700 dark:text-blue-200">
+            <Sparkles className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <span className="font-bold text-white">Smart NFC / RFID Verification:</span>
+              <span className="font-bold text-blue-900 dark:text-white">Smart NFC / RFID Verification:</span>
               <p className="text-slate-300">
                 This digital card is recognized across all campus turnstiles, automated library kiosks, examination halls, and cafeteria POS checkouts. Click "Print Official Card" to generate a standard PVC-compliant printable version.
               </p>

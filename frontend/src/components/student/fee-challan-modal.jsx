@@ -75,29 +75,29 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       {/* Modal Dialog Container */}
       <div
-        className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-6xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-100"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-3xl w-full max-w-6xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Modal Top Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-teal-500/15 text-teal-400 border border-teal-500/30 shadow-inner">
-              <Landmark className="w-5 h-5 text-teal-400" />
+            <div className="p-2.5 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 shadow-xs">
+              <Landmark className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-white tracking-tight">
+                <h3 className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">
                   Official University Fee Challan
                 </h3>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border border-emerald-500/20">
                   <ShieldCheck className="w-3 h-3" />
                   Verified HEC Instrument
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Fall 2026 Semester • 3-Part Official Bank Tuition Voucher
               </p>
             </div>
@@ -113,7 +113,7 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer border border-slate-700/60"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700/60"
             >
               <X className="w-4 h-4" />
             </button>
@@ -121,15 +121,15 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
         </div>
 
         {/* 2. Controls & Fast Telemetry Banner */}
-        <div className="px-4 sm:px-6 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+        <div className="px-4 sm:px-6 py-2.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
           {/* View Mode Tabs */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-950 border border-slate-800">
+          <div className="flex items-center p-1 rounded-xl bg-slate-200/60 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <button
               onClick={() => setActiveTab('all')}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'all'
                   ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               3-Copy Overview
@@ -139,7 +139,7 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'bank'
                   ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               Bank Copy
@@ -149,7 +149,7 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'institute'
                   ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               Institute Copy
@@ -159,7 +159,7 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'student'
                   ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               Student Copy
@@ -168,31 +168,31 @@ export default function FeeChallanModal({ isOpen, onClose, student }) {
 
           {/* Quick Badges */}
           <div className="flex items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
-              <span className="text-slate-400">Challan:</span>
-              <strong className="text-white font-mono">{challanNo}</strong>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+              <span className="text-slate-500">Challan:</span>
+              <strong className="text-slate-900 dark:text-white font-mono">{challanNo}</strong>
               <button
                 onClick={handleCopyChallan}
-                className="hover:text-blue-400 transition-colors cursor-pointer ml-1"
+                className="hover:text-blue-600 transition-colors cursor-pointer ml-1"
                 title="Copy Challan"
               >
-                {hasCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {hasCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 font-semibold">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 font-semibold">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>Due: {dueDate}</span>
             </div>
 
-            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-bold">
+            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold">
               <span>Total: PKR {totalAmount.toLocaleString()}</span>
             </div>
           </div>
         </div>
 
         {/* 3. Document Paper Canvas (Clean Crisp Solid White Background!) */}
-        <div className="p-4 sm:p-6 bg-slate-200/90 dark:bg-slate-950 overflow-y-auto">
+        <div className="p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-950 overflow-y-auto">
           {/* Visible Document Grid (Screen View) */}
           <div
             className={`grid gap-4 ${
