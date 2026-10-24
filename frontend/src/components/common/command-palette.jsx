@@ -22,6 +22,9 @@ import {
   Command,
   X,
   UserCheck,
+  Layers,
+  GraduationCap,
+  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandIcon } from './brand-logo';
@@ -35,19 +38,20 @@ export default function CommandPalette({ isOpen, onClose }) {
   const { theme, toggleTheme } = useThemeStore();
 
   const userRoles = user?.roles || [];
-  const isAdmin = userRoles.includes('super_admin') || userRoles.includes('department_admin');
+  const isSuperAdmin = userRoles.includes('super_admin');
+  const isDeptAdmin = userRoles.includes('department_admin');
   const isTeacher = userRoles.includes('teacher');
   const isStudent = userRoles.includes('student');
 
   // Command Palette Items
   const allActions = [
-    // Navigation for Admin
+    // Navigation for Institutional Super Admin
     {
       id: 'admin-overview',
       title: 'Institutional Overview Dashboard',
       category: 'Admin Portal',
       icon: LayoutDashboard,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin'),
     },
     {
@@ -55,7 +59,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       title: 'Students Directory & Academic Summaries',
       category: 'Admin Portal',
       icon: Users,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin/students'),
     },
     {
@@ -63,7 +67,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       title: 'Faculty Directory & Onboarding',
       category: 'Admin Portal',
       icon: BookOpen,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin/teachers'),
     },
     {
@@ -71,7 +75,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       title: 'Academic Catalog & Course Structure',
       category: 'Admin Portal',
       icon: BookOpen,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin/academics'),
     },
     {
@@ -79,7 +83,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       title: 'Interactive Master Timetable Grid',
       category: 'Admin Portal',
       icon: Calendar,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin/timetable'),
     },
     {
@@ -87,7 +91,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       title: 'AI Decision Copilot & Risk Matrix',
       category: 'Admin Portal',
       icon: Sparkles,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin/ai-analytics'),
     },
     {
@@ -95,8 +99,74 @@ export default function CommandPalette({ isOpen, onClose }) {
       title: 'Dynamic Feature Flags & System Metrics',
       category: 'Admin Portal',
       icon: Settings,
-      roles: ['super_admin', 'department_admin'],
+      roles: ['super_admin'],
       action: () => navigate('/admin/system'),
+    },
+
+    // Navigation for Department Admin
+    {
+      id: 'dept-overview',
+      title: 'Department Overview & Faculty Workload',
+      category: 'Department Portal',
+      icon: LayoutDashboard,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin'),
+    },
+    {
+      id: 'dept-courses',
+      title: 'Department Curriculum & Courses',
+      category: 'Department Portal',
+      icon: BookOpen,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/courses'),
+    },
+    {
+      id: 'dept-sections',
+      title: 'Class Sections Allocation',
+      category: 'Department Portal',
+      icon: Layers,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/sections'),
+    },
+    {
+      id: 'dept-faculty',
+      title: 'Faculty Directory & Workload',
+      category: 'Department Portal',
+      icon: Users,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/faculty'),
+    },
+    {
+      id: 'dept-students',
+      title: 'Department Student Roster',
+      category: 'Department Portal',
+      icon: GraduationCap,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/students'),
+    },
+    {
+      id: 'dept-timetable',
+      title: 'Department Timetable Scheduling',
+      category: 'Department Portal',
+      icon: Calendar,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/timetable'),
+    },
+    {
+      id: 'dept-ai-analytics',
+      title: 'AI Decision Support & Risk Intelligence',
+      category: 'Department Portal',
+      icon: Sparkles,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/ai-analytics'),
+    },
+    {
+      id: 'dept-complaints',
+      title: 'Student Grievance & Resolution Desk',
+      category: 'Department Portal',
+      icon: HelpCircle,
+      roles: ['department_admin'],
+      action: () => navigate('/dept-admin/complaints'),
     },
 
     // Navigation for Teacher
@@ -201,6 +271,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       action: () => {
         if (isStudent) navigate('/student/profile');
         else if (isTeacher) navigate('/teacher/profile');
+        else if (isDeptAdmin) navigate('/dept-admin/profile');
         else navigate('/admin/profile');
       },
     },

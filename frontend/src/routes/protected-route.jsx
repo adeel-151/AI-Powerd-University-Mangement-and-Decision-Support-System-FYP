@@ -29,8 +29,11 @@ export function ProtectedRoute({ children, allowedRoles = [] }) {
 
     if (!hasPermission) {
       // Redirect to their default authorized portal
-      if (userRoles.includes('super_admin') || userRoles.includes('department_admin')) {
+      if (userRoles.includes('super_admin')) {
         return <Navigate to="/admin" replace />;
+      }
+      if (userRoles.includes('department_admin')) {
+        return <Navigate to="/dept-admin" replace />;
       }
       if (userRoles.includes('teacher')) {
         return <Navigate to="/teacher" replace />;

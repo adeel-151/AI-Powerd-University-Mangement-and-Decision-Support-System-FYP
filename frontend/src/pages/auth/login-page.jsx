@@ -42,8 +42,10 @@ export default function LoginPage() {
 
       // Redirect according to primary role
       const roles = user.roles || [];
-      if (roles.includes('super_admin') || roles.includes('department_admin')) {
+      if (roles.includes('super_admin')) {
         navigate('/admin');
+      } else if (roles.includes('department_admin')) {
+        navigate('/dept-admin');
       } else if (roles.includes('teacher')) {
         navigate('/teacher');
       } else if (roles.includes('student')) {
