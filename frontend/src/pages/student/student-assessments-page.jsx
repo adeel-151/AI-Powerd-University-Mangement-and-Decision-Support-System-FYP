@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
+import { toast } from 'sonner';
 import {
   FileText,
   CheckCircle2,
@@ -16,473 +17,333 @@ import {
   Calendar,
   Award,
   ChevronRight,
+  ChevronLeft,
   MessageSquare,
   Sparkles,
   RefreshCw,
   X,
   Check,
   Paperclip,
-  FileCheck
+  FileCheck,
+  BrainCircuit,
+  HelpCircle,
+  Flag,
+  Loader2,
+  CheckSquare,
 } from 'lucide-react';
-import { toast } from 'sonner';
 
 export default function StudentAssessmentsPage() {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'submitted' | 'graded' | 'past_due'
+  const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'quiz' | 'assignment'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'submitted' | 'graded'
   const [selectedCourse, setSelectedCourse] = useState('all');
 
-  // Modal States
-  const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
-  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  // Interactive Live Quiz Modal State
+  const [activeQuizSession, setActiveQuizSession] = useState(null); // { assessment, attempt, questions }
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [selectedAnswers, setSelectedAnswers] = useState({}); // { [questionId]: selectedOption }
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
+
+  // Result Review Modal State
+  const [resultModalData, setResultModalData] = useState(null);
+
+  // Assignment Submission Modal State
   const [activeAssignment, setActiveAssignment] = useState(null);
+  const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
   const [submissionText, setSubmissionText] = useState('');
   const [attachmentUrl, setAttachmentUrl] = useState('');
 
-  // 1. Fetch Assignments for the authenticated student
+  // 1. Fetch Published Assessments for Student's Enrolled Sections
   const {
-    data: assignmentsData,
-    isLoading,
-    isRefetching,
-    refetch,
+    data: assessmentsData = [],
+    isLoading: isLoadingAssessments,
+    refetch: refetchAssessments,
   } = useQuery({
-    queryKey: ['student-assignments'],
+    queryKey: ['student-assessments-all'],
     queryFn: async () => {
-      const res = await api.get('/assignments?limit=100');
-      const list = Array.isArray(res?.data) ? res.data : (res?.data?.data || res || []);
-      return list;
+      const res = await api.get('/assessments?status=published&limit=100');
+      const raw = res.data?.data || res.data || res;
+      return Array.isArray(raw?.assessments) ? raw.assessments : Array.isArray(raw) ? raw : [];
     },
   });
 
-  const assignmentsList = useMemo(() => assignmentsData || [], [assignmentsData]);
+  const assessmentsList = useMemo(() => assessmentsData || [], [assessmentsData]);
 
   // Extract unique courses for filtering dropdown
   const uniqueCourses = useMemo(() => {
     const map = new Map();
-    assignmentsList.forEach((a) => {
+    assessmentsList.forEach((a) => {
       if (a.courseCode && !map.has(a.courseCode)) {
         map.set(a.courseCode, a.courseTitle || a.courseCode);
       }
     });
     return Array.from(map.entries()).map(([code, title]) => ({ code, title }));
-  }, [assignmentsList]);
+  }, [assessmentsList]);
 
-  // Quick Stats
-  const stats = useMemo(() => {
-    let total = assignmentsList.length;
-    let pending = 0;
-    let submitted = 0;
-    let graded = 0;
-    let totalMarksEarned = 0;
-    let totalMaxMarks = 0;
-
-    assignmentsList.forEach((a) => {
-      if (a.mySubmissionStatus === 'graded') {
-        graded++;
-        submitted++;
-        totalMarksEarned += Number(a.myMarksObtained || 0);
-        totalMaxMarks += Number(a.maxMarks || 100);
-      } else if (a.isSubmitted || a.mySubmissionStatus === 'submitted' || a.mySubmissionStatus === 'late' || a.mySubmissionStatus === 'resubmitted') {
-        submitted++;
-      } else {
-        pending++;
-      }
-    });
-
-    const averageScore = totalMaxMarks > 0 ? Math.round((totalMarksEarned / totalMaxMarks) * 100) : 0;
-
-    return { total, pending, submitted, graded, averageScore };
-  }, [assignmentsList]);
-
-  // Filtered List
-  const filteredAssignments = useMemo(() => {
-    return assignmentsList.filter((item) => {
-      // 1. Status Filter
-      if (statusFilter === 'pending') {
-        if (item.isSubmitted || item.mySubmissionStatus) return false;
-      } else if (statusFilter === 'submitted') {
-        if (!item.isSubmitted && !item.mySubmissionStatus) return false;
-        if (item.mySubmissionStatus === 'graded') return false;
-      } else if (statusFilter === 'graded') {
-        if (item.mySubmissionStatus !== 'graded') return false;
-      } else if (statusFilter === 'past_due') {
-        if (!item.isPastDue) return false;
-      }
-
-      // 2. Course Filter
-      if (selectedCourse !== 'all' && item.courseCode !== selectedCourse) {
-        return false;
-      }
-
-      // 3. Search query
+  // Filtered Assessments List
+  const filteredAssessments = useMemo(() => {
+    return assessmentsList.filter((item) => {
+      if (typeFilter !== 'all' && item.assessmentType !== typeFilter) return false;
+      if (selectedCourse !== 'all' && item.courseCode !== selectedCourse) return false;
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchTitle = item.title?.toLowerCase().includes(query);
-        const matchCourse = item.courseCode?.toLowerCase().includes(query) || item.courseTitle?.toLowerCase().includes(query);
-        const matchTeacher = item.teacherName?.toLowerCase().includes(query);
-        if (!matchTitle && !matchCourse && !matchTeacher) return false;
+        const q = searchQuery.toLowerCase();
+        const matchTitle = (item.title || '').toLowerCase().includes(q);
+        const matchCourse = (item.courseCode || '').toLowerCase().includes(q);
+        const matchTopic = (item.topic || '').toLowerCase().includes(q);
+        if (!matchTitle && !matchCourse && !matchTopic) return false;
       }
-
       return true;
     });
-  }, [assignmentsList, statusFilter, selectedCourse, searchQuery]);
+  }, [assessmentsList, typeFilter, selectedCourse, searchQuery]);
 
-  // Submission Mutation
-  const submitWorkMutation = useMutation({
-    mutationFn: async ({ assignmentId, text, url }) => {
-      return api.post('/submissions', {
-        assignmentId,
-        submissionText: text || undefined,
-        attachmentUrl: url || undefined,
+  // ==========================================
+  // Live Quiz Countdown Timer Engine
+  // ==========================================
+  useEffect(() => {
+    if (!activeQuizSession?.attempt?.expiresAt) return;
+
+    const expiryTime = new Date(activeQuizSession.attempt.expiresAt).getTime();
+
+    const interval = setInterval(() => {
+      const now = Date.now();
+      const diffSecs = Math.max(0, Math.floor((expiryTime - now) / 1000));
+      setRemainingSeconds(diffSecs);
+
+      // Auto-submit when time reaches zero!
+      if (diffSecs <= 0) {
+        clearInterval(interval);
+        handleFinalSubmitQuiz(true);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeQuizSession]);
+
+  // Start / Resume Quiz Attempt
+  const handleStartQuiz = async (assessment) => {
+    try {
+      const res = await api.post(`/assessments/${assessment.id}/attempt/start`);
+      const data = res.data?.data || res.data;
+
+      setActiveQuizSession({
+        assessment,
+        attempt: data.attempt,
+        questions: data.questions || [],
+      });
+      setCurrentQuestionIndex(0);
+      setSelectedAnswers({});
+      toast.success(data.isResumed ? 'Resumed active quiz attempt!' : 'Quiz attempt started! Good luck.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to start quiz attempt');
+    }
+  };
+
+  // Option Click & Background Autosave
+  const handleSelectOption = (questionId, option) => {
+    setSelectedAnswers((prev) => ({
+      ...prev,
+      [questionId]: option,
+    }));
+
+    // Debounced autosave to server
+    api.post(`/assessments/${activeQuizSession.assessment.id}/attempt/save`, {
+      answers: [{ assessmentQuestionId: questionId, selectedOption: option }],
+    }).catch(() => {});
+  };
+
+  // Final Quiz Submission
+  const handleFinalSubmitQuiz = async (isAutoSubmit = false) => {
+    if (isSubmittingQuiz) return;
+    setIsSubmittingQuiz(true);
+
+    try {
+      const answersPayload = Object.keys(selectedAnswers).map((qId) => ({
+        assessmentQuestionId: Number(qId),
+        selectedOption: selectedAnswers[qId],
+      }));
+
+      const res = await api.post(`/assessments/${activeQuizSession.assessment.id}/attempt/submit`, {
+        answers: answersPayload,
+      });
+      const finalized = res.data?.data || res.data;
+
+      toast.success(
+        isAutoSubmit
+          ? 'Time expired! Your quiz was automatically submitted and graded.'
+          : 'Quiz submitted and auto-graded successfully!'
+      );
+
+      // Fetch results
+      try {
+        const resultRes = await api.get(`/assessments/attempts/${activeQuizSession.attempt.id}/result`);
+        setResultModalData(resultRes.data?.data || resultRes.data);
+      } catch {
+        setResultModalData(finalized);
+      }
+
+      setActiveQuizSession(null);
+      queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to submit quiz');
+    } finally {
+      setIsSubmittingQuiz(false);
+    }
+  };
+
+  // Submit Assignment Mutation
+  const submitAssignmentMutation = useMutation({
+    mutationFn: async () => {
+      if (!activeAssignment) return;
+      return api.post(`/submissions`, {
+        assignmentId: activeAssignment.id,
+        submissionText: submissionText.trim() || null,
+        attachmentUrl: attachmentUrl.trim() || null,
       });
     },
     onSuccess: () => {
-      toast.success('Assignment coursework submitted successfully!');
-      queryClient.invalidateQueries({ queryKey: ['student-assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['student-active-assignments'] });
+      toast.success('Assignment submitted successfully!');
       setSubmissionModalOpen(false);
       setSubmissionText('');
       setAttachmentUrl('');
+      queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
     },
     onError: (err) => {
-      const msg = err.response?.data?.message || err.message || 'Failed to submit assignment';
-      toast.error(msg);
+      toast.error(err.response?.data?.message || err.message || 'Failed to submit assignment');
     },
   });
 
-  const handleOpenSubmitModal = (assignment) => {
-    setActiveAssignment(assignment);
-    setSubmissionText(assignment.mySubmissionText || '');
-    setAttachmentUrl(assignment.myAttachmentUrl || '');
-    setSubmissionModalOpen(true);
-  };
-
-  const handleOpenFeedbackModal = (assignment) => {
-    setActiveAssignment(assignment);
-    setFeedbackModalOpen(true);
-  };
-
-  const handleSubmitWork = (e) => {
-    e.preventDefault();
-    if (!submissionText.trim() && !attachmentUrl.trim()) {
-      toast.error('Please provide your solution text or an attachment link URL.');
-      return;
-    }
-    submitWorkMutation.mutate({
-      assignmentId: activeAssignment.id,
-      text: submissionText.trim(),
-      url: attachmentUrl.trim(),
-    });
-  };
-
-  const formatDueDate = (dateStr) => {
-    if (!dateStr) return 'No deadline';
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffHours = (date - now) / (1000 * 60 * 60);
-
-    const formatted = date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    if (diffHours < 0) {
-      return { text: `Closed (${formatted})`, isLate: true };
-    }
-    if (diffHours <= 24) {
-      return { text: `Due Today at ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, isUrgent: true };
-    }
-    if (diffHours <= 48) {
-      return { text: `Due Tomorrow`, isUpcoming: true };
-    }
-    return { text: formatted, isNormal: true };
-  };
-
   return (
     <div className="space-y-6">
-      {/* Top Banner / Hero (Clean White / Theme-aware) */}
-      <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-card border border-border p-6 sm:p-8 text-foreground shadow-sm">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 font-mono">
-                Official Coursework & Submissions
-              </span>
-              <span className="text-xs text-muted-foreground">
-                • {assignmentsList[0]?.sessionName || 'Active Semester Session'}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              Academic Assessments & Assignments
-            </h1>
-            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
-              Track course deadlines, review grading rubrics, upload your coursework solutions, and inspect constructive teacher feedback.
-            </p>
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
+              <BrainCircuit className="w-3.5 h-3.5" />
+              Student Assessment Portal
+            </span>
+            <span className="text-xs text-muted-foreground">
+              Enrolled Student: <span className="font-bold text-foreground">{user?.firstName} {user?.lastName}</span>
+            </span>
           </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => refetch()}
-              disabled={isLoading || isRefetching}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-muted/80 dark:hover:bg-muted border border-border text-xs font-semibold text-foreground transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefetching ? 'animate-spin' : ''}`} />
-              <span>Sync Assignments</span>
-            </button>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            My Quizzes & Coursework Assessments
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Take timed online quizzes with automatic grading, submit assignments, and review feedback.
+          </p>
         </div>
 
-        {/* 4 Quick Stat Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-6 pt-6 border-t border-border">
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-muted/40 border border-border">
-            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-              <span>Total Coursework</span>
-              <BookOpen className="w-4 h-4 text-primary" />
-            </div>
-            <div className="text-2xl font-bold font-mono text-foreground">{stats.total}</div>
-          </div>
+        {/* Filters */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+          >
+            <option value="all">All Types</option>
+            <option value="quiz">Online Quizzes</option>
+            <option value="assignment">Assignments</option>
+          </select>
 
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
-            <div className="flex items-center justify-between text-xs text-amber-600 dark:text-amber-400 mb-1">
-              <span>Pending Submission</span>
-              <Clock className="w-4 h-4 text-amber-500" />
-            </div>
-            <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{stats.pending}</div>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
-            <div className="flex items-center justify-between text-xs text-cyan-600 dark:text-cyan-400 mb-1">
-              <span>Submitted Work</span>
-              <FileCheck className="w-4 h-4 text-cyan-500" />
-            </div>
-            <div className="text-2xl font-bold font-mono text-cyan-600 dark:text-cyan-400">{stats.submitted}</div>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-            <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 mb-1">
-              <span>Graded & Scored</span>
-              <Award className="w-4 h-4 text-emerald-500" />
-            </div>
-            <div className="flex items-baseline gap-1.5 font-mono">
-              <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stats.graded}</span>
-              {stats.averageScore > 0 && (
-                <span className="text-xs text-emerald-600/80 dark:text-emerald-400/80 font-sans">({stats.averageScore}% avg)</span>
-              )}
-            </div>
-          </div>
+          <select
+            value={selectedCourse}
+            onChange={(e) => setSelectedCourse(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+          >
+            <option value="all">All Courses</option>
+            {uniqueCourses.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-4 rounded-2xl bg-card border border-border shadow-sm">
-        {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 md:pb-0">
-          {[
-            { id: 'all', label: 'All Tasks' },
-            { id: 'pending', label: 'Pending Due' },
-            { id: 'submitted', label: 'Submitted' },
-            { id: 'graded', label: 'Graded' },
-            { id: 'past_due', label: 'Past Due' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                statusFilter === tab.id
-                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* Assessments Grid */}
+      {isLoadingAssessments ? (
+        <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          <p className="text-sm text-muted-foreground">Loading active assessments...</p>
         </div>
-
-        {/* Course Filter Dropdown & Search */}
-        <div className="flex items-center gap-2">
-          {uniqueCourses.length > 0 && (
-            <select
-              value={selectedCourse}
-              onChange={(e) => setSelectedCourse(e.target.value)}
-              className="bg-background border border-border rounded-xl px-3 py-1.5 text-xs text-foreground focus:ring-2 focus:ring-primary/20 outline-none cursor-pointer"
-            >
-              <option value="all">All Enrolled Courses</option>
-              {uniqueCourses.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} · {c.title}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <div className="relative flex-1 sm:w-60">
-            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search assignment or instructor..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-background border border-border text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Main List of Assignments */}
-      {isLoading ? (
-        <div className="flex flex-col items-center justify-center p-16 rounded-2xl bg-card border border-border">
-          <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3" />
-          <p className="text-xs text-muted-foreground font-medium">Loading your enrolled course assessments...</p>
-        </div>
-      ) : filteredAssignments.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-16 rounded-2xl bg-card border border-border text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground">
-            <FileText className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-foreground">No Assignments Found</h3>
-            <p className="text-xs text-muted-foreground max-w-sm mt-1">
-              {searchQuery || statusFilter !== 'all' || selectedCourse !== 'all'
-                ? 'No coursework matches your active filters. Try clearing the search or filters.'
-                : 'There are currently no assignments published for your enrolled courses.'}
-            </p>
-          </div>
-          {(searchQuery || statusFilter !== 'all' || selectedCourse !== 'all') && (
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setStatusFilter('all');
-                setSelectedCourse('all');
-              }}
-              className="px-3.5 py-1.5 rounded-xl bg-muted text-foreground text-xs font-semibold hover:bg-muted/80 transition-colors cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          )}
+      ) : filteredAssessments.length === 0 ? (
+        <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
+          No published assessments found for your enrolled courses.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredAssignments.map((assignment) => {
-            const dueInfo = formatDueDate(assignment.dueDate);
-            const isGraded = assignment.mySubmissionStatus === 'graded';
-            const isSubmitted = assignment.isSubmitted || assignment.mySubmissionStatus === 'submitted' || assignment.mySubmissionStatus === 'late' || assignment.mySubmissionStatus === 'resubmitted';
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredAssessments.map((a) => {
+            const isQuiz = a.assessmentType === 'quiz';
+            const isDue = new Date(a.dueDate) < new Date();
 
             return (
               <div
-                key={assignment.id}
-                className="group relative flex flex-col justify-between p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-lg transition-all duration-300"
+                key={a.id}
+                className="glass-card p-5 rounded-2xl border border-border hover:border-primary/40 transition-all space-y-4 flex flex-col justify-between"
               >
-                <div>
-                  {/* Card Header: Course Code & Status Badge */}
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold font-mono bg-primary/10 text-primary border border-primary/20">
-                        {assignment.courseCode}
-                      </span>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Sec {assignment.sectionName || 'A'}
-                      </span>
-                    </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      isQuiz
+                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                        : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                    }`}>
+                      {a.assessmentType}
+                    </span>
 
-                    {/* Status Pill */}
-                    {isGraded ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-mono">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Graded: {assignment.myMarksObtained} / {assignment.maxMarks}
-                      </span>
-                    ) : isSubmitted ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-mono">
-                        <Check className="w-3.5 h-3.5" />
-                        Submitted ({assignment.mySubmissionStatus})
-                      </span>
-                    ) : assignment.isPastDue ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        Past Due
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                        <Clock className="w-3.5 h-3.5 animate-pulse" />
-                        Pending Due
-                      </span>
-                    )}
+                    <span className="text-[11px] font-mono font-bold text-primary">
+                      {a.courseCode}
+                    </span>
                   </div>
 
-                  {/* Title & Course Title */}
-                  <h3 className="text-base font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1 mb-1">
-                    {assignment.title}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mb-3 truncate">
-                    {assignment.courseTitle} • Instructor: {assignment.teacherName || 'Faculty'}
-                  </p>
-
-                  {/* Description preview */}
-                  {assignment.description && (
-                    <p className="text-xs text-muted-foreground/90 line-clamp-2 leading-relaxed mb-4 bg-muted/30 p-2.5 rounded-xl border border-border/40">
-                      {assignment.description}
-                    </p>
-                  )}
+                  <h3 className="font-extrabold text-base text-foreground line-clamp-1">{a.title}</h3>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{a.topic || a.description || 'Curriculum Assessment'}</p>
                 </div>
 
-                {/* Footer Metadata & Action Buttons */}
-                <div className="pt-3 border-t border-border/60 mt-2 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                      <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span className={dueInfo.isLate ? 'text-rose-400' : dueInfo.isUrgent ? 'text-amber-400 font-semibold' : ''}>
-                        {dueInfo.text}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1 font-mono text-[11px] font-semibold text-foreground/80">
-                      <Award className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>{assignment.maxMarks} Marks</span>
-                    </div>
+                <div className="space-y-3 pt-2 border-t border-border/60 text-xs">
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span className="flex items-center gap-1 font-mono">
+                      <Clock className="w-3.5 h-3.5" />
+                      {a.durationMinutes ? `${a.durationMinutes} Mins` : 'Untimed'}
+                    </span>
+                    <span className="font-mono font-bold text-foreground">{a.totalMarks} Marks</span>
+                    <span>{a.questionsCount || 0} Questions</span>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex items-center gap-2 pt-1">
-                    {assignment.attachmentUrl && (
-                      <a
-                        href={assignment.attachmentUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                        title="Open instructor attachment"
-                      >
-                        <Paperclip className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Brief</span>
-                      </a>
-                    )}
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>Deadline:</span>
+                    <span className={`font-mono font-bold ${isDue ? 'text-rose-500' : 'text-foreground'}`}>
+                      {new Date(a.dueDate).toLocaleDateString()}
+                    </span>
+                  </div>
 
-                    {isGraded ? (
+                  {/* Actions */}
+                  <div className="pt-1">
+                    {isQuiz ? (
                       <button
-                        onClick={() => handleOpenFeedbackModal(assignment)}
-                        className="flex-1 py-1.5 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        type="button"
+                        onClick={() => handleStartQuiz(a)}
+                        className="w-full py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Review Score & Feedback</span>
-                      </button>
-                    ) : isSubmitted ? (
-                      <button
-                        onClick={() => handleOpenSubmitModal(assignment)}
-                        className="flex-1 py-1.5 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <FileCheck className="w-3.5 h-3.5" />
-                        <span>View / Resubmit Solution</span>
+                        <Clock className="w-4 h-4" />
+                        <span>Start Online Quiz</span>
                       </button>
                     ) : (
                       <button
-                        onClick={() => handleOpenSubmitModal(assignment)}
-                        className="flex-1 py-1.5 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm shadow-primary/25 transition-all cursor-pointer"
+                        type="button"
+                        onClick={() => {
+                          setActiveAssignment(a);
+                          setSubmissionModalOpen(true);
+                        }}
+                        className="w-full py-2 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Submit Solution</span>
+                        <UploadCloud className="w-4 h-4" />
+                        <span>Submit Assignment</span>
                       </button>
                     )}
                   </div>
@@ -493,207 +354,348 @@ export default function StudentAssessmentsPage() {
         </div>
       )}
 
-      {/* Submission Modal */}
-      {submissionModalOpen && activeAssignment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-slate-900 dark:text-slate-100">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex items-start justify-between">
+      {/* =========================================================================
+          MODAL: INTERACTIVE LIVE ONLINE QUIZ TAKING ENVIRONMENT
+      ========================================================================= */}
+      {activeQuizSession && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Top Bar: Title, Questions Counter, Live Synchronized Timer */}
+            <div className="p-4 border-b border-border bg-muted/40 flex items-center justify-between flex-wrap gap-3">
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/10 text-primary border border-primary/20">
-                    {activeAssignment.courseCode}
-                  </span>
-                  <span className="text-xs text-muted-foreground">Section {activeAssignment.sectionName}</span>
-                </div>
-                <h3 className="text-base font-bold text-foreground">{activeAssignment.title}</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Max: {activeAssignment.maxMarks} Marks • Due: {new Date(activeAssignment.dueDate).toLocaleString()}
-                </p>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                  [{activeQuizSession.assessment.courseCode}] Official Quiz Session
+                </span>
+                <h2 className="text-sm sm:text-base font-extrabold text-foreground">
+                  {activeQuizSession.assessment.title}
+                </h2>
               </div>
-              <button
-                onClick={() => setSubmissionModalOpen(false)}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              {/* Countdown Timer Banner */}
+              <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono font-extrabold text-sm ${
+                remainingSeconds < 120
+                  ? 'bg-rose-500/10 text-rose-600 border-rose-500/30 animate-pulse'
+                  : 'bg-primary/10 text-primary border-primary/20'
+              }`}>
+                <Clock className="w-4 h-4" />
+                <span>
+                  {Math.floor(remainingSeconds / 60)
+                    .toString()
+                    .padStart(2, '0')}
+                  :
+                  {(remainingSeconds % 60).toString().padStart(2, '0')}
+                </span>
+                <span className="text-[10px] font-normal uppercase text-muted-foreground">remaining</span>
+              </div>
             </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleSubmitWork} className="p-5 space-y-4 overflow-y-auto dashboard-scrollbar flex-1 bg-white dark:bg-slate-900">
-              {/* Assignment Instructions */}
-              {activeAssignment.description && (
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-muted/40 border border-slate-200 dark:border-slate-800 text-xs text-foreground/90 space-y-1">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
-                    Instructor Instructions:
-                  </span>
-                  <p className="whitespace-pre-wrap leading-relaxed">{activeAssignment.description}</p>
-                </div>
-              )}
+            {/* Quiz Body: Question Canvas + Question Palette */}
+            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
+              {/* Question Canvas (Left 3 columns) */}
+              <div className="md:col-span-3 space-y-5">
+                {activeQuizSession.questions.length > 0 && (() => {
+                  const currentQ = activeQuizSession.questions[currentQuestionIndex];
+                  const selected = selectedAnswers[currentQ.id];
 
-              {/* Previously Submitted Banner */}
-              {activeAssignment.isSubmitted && (
-                <div className="p-3 rounded-xl bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/20 text-xs text-cyan-700 dark:text-cyan-400 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
-                  <span>
-                    You have already submitted this assignment on{' '}
-                    {activeAssignment.mySubmittedAt ? new Date(activeAssignment.mySubmittedAt).toLocaleString() : 'record'}.
-                    Submitting again will update your submission.
-                  </span>
-                </div>
-              )}
+                  return (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-muted-foreground">
+                          Question {currentQuestionIndex + 1} of {activeQuizSession.questions.length}
+                        </span>
+                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                          {currentQ.marks || 1} Mark(s)
+                        </span>
+                      </div>
 
-              {/* Solution Text Content */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>Solution Text / Written Answer</span>
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    {submissionText.length} characters
-                  </span>
-                </label>
-                <textarea
-                  value={submissionText}
-                  onChange={(e) => setSubmissionText(e.target.value)}
-                  placeholder="Type or paste your written answers, equations, or explanations here..."
-                  rows={6}
-                  className="w-full p-3 text-xs sm:text-sm rounded-xl bg-white dark:bg-background border border-slate-200 dark:border-slate-800 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none resize-y dashboard-scrollbar"
-                />
-              </div>
+                      {/* Question Statement */}
+                      <div className="p-4 rounded-xl bg-muted/30 border border-border/80 text-sm font-bold text-foreground leading-relaxed whitespace-pre-line">
+                        {currentQ.questionText}
+                      </div>
 
-              {/* Attachment URL / Evidence Link */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <ExternalLink className="w-3.5 h-3.5 text-primary" />
-                  <span>External Attachment / Cloud URL (Optional)</span>
-                </label>
-                <input
-                  type="url"
-                  value={attachmentUrl}
-                  onChange={(e) => setAttachmentUrl(e.target.value)}
-                  placeholder="https://github.com/... or https://drive.google.com/..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-white dark:bg-background border border-slate-200 dark:border-slate-800 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 outline-none font-mono"
-                />
-                <p className="text-[10px] text-muted-foreground">
-                  Provide a link to your Google Drive document, GitHub repository, Figma project, or cloud PDF file.
-                </p>
-              </div>
+                      {/* Options Radio List */}
+                      <div className="space-y-2.5">
+                        {(currentQ.options || []).map((opt, oIdx) => {
+                          const isChecked = selected === opt;
+                          return (
+                            <label
+                              key={oIdx}
+                              onClick={() => handleSelectOption(currentQ.id, opt)}
+                              className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-all ${
+                                isChecked
+                                  ? 'bg-primary/10 border-primary text-foreground ring-1 ring-primary/40'
+                                  : 'bg-background border-border hover:bg-muted/40 text-foreground'
+                              }`}
+                            >
+                              <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                                isChecked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'
+                              }`}>
+                                {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                              </div>
+                              <span className="leading-snug">{opt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
-              {/* Action Buttons */}
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSubmissionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitWorkMutation.isPending}
-                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/25 hover:bg-primary/90 disabled:opacity-50 transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  {submitWorkMutation.isPending ? (
-                    <>
-                      <div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                      <span>Submitting...</span>
-                    </>
+                {/* Bottom Navigation Buttons */}
+                <div className="flex items-center justify-between pt-4 border-t border-border">
+                  <button
+                    type="button"
+                    disabled={currentQuestionIndex === 0}
+                    onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
+                    className="px-3.5 py-2 rounded-xl border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Previous Question</span>
+                  </button>
+
+                  {currentQuestionIndex < activeQuizSession.questions.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setCurrentQuestionIndex((prev) => Math.min(activeQuizSession.questions.length - 1, prev + 1))}
+                      className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    >
+                      <span>Next Question</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
                   ) : (
-                    <>
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{activeAssignment.isSubmitted ? 'Update Submission' : 'Submit Coursework'}</span>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => handleFinalSubmitQuiz(false)}
+                      disabled={isSubmittingQuiz}
+                      className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                    >
+                      {isSubmittingQuiz ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                      <span>Review & Submit Quiz</span>
+                    </button>
                   )}
-                </button>
+                </div>
               </div>
-            </form>
+
+              {/* Question Navigator Palette (Right column) */}
+              <div className="space-y-4 border-l border-border/80 pl-4 hidden md:block">
+                <div>
+                  <h4 className="text-xs font-bold text-foreground">Question Navigator</h4>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Jump directly to any item:</p>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {activeQuizSession.questions.map((q, idx) => {
+                    const isAnswered = Boolean(selectedAnswers[q.id]);
+                    const isCurrent = currentQuestionIndex === idx;
+
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setCurrentQuestionIndex(idx)}
+                        className={`h-8 rounded-lg text-xs font-mono font-bold flex items-center justify-center transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'bg-primary text-primary-foreground ring-2 ring-primary/40'
+                            : isAnswered
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded bg-emerald-500/20 border border-emerald-500/40" />
+                    <span>Answered ({Object.keys(selectedAnswers).length})</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded bg-muted" />
+                    <span>Remaining ({activeQuizSession.questions.length - Object.keys(selectedAnswers).length})</span>
+                  </div>
+                </div>
+
+                <div className="pt-4">
+                  <button
+                    type="button"
+                    onClick={() => handleFinalSubmitQuiz(false)}
+                    disabled={isSubmittingQuiz}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Submit Quiz Now</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Teacher Feedback & Evaluation Modal */}
-      {feedbackModalOpen && activeAssignment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100">
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/80 flex items-start justify-between">
+      {/* =========================================================================
+          MODAL: QUIZ AUTO-GRADED RESULT & EXPLANATION REVIEW
+      ========================================================================= */}
+      {resultModalData && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-2xl w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+            <div className="text-center space-y-2 border-b border-border pb-4">
+              <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center">
+                <Award className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-extrabold tracking-tight">Quiz Evaluation Completed</h3>
+              <p className="text-xs text-muted-foreground">
+                Your online test responses have been evaluated and committed to the university record.
+              </p>
+            </div>
+
+            {/* Scorecard */}
+            <div className="p-4 rounded-xl bg-muted/40 border border-border grid grid-cols-3 gap-3 text-center">
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    Graded Submission
-                  </span>
-                  <span className="text-xs text-muted-foreground">{activeAssignment.courseCode}</span>
-                </div>
-                <h3 className="text-base font-bold text-foreground">{activeAssignment.title}</h3>
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Marks Obtained</span>
+                <span className="text-lg font-mono font-extrabold text-foreground">
+                  {resultModalData.scoreObtained} / {resultModalData.totalMarks}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Percentage</span>
+                <span className="text-lg font-mono font-extrabold text-primary">
+                  {resultModalData.percentage}%
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Result Status</span>
+                <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full inline-block mt-1 ${
+                  Number(resultModalData.percentage) >= 50
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                }`}>
+                  {Number(resultModalData.percentage) >= 50 ? 'PASSED' : 'UNSATISFACTORY'}
+                </span>
+              </div>
+            </div>
+
+            {/* Detailed Question Answers (if available) */}
+            {resultModalData.answers && (
+              <div className="overflow-y-auto flex-1 space-y-3 pr-1 text-xs">
+                <span className="font-bold text-muted-foreground uppercase text-[10px] block">
+                  Question Breakdown & Verified Keys:
+                </span>
+                {resultModalData.answers.map((ans, i) => (
+                  <div
+                    key={ans.answerId || i}
+                    className={`p-3 rounded-xl border space-y-1.5 ${
+                      ans.isCorrect
+                        ? 'bg-emerald-500/5 border-emerald-500/30'
+                        : 'bg-rose-500/5 border-rose-500/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold">
+                      <span>Q{i + 1}: {ans.questionText}</span>
+                      <span className={ans.isCorrect ? 'text-emerald-600' : 'text-rose-600'}>
+                        {ans.isCorrect ? '+1.0 Mark' : '0.0 Marks'}
+                      </span>
+                    </div>
+
+                    <div className="text-muted-foreground">
+                      Your Answer: <span className="font-bold text-foreground">{ans.selectedOption || 'Not answered'}</span>
+                    </div>
+                    {!ans.isCorrect && ans.correctAnswer && (
+                      <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        Correct Answer: <span>{ans.correctAnswer}</span>
+                      </div>
+                    )}
+                    {ans.explanation && (
+                      <div className="text-[11px] text-muted-foreground italic bg-muted/40 p-2 rounded-lg">
+                        {ans.explanation}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setResultModalData(null)}
+                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer transition-colors"
+              >
+                Close & Return
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: SUBMIT SUBJECTIVE ASSIGNMENT (FILES / TEXT)
+      ========================================================================= */}
+      {submissionModalOpen && activeAssignment && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="font-extrabold text-base">Submit Assignment</h3>
+                <p className="text-xs text-muted-foreground">{activeAssignment.title}</p>
               </div>
               <button
-                onClick={() => setFeedbackModalOpen(false)}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                type="button"
+                onClick={() => setSubmissionModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 bg-white dark:bg-slate-900">
-              {/* Score Display */}
-              <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-muted-foreground block">Awarded Marks:</span>
-                  <div className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-500">
-                    {activeAssignment.myMarksObtained} <span className="text-xs text-muted-foreground font-sans">/ {activeAssignment.maxMarks}</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs text-muted-foreground block">Score Percentage:</span>
-                  <span className="text-lg font-bold font-mono text-foreground">
-                    {Math.round(((Number(activeAssignment.myMarksObtained) || 0) / (Number(activeAssignment.maxMarks) || 100)) * 100)}%
-                  </span>
-                </div>
+            <div className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-foreground mb-1">Written Solution / Submission Text</label>
+                <textarea
+                  rows={4}
+                  placeholder="Paste your analysis, query code, or assignment response here..."
+                  value={submissionText}
+                  onChange={(e) => setSubmissionText(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none font-mono"
+                />
               </div>
 
-              {/* Teacher Feedback Text */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <MessageSquare className="w-4 h-4 text-emerald-500" />
-                  <span>Instructor Evaluation & Comments:</span>
-                </span>
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-muted/40 border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-foreground whitespace-pre-wrap">
-                  {activeAssignment.myFeedback || 'No written comments provided by the course instructor.'}
-                </div>
+              <div>
+                <label className="block font-bold text-foreground mb-1">Document Attachment URL / Link</label>
+                <input
+                  type="url"
+                  placeholder="e.g. https://storage.unismart.edu/assignments/submission.pdf"
+                  value={attachmentUrl}
+                  onChange={(e) => setAttachmentUrl(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
               </div>
+            </div>
 
-              {/* Submitted Content Preview */}
-              {activeAssignment.mySubmissionText && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-foreground">Your Submitted Solution:</span>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-slate-800 text-xs text-muted-foreground max-h-32 overflow-y-auto dashboard-scrollbar whitespace-pre-wrap">
-                    {activeAssignment.mySubmissionText}
-                  </div>
-                </div>
-              )}
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setSubmissionModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
 
-              {/* Attached link if any */}
-              {activeAssignment.myAttachmentUrl && (
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-slate-800 text-xs">
-                  <span className="text-muted-foreground truncate mr-2">Attached URL:</span>
-                  <a
-                    href={activeAssignment.myAttachmentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary hover:underline flex items-center gap-1 font-mono font-medium shrink-0"
-                  >
-                    <span>View Evidence</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              )}
-
-              <div className="pt-2 flex justify-end">
-                <button
-                  onClick={() => setFeedbackModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-                >
-                  Close Feedback
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => submitAssignmentMutation.mutate()}
+                disabled={submitAssignmentMutation.isPending || (!submissionText.trim() && !attachmentUrl.trim())}
+                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all disabled:opacity-50"
+              >
+                {submitAssignmentMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span>Submit Work</span>
+              </button>
             </div>
           </div>
         </div>

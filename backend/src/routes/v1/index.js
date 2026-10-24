@@ -19,6 +19,7 @@ const timetableRoutes = require('../../modules/timetable/timetable.routes');
 const feesRoutes = require('../../modules/fees/fees.routes');
 
 const assignmentsRoutes = require('../../modules/assessments/assignments/assignments.routes');
+const assessmentsRoutes = require('../../modules/assessments/assessments.routes');
 const submissionsRoutes = require('../../modules/assessments/submissions/submissions.routes');
 const questionsRoutes = require('../../modules/assessments/questions/questions.routes');
 const examsRoutes = require('../../modules/exams/exams.routes');
@@ -62,7 +63,8 @@ router.use('/attendance', attendanceRoutes);
 router.use('/timetable', timetableRoutes);
 router.use('/fees', feesRoutes);
 
-// Coursework, Question Bank & Examinations (Phase 5)
+// Coursework, Question Bank, Assessments & Examinations (Phase 5)
+router.use('/assessments', assessmentsRoutes);
 router.use('/assignments', assignmentsRoutes);
 router.use('/submissions', submissionsRoutes);
 router.use('/questions', questionsRoutes);

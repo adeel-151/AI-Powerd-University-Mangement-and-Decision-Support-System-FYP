@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -25,6 +25,21 @@ import {
   Check,
   AlertCircle,
   TrendingUp,
+  BrainCircuit,
+  FileQuestion,
+  Layers,
+  Send,
+  Eye,
+  Settings,
+  Download,
+  Printer,
+  Trash2,
+  Edit3,
+  RefreshCw,
+  Sliders,
+  CheckSquare,
+  ShieldAlert,
+  ChevronDown,
 } from 'lucide-react';
 
 function getHecGradeFromScore(score) {
@@ -38,39 +53,74 @@ function getHecGradeFromScore(score) {
   if (num >= 65) return { grade: 'B-', gradePoints: '2.67' };
   if (num >= 60) return { grade: 'C+', gradePoints: '2.33' };
   if (num >= 55) return { grade: 'C', gradePoints: '2.00' };
-  if (num >= 50) return { grade: 'C-', gradePoints: '1.67' };
-  if (num >= 45) return { grade: 'D+', gradePoints: '1.33' };
-  if (num >= 40) return { grade: 'D', gradePoints: '1.00' };
+  if (num >= 50) return { grade: 'D', gradePoints: '1.00' };
   return { grade: 'F', gradePoints: '0.00' };
+}
+
+function exportToCSV(filename, rows) {
+  const processRow = (row) =>
+    row
+      .map((val) => {
+        let str = val === null || val === undefined ? '' : String(val);
+        str = str.replace(/"/g, '""');
+        if (str.search(/("|,|\n)/g) >= 0) str = `"${str}"`;
+        return str;
+      })
+      .join(',');
+  const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + rows.map(processRow).join('\r\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 export default function TeacherAssessmentsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState('assignments'); // 'assignments' | 'gradebook'
+  // 5 Main Tabs
+  const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'assessments' | 'grading' | 'gradebook' | 'bank'
+
+  // Cascading Selection State
+  const [selectedDeptId, setSelectedDeptId] = useState('');
+  const [selectedSemester, setSelectedSemester] = useState('');
+  const [selectedSectionName, setSelectedSectionName] = useState('');
+  const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedSectionId, setSelectedSectionId] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  
+
+  // AI Generator Form State
+  const [aiForm, setAiForm] = useState({
+    topic: 'SQL Joins & Normalization',
+    count: 10,
+    difficulty: 'medium', // 'easy' | 'medium' | 'hard' | 'mixed'
+    marksPerMcq: 1, // 1 | 2 | 5
+    language: 'english', // 'english' | 'urdu' | 'bilingual'
+    assessmentType: 'quiz', // 'quiz' | 'assignment'
+  });
+
+  // AI Generated Draft Questions Container
+  const [draftQuestions, setDraftQuestions] = useState([]);
+  const [assessmentTitle, setAssessmentTitle] = useState('SQL Joins Quiz 1');
+
   // Modals State
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [activeReviewAssignment, setActiveReviewAssignment] = useState(null);
+  const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
+  const [isWeightsModalOpen, setIsWeightsModalOpen] = useState(false);
+  const [activeGradingAssessment, setActiveGradingAssessment] = useState(null);
+  const [gradingDrawerData, setGradingDrawerData] = useState(null); // student attempt/submission
+  const [manualGradeForm, setManualGradeForm] = useState({ marks: '', feedback: '' });
 
-  // Assignment Grading Drawer State
-  const [gradingModalData, setGradingModalData] = useState(null); // submission object
-  const [gradeForm, setGradeForm] = useState({ marksObtained: '', feedback: '' });
-
-  // Official Section Gradebook Grading Modal
-  const [courseGradeModal, setCourseGradeModal] = useState(null); // enrollment object
-  const [finalScoreInput, setFinalScoreInput] = useState('');
-
-  // Create Assignment Form State
-  const [assignmentForm, setAssignmentForm] = useState({
-    sectionId: '',
-    title: '',
-    description: '',
-    dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
-    maxMarks: 100,
+  // Publishing Configuration State
+  const [publishSettings, setPublishSettings] = useState({
+    durationMinutes: 15,
+    dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+    allowedAttempts: 1,
+    shuffleQuestions: true,
+    shuffleOptions: true,
+    resultVisibility: 'after_deadline', // 'immediate' | 'after_deadline' | 'manual'
+    allowLateSubmissions: false,
   });
 
   // 1. Fetch Teacher Profile
@@ -81,7 +131,7 @@ export default function TeacherAssessmentsPage() {
         const res = await api.get('/teachers/me');
         return res.data?.data || res.data || res || {};
       } catch (err) {
-        return { id: 61, departmentName: 'Computer Science' };
+        return { id: 61, departmentName: 'Computer Science', employeeId: 'EMP-FAC-101' };
       }
     },
   });
@@ -89,7 +139,7 @@ export default function TeacherAssessmentsPage() {
   const teacherId = teacherProfile?.id || 61;
 
   // 2. Fetch Teacher's Assigned Sections
-  const { data: sectionsData } = useQuery({
+  const { data: sectionsData = [] } = useQuery({
     queryKey: ['teacher-sections', teacherId],
     queryFn: async () => {
       const res = await api.get(`/teachers/${teacherId}/sections`);
@@ -101,667 +151,1053 @@ export default function TeacherAssessmentsPage() {
 
   const sections = Array.isArray(sectionsData) ? sectionsData : [];
 
-  // Auto-select first section if none selected
-  const activeSectionId = selectedSectionId || (sections[0]?.id || sections[0]?.sectionId || '');
+  // Cascading Selection Logic
+  const departments = useMemo(() => {
+    const map = new Map();
+    sections.forEach((sec) => {
+      const id = String(sec.departmentId || sec.departmentName);
+      if (id && !map.has(id)) {
+        map.set(id, {
+          id,
+          name: sec.departmentName || 'General Department',
+          code: sec.departmentCode || 'DEPT',
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [sections]);
 
-  // 3. Fetch Assignments
-  const { data: assignmentsData, isLoading: isLoadingAssignments } = useQuery({
-    queryKey: ['teacher-assignments', selectedSectionId, teacherId],
+  useEffect(() => {
+    if (departments.length > 0 && !selectedDeptId) {
+      setSelectedDeptId(departments[0].id);
+    }
+  }, [departments, selectedDeptId]);
+
+  const availableSemesters = useMemo(() => {
+    if (!selectedDeptId) return [];
+    const set = new Set();
+    sections
+      .filter((s) => String(s.departmentId || s.departmentName) === String(selectedDeptId))
+      .forEach((s) => {
+        if (s.semester) set.add(Number(s.semester));
+      });
+    return Array.from(set).sort((a, b) => a - b);
+  }, [sections, selectedDeptId]);
+
+  useEffect(() => {
+    if (availableSemesters.length > 0) {
+      if (!selectedSemester || !availableSemesters.includes(Number(selectedSemester))) {
+        setSelectedSemester(String(availableSemesters[0]));
+      }
+    } else {
+      setSelectedSemester('');
+    }
+  }, [availableSemesters, selectedSemester]);
+
+  const availableSectionNames = useMemo(() => {
+    if (!selectedDeptId || !selectedSemester) return [];
+    const set = new Set();
+    sections
+      .filter(
+        (s) =>
+          String(s.departmentId || s.departmentName) === String(selectedDeptId) &&
+          Number(s.semester) === Number(selectedSemester)
+      )
+      .forEach((s) => {
+        if (s.sectionName) set.add(s.sectionName);
+      });
+    return Array.from(set).sort();
+  }, [sections, selectedDeptId, selectedSemester]);
+
+  useEffect(() => {
+    if (availableSectionNames.length > 0) {
+      if (!selectedSectionName || !availableSectionNames.includes(selectedSectionName)) {
+        setSelectedSectionName(availableSectionNames[0]);
+      }
+    } else {
+      setSelectedSectionName('');
+    }
+  }, [availableSectionNames, selectedSectionName]);
+
+  const availableCourses = useMemo(() => {
+    if (!selectedDeptId || !selectedSemester || !selectedSectionName) return [];
+    return sections.filter(
+      (s) =>
+        String(s.departmentId || s.departmentName) === String(selectedDeptId) &&
+        Number(s.semester) === Number(selectedSemester) &&
+        s.sectionName === selectedSectionName
+    );
+  }, [sections, selectedDeptId, selectedSemester, selectedSectionName]);
+
+  useEffect(() => {
+    if (availableCourses.length > 0) {
+      const match = availableCourses.find((c) => String(c.courseId) === String(selectedCourseId)) || availableCourses[0];
+      setSelectedCourseId(String(match.courseId));
+      setSelectedSectionId(String(match.id || match.sectionId));
+    } else {
+      setSelectedCourseId('');
+      setSelectedSectionId('');
+    }
+  }, [availableCourses, selectedCourseId]);
+
+  const selectedSection = useMemo(() => {
+    return sections.find((s) => String(s.id || s.sectionId) === String(selectedSectionId)) || sections[0] || null;
+  }, [sections, selectedSectionId]);
+
+  // 3. Fetch Assessments for Section / Teacher
+  const { data: assessmentsData, isLoading: isLoadingAssessments } = useQuery({
+    queryKey: ['assessments-list', selectedSectionId, teacherId],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (selectedSectionId) params.append('sectionId', selectedSectionId);
       else if (teacherId) params.append('teacherId', String(teacherId));
-      const res = await api.get(`/assignments?${params.toString()}`);
-      const list = res.data?.data || res.data || res;
-      return Array.isArray(list) ? list : [];
-    },
-    enabled: Boolean(teacherId),
-  });
-
-  // 4. Fetch Submissions for Active Review Assignment
-  const { data: submissionsData, isLoading: isLoadingSubmissions } = useQuery({
-    queryKey: ['assignment-submissions', activeReviewAssignment?.id],
-    queryFn: async () => {
-      if (!activeReviewAssignment?.id) return [];
-      const res = await api.get(`/assignments/${activeReviewAssignment.id}/submissions`);
-      const list = res.data?.data || res.data || res;
-      return Array.isArray(list) ? list : [];
-    },
-    enabled: Boolean(activeReviewAssignment?.id),
-  });
-
-  // 5. Fetch Section Enrollments for Gradebook Tab
-  const { data: sectionEnrollmentsData, isLoading: isLoadingEnrollments } = useQuery({
-    queryKey: ['section-enrollments', activeSectionId],
-    queryFn: async () => {
-      if (!activeSectionId) return [];
-      const res = await api.get(`/enrollments?sectionId=${activeSectionId}&limit=100`);
+      const res = await api.get(`/assessments?${params.toString()}`);
       const raw = res.data?.data || res.data || res;
-      return Array.isArray(raw?.enrollments) ? raw.enrollments : Array.isArray(raw) ? raw : [];
-    },
-    enabled: Boolean(activeSectionId) && activeTab === 'gradebook',
-  });
-
-  const assignments = assignmentsData || [];
-  const submissions = submissionsData || [];
-  const enrollments = sectionEnrollmentsData || [];
-
-  // Selected Section Object
-  const currentSection = useMemo(() => {
-    return sections.find((s) => String(s.id || s.sectionId) === String(activeSectionId));
-  }, [sections, activeSectionId]);
-
-  // Create Assignment Mutation
-  const createAssignmentMutation = useMutation({
-    mutationFn: async (payload) => {
-      const body = {
-        sectionId: Number(payload.sectionId),
-        title: payload.title,
-        description: payload.description,
-        dueDate: new Date(payload.dueDate).toISOString(),
-        maxMarks: Number(payload.maxMarks),
-      };
-      return api.post('/assignments', body);
-    },
-    onSuccess: () => {
-      toast.success('Assignment created and published to enrolled student portals!');
-      queryClient.invalidateQueries({ queryKey: ['teacher-assignments'] });
-      setIsCreateModalOpen(false);
-      setAssignmentForm({
-        sectionId: '',
-        title: '',
-        description: '',
-        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
-        maxMarks: 100,
-      });
-    },
-    onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'Failed to create assignment');
+      return Array.isArray(raw?.assessments) ? raw.assessments : Array.isArray(raw) ? raw : [];
     },
   });
 
-  // Grade Assignment Submission Mutation
-  const gradeSubmissionMutation = useMutation({
+  const assessments = Array.isArray(assessmentsData) ? assessmentsData : [];
+
+  // Set default active grading assessment
+  useEffect(() => {
+    if (assessments.length > 0 && !activeGradingAssessment) {
+      setActiveGradingAssessment(assessments[0]);
+    }
+  }, [assessments, activeGradingAssessment]);
+
+  // 4. Fetch Submissions Overview for Selected Assessment
+  const { data: submissionsOverview, isLoading: isLoadingSubmissions } = useQuery({
+    queryKey: ['assessment-submissions-overview', activeGradingAssessment?.id],
+    queryFn: async () => {
+      if (!activeGradingAssessment?.id) return null;
+      const res = await api.get(`/assessments/${activeGradingAssessment.id}/submissions`);
+      return res.data?.data || res.data;
+    },
+    enabled: Boolean(activeGradingAssessment?.id && activeTab === 'grading'),
+  });
+
+  // 5. Fetch Section Gradebook & Learning Analytics
+  const { data: gradebookData, isLoading: isLoadingGradebook } = useQuery({
+    queryKey: ['section-gradebook', selectedSectionId],
+    queryFn: async () => {
+      if (!selectedSectionId) return null;
+      const res = await api.get(`/assessments/sections/${selectedSectionId}/gradebook`);
+      return res.data?.data || res.data;
+    },
+    enabled: Boolean(selectedSectionId && activeTab === 'gradebook'),
+  });
+
+  // 6. Fetch Question Bank Items
+  const { data: questionBankData, isLoading: isLoadingBank } = useQuery({
+    queryKey: ['question-bank', selectedCourseId],
+    queryFn: async () => {
+      const cid = selectedCourseId || selectedSection?.courseId;
+      if (!cid) return [];
+      const res = await api.get(`/questions?courseId=${cid}&limit=100`);
+      const raw = res.data?.data || res.data || res;
+      return Array.isArray(raw?.questions) ? raw.questions : Array.isArray(raw) ? raw : [];
+    },
+    enabled: Boolean(activeTab === 'bank'),
+  });
+
+  const questionBank = Array.isArray(questionBankData) ? questionBankData : [];
+
+  // ==========================================
+  // AI Question Generation Mutation
+  // ==========================================
+  const generateQuestionsMutation = useMutation({
     mutationFn: async () => {
-      if (!gradingModalData?.id) return;
-      return api.patch(`/submissions/${gradingModalData.id}/grade`, {
-        marksObtained: Number(gradeForm.marksObtained),
-        feedback: gradeForm.feedback || null,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Grade and feedback submitted successfully!');
-      queryClient.invalidateQueries({ queryKey: ['assignment-submissions'] });
-      setGradingModalData(null);
-    },
-    onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to grade submission');
-    },
-  });
+      const cid = Number(selectedCourseId || selectedSection?.courseId);
+      if (!cid) throw new Error('Please select an assigned course first.');
+      if (!aiForm.topic.trim()) throw new Error('Please enter a topic for AI question generation.');
 
-  // Official Course Gradebook Grading Mutation (HEC Calculation Engine)
-  const gradeEnrollmentMutation = useMutation({
-    mutationFn: async ({ enrollmentId, finalNumericScore }) => {
-      return api.patch(`/enrollments/${enrollmentId}/grade`, {
-        finalNumericScore: Number(finalNumericScore),
-      });
+      const payload = {
+        courseId: cid,
+        topic: aiForm.topic.trim(),
+        count: Number(aiForm.count),
+        difficulty: aiForm.difficulty,
+        marksPerMcq: Number(aiForm.marksPerMcq),
+        language: aiForm.language,
+        assessmentType: aiForm.assessmentType,
+      };
+
+      const res = await api.post('/ai/generate-questions', payload);
+      return res.data?.data || res.data;
     },
     onSuccess: (data) => {
-      toast.success('Course grade recorded! Student CGPA updated according to HEC criteria.');
-      queryClient.invalidateQueries({ queryKey: ['section-enrollments', activeSectionId] });
-      setCourseGradeModal(null);
-      setFinalScoreInput('');
+      if (data && Array.isArray(data.questions)) {
+        setDraftQuestions(data.questions);
+        setAssessmentTitle(`${aiForm.topic} ${aiForm.assessmentType === 'quiz' ? 'Quiz' : 'Assignment'}`);
+        toast.success(`Successfully generated ${data.questions.length} Bloom's aligned questions!`);
+      }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to record official grade');
+      toast.error(err.response?.data?.message || err.message || 'AI generation failed');
     },
   });
 
-  const handleCreateSubmit = (e) => {
-    e.preventDefault();
-    if (!assignmentForm.sectionId) {
-      toast.error('Please select an assigned course section.');
-      return;
-    }
-    createAssignmentMutation.mutate(assignmentForm);
-  };
-
-  const handleOpenGradeModal = (sub) => {
-    setGradingModalData(sub);
-    setGradeForm({
-      marksObtained: sub.marksObtained != null ? String(sub.marksObtained) : '',
-      feedback: sub.feedback || '',
+  // Edit Question in Draft State
+  const handleUpdateDraftQuestion = (index, field, value) => {
+    setDraftQuestions((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
     });
   };
 
-  const filteredAssignments = assignments.filter((a) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      a.title?.toLowerCase().includes(q) ||
-      a.courseCode?.toLowerCase().includes(q) ||
-      a.sectionName?.toLowerCase().includes(q)
-    );
+  const handleUpdateDraftOption = (qIndex, oIndex, value) => {
+    setDraftQuestions((prev) => {
+      const updated = [...prev];
+      const newOpts = [...(updated[qIndex].options || [])];
+      newOpts[oIndex] = value;
+      updated[qIndex] = { ...updated[qIndex], options: newOpts };
+      return updated;
+    });
+  };
+
+  const handleRejectQuestion = (index) => {
+    setDraftQuestions((prev) => prev.filter((_, i) => i !== index));
+    toast.info('Question removed from assessment draft.');
+  };
+
+  // Save Approved Question into Permanent Question Bank
+  const handleSaveToQuestionBank = async (q) => {
+    try {
+      const cid = Number(selectedCourseId || selectedSection?.courseId);
+      await api.post('/questions', {
+        courseId: cid,
+        questionText: q.questionText,
+        questionType: q.questionType || 'mcq',
+        bloomTaxonomyLevel: q.bloomTaxonomyLevel || 'Understand',
+        difficulty: q.difficulty || 'medium',
+        options: q.options,
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation || null,
+        isAiGenerated: true,
+        approvalStatus: 'approved',
+      });
+      toast.success('Question saved to permanent Question Bank!');
+      queryClient.invalidateQueries({ queryKey: ['question-bank'] });
+    } catch (err) {
+      toast.error('Failed to save question to bank');
+    }
+  };
+
+  // ==========================================
+  // Assessment Publishing Mutation
+  // ==========================================
+  const publishAssessmentMutation = useMutation({
+    mutationFn: async ({ status = 'published' }) => {
+      if (!selectedSectionId) throw new Error('Please select an assigned section.');
+      if (!assessmentTitle.trim()) throw new Error('Please enter assessment title.');
+      if (draftQuestions.length === 0) throw new Error('Please generate or add questions before publishing.');
+
+      const totalMarks = draftQuestions.reduce((sum, q) => sum + Number(q.marks || 1), 0);
+      const payload = {
+        sectionId: Number(selectedSectionId),
+        courseId: Number(selectedCourseId || selectedSection?.courseId),
+        teacherId: Number(teacherId),
+        title: assessmentTitle.trim(),
+        topic: aiForm.topic.trim(),
+        assessmentType: aiForm.assessmentType,
+        totalMarks,
+        durationMinutes: aiForm.assessmentType === 'quiz' ? Number(publishSettings.durationMinutes) : null,
+        dueDate: new Date(publishSettings.dueDate).toISOString(),
+        allowedAttempts: Number(publishSettings.allowedAttempts),
+        shuffleQuestions: publishSettings.shuffleQuestions,
+        shuffleOptions: publishSettings.shuffleOptions,
+        resultVisibility: publishSettings.resultVisibility,
+        allowLateSubmissions: publishSettings.allowLateSubmissions,
+        language: aiForm.language,
+        status,
+        questions: draftQuestions.map((q, idx) => ({
+          questionText: q.questionText,
+          questionType: q.questionType || 'mcq',
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+          explanation: q.explanation,
+          marks: Number(q.marks || 1),
+          questionOrder: idx + 1,
+          topic: q.topic || aiForm.topic,
+          difficulty: q.difficulty || 'medium',
+          bloomLevel: q.bloomTaxonomyLevel || 'Understand',
+        })),
+      };
+
+      const res = await api.post('/assessments', payload);
+      return res.data?.data || res.data;
+    },
+    onSuccess: (data) => {
+      toast.success(`Assessment "${data.title}" successfully ${data.status === 'draft' ? 'saved as Draft' : 'published to students'}!`);
+      queryClient.invalidateQueries({ queryKey: ['assessments-list'] });
+      setIsPublishModalOpen(false);
+      setActiveTab('assessments');
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || err.message || 'Failed to publish assessment');
+    },
   });
 
-  const filteredEnrollments = enrollments.filter((e) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      e.studentName?.toLowerCase().includes(q) ||
-      e.studentRollNumber?.toLowerCase().includes(q)
-    );
-  });
+  // Export Gradebook CSV
+  const handleExportGradebookCSV = () => {
+    if (!gradebookData) return;
+    const { section, assessments: assessList, gradebookMatrix } = gradebookData;
+    const headerRow = [
+      'S.No',
+      'Roll Number',
+      'Registration No',
+      'Student Name',
+      ...assessList.map((a) => `${a.title} (${a.assessmentType}) [${a.totalMarks}m]`),
+      'Overall Weighted Score',
+      'HEC Letter Grade',
+      'Status',
+    ];
 
-  // Live Grade Preview for course grading modal
-  const liveHecPreview = useMemo(() => {
-    return getHecGradeFromScore(finalScoreInput);
-  }, [finalScoreInput]);
+    const studentRows = gradebookMatrix.map((s, idx) => {
+      const scores = assessList.map((a) => (s.scores[a.id] !== null && s.scores[a.id] !== undefined ? s.scores[a.id] : 'N/A'));
+      return [
+        idx + 1,
+        s.rollNumber,
+        s.registrationNo,
+        s.studentName,
+        ...scores,
+        `${s.overallWeightedScore}%`,
+        s.gradeLetter,
+        s.isPassing ? 'PASS' : 'FAIL',
+      ];
+    });
+
+    const rows = [
+      ['UNIVERSITY OF AGRICULTURE, PESHAWAR'],
+      ['CONSOLIDATED COURSE GRADEBOOK & MARKS MATRIX'],
+      [''],
+      ['Section', section?.sectionName || ''],
+      ['Department', section?.departmentName || ''],
+      ['Course', `${section?.courseCode}: ${section?.courseTitle}`],
+      ['Total Enrolled', gradebookData.totalStudents],
+      [''],
+      headerRow,
+      ...studentRows,
+    ];
+    exportToCSV(`Gradebook_${section?.courseCode}_Sec${section?.sectionName}.csv`, rows);
+  };
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* ==========================================
+          Header Banner & Navigation Tabs
+      ========================================== */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">
-              Academic Assessment & Grading Cockpit
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
+              <BrainCircuit className="w-3.5 h-3.5" />
+              AI Assessment & Question Hub
             </span>
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-              HEC 4.0 Standardized Engine
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              HEC Gradebook Standard
+            </span>
+            <span className="text-xs text-muted-foreground">
+              Instructor: <span className="font-bold text-foreground">{user?.firstName} {user?.lastName}</span>
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Assessments & Grading Cockpit
+            Assessments, Quizzes & Gradebook
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage course assignments, evaluate student submissions, and submit official semester gradebook marks.
+            Generate Bloom's-aligned questions with AI, review and publish timed quizzes, inspect auto-graded submissions, and manage section gradebooks.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          {activeTab === 'assignments' && (
-            <button
-              onClick={() => {
-                if (sections.length > 0) {
-                  setAssignmentForm((prev) => ({
-                    ...prev,
-                    sectionId: String(sections[0].id || sections[0].sectionId),
-                  }));
-                }
-                setIsCreateModalOpen(true);
-              }}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Assignment</span>
-            </button>
-          )}
+        {/* Global Quick Actions */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setActiveTab('generator')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === 'generator'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-white dark:bg-card border border-border hover:bg-muted text-foreground'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            <span>AI Quiz Generator</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('gradebook')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === 'gradebook'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-white dark:bg-card border border-border hover:bg-muted text-foreground'
+            }`}
+          >
+            <Award className="w-4 h-4 text-emerald-500" />
+            <span>Section Gradebook</span>
+          </button>
         </div>
       </div>
 
-      {/* Navigation Tabs Switcher */}
-      <div className="flex items-center gap-2 border-b border-border pb-2">
+      {/* ==========================================
+          Cascading Cohort Selector Cockpit
+      ========================================== */}
+      <div className="glass-card p-4 rounded-2xl border border-border space-y-3">
+        <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-primary" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Scope Assigned Course & Section
+            </h2>
+          </div>
+          {selectedSection && (
+            <span className="text-xs font-mono font-bold text-primary">
+              [{selectedSection.courseCode}] {selectedSection.courseTitle} · Sec {selectedSection.sectionName}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold text-muted-foreground mb-1">1. Department</label>
+            <select
+              value={selectedDeptId}
+              onChange={(e) => setSelectedDeptId(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-muted-foreground mb-1">2. Semester</label>
+            <select
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              {availableSemesters.map((sem) => (
+                <option key={sem} value={sem}>
+                  {sem === 1 ? '1st' : sem === 2 ? '2nd' : sem === 3 ? '3rd' : `${sem}th`} Semester
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-muted-foreground mb-1">3. Section</label>
+            <select
+              value={selectedSectionName}
+              onChange={(e) => setSelectedSectionName(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              {availableSectionNames.map((name) => (
+                <option key={name} value={name}>
+                  Section {name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-muted-foreground mb-1">4. Assigned Course</label>
+            <select
+              value={selectedCourseId}
+              onChange={(e) => setSelectedCourseId(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer truncate"
+            >
+              {availableCourses.map((c) => (
+                <option key={c.courseId} value={c.courseId}>
+                  {c.courseCode}: {c.courseTitle}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* ==========================================
+          5 Main Module Tabs
+      ========================================== */}
+      <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto scrollbar-none">
         <button
-          onClick={() => setActiveTab('assignments')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'assignments'
+          onClick={() => setActiveTab('generator')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === 'generator'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         >
-          <Award className="w-4 h-4" />
-          <span>Coursework & Assignments ({assignments.length})</span>
+          <Sparkles className="w-4 h-4" />
+          <span>AI Question Generator</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('assessments')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === 'assessments'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>My Quizzes & Assignments ({assessments.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('grading')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === 'grading'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+        >
+          <CheckSquare className="w-4 h-4" />
+          <span>Submissions & Grading</span>
         </button>
 
         <button
           onClick={() => setActiveTab('gradebook')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'gradebook'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         >
-          <GraduationCap className="w-4 h-4" />
-          <span>Official Gradebook & Final Marks ({enrollments.length} Students)</span>
+          <Award className="w-4 h-4" />
+          <span>Gradebook & Learning Analytics</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('bank')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === 'bank'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+        >
+          <FileQuestion className="w-4 h-4" />
+          <span>Question Bank</span>
         </button>
       </div>
 
-      {/* Filter and Section Bar */}
-      <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder={
-              activeTab === 'assignments'
-                ? 'Search assignments by title or course...'
-                : 'Search students by name or roll number...'
-            }
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-muted-foreground font-semibold">Assigned Section:</label>
-          <select
-            value={activeSectionId}
-            onChange={(e) => setSelectedSectionId(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            {sections.map((sec) => (
-              <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
-                [{sec.departmentCode || 'CS'}] Batch {sec.batchYear || '2026'} · Sem {sec.semester || 1} · Sec {sec.sectionName} — {sec.courseCode} ({sec.courseTitle})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {activeTab === 'assignments' ? (
-        /* TAB 1: Coursework & Assignments */
-        <div>
-          {isLoadingAssignments ? (
-            <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 text-primary animate-spin" />
-              <p className="text-sm text-muted-foreground">Loading coursework assignments...</p>
-            </div>
-          ) : filteredAssignments.length === 0 ? (
-            <div className="glass-card rounded-2xl p-12 text-center">
-              <Award className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-foreground">No Coursework Found</h3>
-              <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
-                There are no assignments published for this filter. Click below to create your first
-                assignment task.
-              </p>
-              <button
-                onClick={() => setIsCreateModalOpen(true)}
-                className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create Assignment</span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredAssignments.map((asgn) => {
-                const isPastDue = new Date(asgn.dueDate) < new Date();
-
-                return (
-                  <div
-                    key={asgn.id}
-                    className="glass-card p-5 rounded-2xl space-y-4 hover:border-purple-500/40 transition-all flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-xs font-bold text-purple-400">
-                          {asgn.courseCode || 'CS Course'}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                            isPastDue
-                              ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-                              : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                          }`}
-                        >
-                          {isPastDue ? 'Past Due' : 'Active'}
-                        </span>
-                      </div>
-
-                      <h3 className="font-bold text-base text-foreground line-clamp-1">{asgn.title}</h3>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                        {asgn.description || 'No special instructions provided.'}
-                      </p>
-                    </div>
-
-                    <div className="space-y-3 pt-3 border-t border-border/60 text-xs">
-                      <div className="flex items-center justify-between text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5" /> Due Date:
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {new Date(asgn.dueDate).toLocaleDateString()}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="w-3.5 h-3.5" /> Submissions:
-                        </span>
-                        <span className="font-bold text-foreground">
-                          {asgn.submissionsCount || 0} Submitted
-                        </span>
-                      </div>
-
-                      <button
-                        onClick={() => setActiveReviewAssignment(asgn)}
-                        className="w-full py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <span>Review Submissions ({asgn.submissionsCount || 0})</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : (
-        /* TAB 2: Official Section Gradebook & HEC Grading */
+      {/* =========================================================================
+          TAB 1: AI QUESTION GENERATOR & REVIEW COCKPIT
+      ========================================================================= */}
+      {activeTab === 'generator' && (
         <div className="space-y-6">
-          {/* HEC Grading Scale Info Strip */}
-          <div className="glass-card p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 bg-purple-500/5 border-purple-500/20">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
-                <Percent className="w-4 h-4" />
-              </div>
+          {/* Generation Settings Card */}
+          <div className="glass-card p-6 rounded-2xl border border-border space-y-5">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
-                <h4 className="text-xs font-bold text-foreground">HEC 4.0 Standard Grading Criteria</h4>
-                <p className="text-[11px] text-muted-foreground">
-                  A (≥85%: 4.00) · B (70-74%: 3.00) · C (55-59%: 2.00) · D (40-44%: 1.00) · F (&lt;40%: 0.00)
+                <h3 className="font-extrabold text-base flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-500" />
+                  AI Assessment & Quiz Generator Settings
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Configure Bloom's taxonomy parameters. Questions will generate in an editable review table before publishing.
                 </p>
               </div>
+
+              <div className="text-right">
+                <span className="text-xs text-muted-foreground block">Estimated Total Marks:</span>
+                <span className="text-lg font-mono font-extrabold text-primary">
+                  {Number(aiForm.count) * Number(aiForm.marksPerMcq)} Marks
+                </span>
+              </div>
             </div>
-            <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-              Automatic Cumulative CGPA recalculation upon grade entry
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+              {/* Topic Input */}
+              <div className="lg:col-span-2">
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Curriculum Topic <span className="text-destructive">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. SQL Joins, B+ Trees, Relational Algebra, Normalization"
+                  value={aiForm.topic}
+                  onChange={(e) => setAiForm((prev) => ({ ...prev, topic: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold"
+                />
+              </div>
+
+              {/* Number of MCQs */}
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Number of MCQs</label>
+                <select
+                  value={aiForm.count}
+                  onChange={(e) => setAiForm((prev) => ({ ...prev, count: Number(e.target.value) }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+                >
+                  <option value={5}>5 Questions</option>
+                  <option value={10}>10 Questions</option>
+                  <option value={20}>20 Questions</option>
+                  <option value={30}>30 Questions</option>
+                </select>
+              </div>
+
+              {/* Difficulty Level */}
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Difficulty Level</label>
+                <select
+                  value={aiForm.difficulty}
+                  onChange={(e) => setAiForm((prev) => ({ ...prev, difficulty: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+                >
+                  <option value="easy">Easy (Foundational)</option>
+                  <option value="medium">Medium (Standard)</option>
+                  <option value="hard">Hard (Advanced)</option>
+                  <option value="mixed">Mixed (Varied 33/33/33)</option>
+                </select>
+              </div>
+
+              {/* Marks per MCQ */}
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Marks per MCQ</label>
+                <select
+                  value={aiForm.marksPerMcq}
+                  onChange={(e) => setAiForm((prev) => ({ ...prev, marksPerMcq: Number(e.target.value) }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-mono"
+                >
+                  <option value={1}>1 Mark</option>
+                  <option value={2}>2 Marks</option>
+                  <option value={5}>5 Marks</option>
+                </select>
+              </div>
+
+              {/* Language Selector */}
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Language</label>
+                <select
+                  value={aiForm.language}
+                  onChange={(e) => setAiForm((prev) => ({ ...prev, language: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+                >
+                  <option value="english">English</option>
+                  <option value="urdu">Urdu (اردو)</option>
+                  <option value="bilingual">English + Urdu (Bilingual)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                AI questions will be placed in an editable review stage prior to student visibility.
+              </span>
+
+              <button
+                type="button"
+                onClick={() => generateQuestionsMutation.mutate()}
+                disabled={generateQuestionsMutation.isPending || !aiForm.topic.trim()}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {generateQuestionsMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                <span>Generate Questions with AI</span>
+              </button>
             </div>
           </div>
 
-          {/* Enrolled Students Table */}
-          {isLoadingEnrollments ? (
-            <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 text-primary animate-spin" />
-              <p className="text-sm text-muted-foreground">Loading section gradebook...</p>
+          {/* Teacher Review & Editable Questions Table */}
+          {draftQuestions.length > 0 && (
+            <div className="glass-card p-6 rounded-2xl border border-border space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <CheckSquare className="w-5 h-5 text-emerald-500" />
+                  <div>
+                    <h3 className="font-extrabold text-base">
+                      Teacher Question Review Stage ({draftQuestions.length} Items)
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Edit text, verify answer keys, or reject questions before scheduling quiz.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Assessment Title..."
+                    value={assessmentTitle}
+                    onChange={(e) => setAssessmentTitle(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/40 w-52 sm:w-64"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => publishAssessmentMutation.mutate({ status: 'draft' })}
+                    disabled={publishAssessmentMutation.isPending}
+                    className="px-4 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold transition-all cursor-pointer"
+                  >
+                    Save as Draft
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPublishModalOpen(true)}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                  >
+                    <span>Configure & Publish Quiz</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Questions List */}
+              <div className="space-y-4">
+                {draftQuestions.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-xl bg-background border border-border hover:border-primary/40 transition-all space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-lg bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
+                          {idx + 1}
+                        </span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
+                          {q.difficulty || 'medium'}
+                        </span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                          {q.bloomTaxonomyLevel || 'Understand'}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold text-muted-foreground">
+                          {q.marks || 1} Mark(s)
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveToQuestionBank(q)}
+                          title="Save to permanent Question Bank"
+                          className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                        >
+                          <BookOpen className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRejectQuestion(idx)}
+                          title="Reject and remove question"
+                          className="p-1.5 rounded-lg hover:bg-rose-500/10 text-muted-foreground hover:text-rose-500 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Question Statement Input */}
+                    <div>
+                      <textarea
+                        rows={2}
+                        value={q.questionText}
+                        onChange={(e) => handleUpdateDraftQuestion(idx, 'questionText', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border text-xs focus:outline-none focus:ring-1 focus:ring-primary/40 font-medium resize-none"
+                      />
+                    </div>
+
+                    {/* 4 Options Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(q.options || []).map((opt, oIdx) => {
+                        const isCorrect = q.correctAnswer === opt;
+                        return (
+                          <div
+                            key={oIdx}
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
+                              isCorrect
+                                ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500/30'
+                                : 'bg-background border-border text-foreground'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`correct-answer-${idx}`}
+                              checked={isCorrect}
+                              onChange={() => handleUpdateDraftQuestion(idx, 'correctAnswer', opt)}
+                              className="accent-emerald-600 cursor-pointer"
+                              title="Set as correct answer"
+                            />
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => handleUpdateDraftOption(idx, oIdx, e.target.value)}
+                              className="w-full bg-transparent text-xs focus:outline-none font-medium"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Explanation / Answer Key Verification */}
+                    <div className="text-xs bg-muted/30 p-2.5 rounded-xl border border-border/60">
+                      <span className="font-bold text-muted-foreground block text-[11px] mb-1">
+                        Pedagogical Explanation:
+                      </span>
+                      <input
+                        type="text"
+                        value={q.explanation || ''}
+                        onChange={(e) => handleUpdateDraftQuestion(idx, 'explanation', e.target.value)}
+                        placeholder="Explanation for students after result release..."
+                        className="w-full bg-transparent text-xs focus:outline-none text-muted-foreground italic"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          ) : filteredEnrollments.length === 0 ? (
-            <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
-              No students enrolled in this section.
+          )}
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 2: MY QUIZZES & ASSIGNMENTS DIRECTORY
+      ========================================================================= */}
+      {activeTab === 'assessments' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-base flex items-center gap-2">
+              <FileText className="w-5 h-5 text-primary" />
+              Course Assessments Directory ({assessments.length})
+            </h3>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('generator')}
+              className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm hover:opacity-90 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create New Quiz / Assignment</span>
+            </button>
+          </div>
+
+          {isLoadingAssessments ? (
+            <div className="p-12 text-center text-xs text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+              Loading assessments...
+            </div>
+          ) : assessments.length === 0 ? (
+            <div className="glass-card p-12 text-center text-xs text-muted-foreground rounded-2xl">
+              No assessments found for this section. Click "AI Quiz Generator" above to create one.
             </div>
           ) : (
-            <div className="glass-card rounded-2xl overflow-hidden">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {assessments.map((a) => (
+                <div
+                  key={a.id}
+                  className="glass-card p-5 rounded-2xl border border-border hover:border-primary/40 transition-all space-y-4 flex flex-col justify-between"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        a.assessmentType === 'quiz'
+                          ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                          : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                      }`}>
+                        {a.assessmentType}
+                      </span>
+
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        a.status === 'published'
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                          : a.status === 'scheduled'
+                          ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                      }`}>
+                        {a.status}
+                      </span>
+                    </div>
+
+                    <h4 className="font-extrabold text-sm text-foreground line-clamp-1">{a.title}</h4>
+                    <p className="text-xs text-muted-foreground line-clamp-2">{a.topic || a.description || 'No description'}</p>
+                  </div>
+
+                  <div className="space-y-3 pt-2 border-t border-border/60 text-xs">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        {a.durationMinutes ? `${a.durationMinutes} Mins` : 'Untimed'}
+                      </span>
+                      <span className="font-mono font-bold text-foreground">{a.totalMarks} Marks</span>
+                      <span>{a.questionsCount || 0} Questions</span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-muted-foreground text-[11px]">
+                      <span>Deadline:</span>
+                      <span className="font-mono font-bold text-foreground">
+                        {new Date(a.dueDate).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveGradingAssessment(a);
+                          setActiveTab('grading');
+                        }}
+                        className="flex-1 py-1.5 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-colors cursor-pointer"
+                      >
+                        Submissions ({a.submittedAttemptsCount || 0})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 3: SUBMISSIONS & GRADING DASHBOARD
+      ========================================================================= */}
+      {activeTab === 'grading' && (
+        <div className="space-y-6">
+          {/* Assessment Picker & Telemetry Header */}
+          <div className="glass-card p-6 rounded-2xl border border-border space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-3">
+              <div>
+                <h3 className="font-extrabold text-base flex items-center gap-2">
+                  <CheckSquare className="w-5 h-5 text-emerald-500" />
+                  Submissions & Grading Review
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Select assessment to review student answers, inspect auto-graded MCQs, and assign rubric scores.
+                </p>
+              </div>
+
+              {/* Assessment Selector */}
+              <select
+                value={activeGradingAssessment?.id || ''}
+                onChange={(e) => {
+                  const target = assessments.find((a) => String(a.id) === e.target.value);
+                  setActiveGradingAssessment(target || null);
+                }}
+                className="px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer max-w-sm"
+              >
+                {assessments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    [{a.assessmentType.toUpperCase()}] {a.title} ({a.totalMarks} Marks)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Telemetry Chips */}
+            {submissionsOverview && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-500/10 border border-border">
+                  <span className="text-muted-foreground block text-[10px] uppercase font-bold">Assigned</span>
+                  <span className="text-xl font-extrabold text-foreground">
+                    {submissionsOverview.telemetry.totalAssigned}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
+                  <span className="block text-[10px] uppercase font-bold">Submitted</span>
+                  <span className="text-xl font-extrabold">
+                    {submissionsOverview.telemetry.submittedCount}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
+                  <span className="block text-[10px] uppercase font-bold">Pending Review</span>
+                  <span className="text-xl font-extrabold">
+                    {submissionsOverview.telemetry.pendingGradingCount}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                  <span className="block text-[10px] uppercase font-bold">Auto-Graded</span>
+                  <span className="text-xl font-extrabold">
+                    {submissionsOverview.telemetry.gradedCount || submissionsOverview.telemetry.submittedCount}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400">
+                  <span className="block text-[10px] uppercase font-bold">Class Average</span>
+                  <span className="text-xl font-extrabold">
+                    {submissionsOverview.telemetry.averageScore} / {activeGradingAssessment?.totalMarks}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Student Submissions Roster */}
+          <div className="glass-card rounded-2xl overflow-hidden border border-border">
+            {isLoadingSubmissions ? (
+              <div className="p-12 text-center text-xs text-muted-foreground">
+                <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+                Loading enrolled students and submissions...
+              </div>
+            ) : !submissionsOverview ? (
+              <div className="p-12 text-center text-xs text-muted-foreground">
+                No active assessment selected.
+              </div>
+            ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
+                  <thead className="bg-muted/60 border-b border-border text-muted-foreground font-bold uppercase tracking-wider text-[11px]">
                     <tr>
-                      <th className="p-3.5">Student Roll Number</th>
+                      <th className="p-3.5">Roll Number</th>
                       <th className="p-3.5">Student Name</th>
-                      <th className="p-3.5">Academic Cohort</th>
-                      <th className="p-3.5">Course Status</th>
-                      <th className="p-3.5">Final Score (%)</th>
-                      <th className="p-3.5">HEC Grade</th>
-                      <th className="p-3.5">Grade Points</th>
+                      <th className="p-3.5">Submission State</th>
+                      <th className="p-3.5">Score Obtained</th>
+                      <th className="p-3.5">Percentage</th>
                       <th className="p-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredEnrollments.map((enr) => {
-                      const isGraded = enr.grade != null && enr.finalNumericScore != null;
-
-                      return (
-                        <tr key={enr.id} className="hover:bg-muted/30 transition-colors">
-                          <td className="p-3.5 font-mono font-bold text-foreground">
-                            {enr.studentRollNumber || 'N/A'}
-                          </td>
-                          <td className="p-3.5 font-semibold text-foreground">
-                            {enr.studentName || 'Student Name'}
-                          </td>
-                          <td className="p-3.5 text-muted-foreground">
-                            {enr.departmentCode || 'CS'} · Batch {enr.batchYear || '2026'} (Sem {enr.semester || 1})
-                          </td>
-                          <td className="p-3.5">
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                                isGraded
-                                  ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                                  : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                              }`}
-                            >
-                              {isGraded ? 'Completed' : 'Enrolled'}
-                            </span>
-                          </td>
-                          <td className="p-3.5 font-mono font-bold text-foreground">
-                            {isGraded ? `${Number(enr.finalNumericScore).toFixed(1)}%` : '—'}
-                          </td>
-                          <td className="p-3.5">
-                            {isGraded ? (
-                              <span className="font-bold px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-400 font-mono">
-                                {enr.grade}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-                          <td className="p-3.5 font-mono font-semibold text-foreground">
-                            {isGraded ? Number(enr.gradePoints).toFixed(2) : '—'}
-                          </td>
-                          <td className="p-3.5 text-right">
-                            <button
-                              onClick={() => {
-                                setCourseGradeModal(enr);
-                                setFinalScoreInput(enr.finalNumericScore ? String(enr.finalNumericScore) : '');
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                              <span>{isGraded ? 'Update Grade' : 'Record Grade'}</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Modal: Official Course Grade Entry */}
-      {courseGradeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => {
-                setCourseGradeModal(null);
-                setFinalScoreInput('');
-              }}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-lg text-foreground">Record Official Course Grade</h3>
-                <p className="text-xs text-muted-foreground">
-                  Triggers automated SGPA & CGPA engine for student.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-muted/60 border border-border my-4 space-y-1 text-xs">
-              <p>
-                <span className="text-muted-foreground">Student:</span>{' '}
-                <strong className="text-foreground">{courseGradeModal.studentName}</strong> (
-                <span className="font-mono">{courseGradeModal.studentRollNumber}</span>)
-              </p>
-              <p>
-                <span className="text-muted-foreground">Course:</span>{' '}
-                <strong className="text-foreground">
-                  {courseGradeModal.courseCode} - {courseGradeModal.courseTitle}
-                </strong>
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Final Aggregate Score (0 - 100%) <span className="text-destructive">*</span>
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  required
-                  placeholder="e.g. 85.5"
-                  value={finalScoreInput}
-                  onChange={(e) => setFinalScoreInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40 font-mono text-base font-bold"
-                />
-              </div>
-
-              {/* Live HEC Grade & Points Preview */}
-              {finalScoreInput && (
-                <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-muted-foreground">HEC Letter Grade:</span>
-                    <p className="text-lg font-black text-purple-400 font-mono mt-0.5">
-                      {liveHecPreview.grade}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Grade Points:</span>
-                    <p className="text-lg font-black text-foreground font-mono mt-0.5">
-                      {liveHecPreview.gradePoints} / 4.00
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Status:</span>
-                    <p className="text-xs font-bold text-emerald-500 mt-1">
-                      {liveHecPreview.grade !== 'F' ? 'Passed' : 'Failed'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCourseGradeModal(null);
-                    setFinalScoreInput('');
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    gradeEnrollmentMutation.isPending ||
-                    !finalScoreInput ||
-                    Number(finalScoreInput) < 0 ||
-                    Number(finalScoreInput) > 100
-                  }
-                  onClick={() =>
-                    gradeEnrollmentMutation.mutate({
-                      enrollmentId: courseGradeModal.id,
-                      finalNumericScore: finalScoreInput,
-                    })
-                  }
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/20 disabled:opacity-50 transition-all cursor-pointer"
-                >
-                  {gradeEnrollmentMutation.isPending && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  )}
-                  <span>Submit & Recalculate CGPA</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Drawer / Modal: Review Submissions for Assignment */}
-      {activeReviewAssignment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => setActiveReviewAssignment(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="mb-4">
-              <span className="text-xs font-bold text-purple-400">
-                {activeReviewAssignment.courseCode} · Section {activeReviewAssignment.sectionName}
-              </span>
-              <h3 className="font-bold text-xl text-foreground mt-0.5">
-                {activeReviewAssignment.title}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                Max Score: {activeReviewAssignment.maxMarks} marks · Due:{' '}
-                {new Date(activeReviewAssignment.dueDate).toLocaleString()}
-              </p>
-            </div>
-
-            {isLoadingSubmissions ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
-                Loading submissions...
-              </div>
-            ) : submissions.length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                No submissions received yet for this assignment.
-              </div>
-            ) : (
-              <div className="rounded-xl border border-border overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 border-b border-border text-muted-foreground font-semibold">
-                    <tr>
-                      <th className="p-3">Student</th>
-                      <th className="p-3">Submitted At</th>
-                      <th className="p-3">Score / Grade</th>
-                      <th className="p-3">Status</th>
-                      <th className="p-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {submissions.map((sub) => (
-                      <tr key={sub.id} className="hover:bg-muted/30">
-                        <td className="p-3 font-semibold text-foreground">
-                          {sub.studentName} ({sub.studentRollNumber})
-                        </td>
-                        <td className="p-3 text-muted-foreground">
-                          {new Date(sub.submittedAt).toLocaleDateString()}
-                        </td>
-                        <td className="p-3 font-bold text-foreground">
-                          {sub.marksObtained != null ? (
-                            <span className="text-emerald-500 font-mono">
-                              {sub.marksObtained} / {activeReviewAssignment.maxMarks}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">Ungraded</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                              sub.status === 'graded'
-                                ? 'bg-emerald-500/10 text-emerald-500'
-                                : 'bg-amber-500/10 text-amber-500'
-                            }`}
-                          >
-                            {sub.status}
+                    {submissionsOverview.students.map((stu) => (
+                      <tr key={stu.studentId} className="hover:bg-muted/30 transition-colors">
+                        <td className="p-3.5 font-mono font-bold text-foreground">{stu.rollNumber}</td>
+                        <td className="p-3.5 font-medium">{stu.studentName}</td>
+                        <td className="p-3.5">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            stu.submissionState === 'submitted' || stu.submissionState === 'graded'
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                              : stu.submissionState === 'in_progress'
+                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                              : stu.submissionState === 'timed_out'
+                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                              : 'bg-slate-500/10 text-muted-foreground border border-border'
+                          }`}>
+                            {stu.submissionState}
                           </span>
                         </td>
-                        <td className="p-3 text-right">
-                          <button
-                            onClick={() => handleOpenGradeModal(sub)}
-                            className="px-3 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-semibold text-xs cursor-pointer"
-                          >
-                            {sub.status === 'graded' ? 'Edit Grade' : 'Grade Submission'}
-                          </button>
+                        <td className="p-3.5 font-mono font-bold text-foreground">
+                          {stu.scoreObtained !== null && stu.scoreObtained !== undefined
+                            ? `${stu.scoreObtained} / ${stu.totalMarks || activeGradingAssessment?.totalMarks}`
+                            : '-'}
+                        </td>
+                        <td className="p-3.5 font-mono">
+                          {stu.percentage !== null && stu.percentage !== undefined ? `${stu.percentage}%` : '-'}
+                        </td>
+                        <td className="p-3.5 text-right">
+                          {stu.attemptId && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await api.get(`/assessments/attempts/${stu.attemptId}/result`);
+                                setGradingDrawerData(res.data?.data || res.data);
+                              }}
+                              className="px-3 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-colors cursor-pointer"
+                            >
+                              Inspect Responses
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -773,203 +1209,452 @@ export default function TeacherAssessmentsPage() {
         </div>
       )}
 
-      {/* Drawer: Grade Individual Assignment Submission */}
-      {gradingModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => setGradingModalData(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-bold text-lg text-foreground mb-1">Grade Submission</h3>
-            <p className="text-xs text-muted-foreground">
-              Student: {gradingModalData.studentName} ({gradingModalData.studentRollNumber})
-            </p>
-
-            <div className="space-y-4 mt-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Score Obtained (Max: {activeReviewAssignment?.maxMarks || 100})
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max={activeReviewAssignment?.maxMarks || 100}
-                  value={gradeForm.marksObtained}
-                  onChange={(e) =>
-                    setGradeForm({ ...gradeForm, marksObtained: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40 font-mono font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Qualitative Feedback
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Provide recommendations, feedback on methodology, and pointers for improvement..."
-                  value={gradeForm.feedback}
-                  onChange={(e) => setGradeForm({ ...gradeForm, feedback: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setGradingModalData(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => gradeSubmissionMutation.mutate()}
-                  disabled={gradeSubmissionMutation.isPending || !gradeForm.marksObtained}
-                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
-                >
-                  {gradeSubmissionMutation.isPending && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  )}
-                  <span>Save Grade</span>
-                </button>
-              </div>
+      {/* =========================================================================
+          TAB 4: SECTION GRADEBOOK & LEARNING ANALYTICS
+      ========================================================================= */}
+      {activeTab === 'gradebook' && (
+        <div className="space-y-6">
+          {/* Header Controls Bar */}
+          <div className="glass-card p-6 rounded-2xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-extrabold text-base flex items-center gap-2">
+                <Award className="w-5 h-5 text-emerald-500" />
+                Section Consolidated Gradebook
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Multi-assessment aggregation with HEC-compliant weighted letter grade computation.
+              </p>
             </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsWeightsModalOpen(true)}
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Sliders className="w-4 h-4 text-primary" />
+                <span>Configure Weights</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportGradebookCSV}
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-muted-foreground" />
+                <span>Export CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Gradebook</span>
+              </button>
+            </div>
+          </div>
+
+          {/* AI Learning Gap & Struggle Topics Alert */}
+          {gradebookData?.aiAnalytics && (
+            <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <div>
+                  <span className="font-bold text-purple-900 dark:text-purple-200 block">
+                    AI Pedagogical Intelligence:
+                  </span>
+                  <span className="text-purple-800 dark:text-purple-300">
+                    {gradebookData.aiAnalytics.recommendedAction}
+                  </span>
+                </div>
+              </div>
+
+              {gradebookData.aiAnalytics.struggleTopics?.length > 0 && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-bold text-muted-foreground">Topic Accuracy:</span>
+                  {gradebookData.aiAnalytics.struggleTopics.slice(0, 3).map((st, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-0.5 rounded-lg bg-background border border-purple-500/30 text-[11px] font-mono font-bold"
+                    >
+                      {st.topic}: {st.topicAccuracyPct}%
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Consolidated Gradebook Matrix Table */}
+          <div className="glass-card rounded-2xl overflow-hidden border border-border">
+            {isLoadingGradebook ? (
+              <div className="p-12 text-center text-xs text-muted-foreground">
+                <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+                Calculating gradebook matrix & weighted percentages...
+              </div>
+            ) : !gradebookData ? (
+              <div className="p-12 text-center text-xs text-muted-foreground">
+                No gradebook data available for this section.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-muted/60 border-b border-border text-muted-foreground font-bold uppercase tracking-wider text-[11px]">
+                    <tr>
+                      <th className="p-3.5 text-center w-12">S.No</th>
+                      <th className="p-3.5 w-36">Roll Number</th>
+                      <th className="p-3.5">Student Name</th>
+                      {(gradebookData.assessments || []).map((a) => (
+                        <th key={a.id} className="p-3.5 text-center">
+                          {a.title}
+                          <span className="block text-[10px] font-normal text-muted-foreground">
+                            {a.assessmentType} ({a.totalMarks}m)
+                          </span>
+                        </th>
+                      ))}
+                      <th className="p-3.5 text-center font-bold text-foreground">Weighted %</th>
+                      <th className="p-3.5 text-center font-bold text-foreground">HEC Grade</th>
+                      <th className="p-3.5 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {gradebookData.gradebookMatrix.map((stu) => (
+                      <tr key={stu.studentId} className="hover:bg-muted/30 transition-colors">
+                        <td className="p-3.5 text-center font-mono text-muted-foreground">{stu.sNo}</td>
+                        <td className="p-3.5 font-mono font-bold text-foreground">{stu.rollNumber}</td>
+                        <td className="p-3.5 font-medium">{stu.studentName}</td>
+                        {(gradebookData.assessments || []).map((a) => {
+                          const sc = stu.scores[a.id];
+                          return (
+                            <td key={a.id} className="p-3.5 text-center font-mono">
+                              {sc !== null && sc !== undefined ? (
+                                <span className="font-bold text-foreground">{sc}</span>
+                              ) : (
+                                <span className="text-muted-foreground">-</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className="p-3.5 text-center font-mono font-extrabold text-primary">
+                          {stu.overallWeightedScore}%
+                        </td>
+                        <td className="p-3.5 text-center font-bold">
+                          <span className={`px-2 py-0.5 rounded-lg text-xs ${
+                            stu.gradeLetter.startsWith('A')
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-extrabold'
+                              : stu.gradeLetter.startsWith('B')
+                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold'
+                              : stu.gradeLetter.startsWith('C')
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 font-extrabold'
+                          }`}>
+                            {stu.gradeLetter}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-center">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                            stu.isPassing
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {stu.isPassing ? 'PASS' : 'FAIL'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Modal: Create Assignment */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => setIsCreateModalOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      {/* =========================================================================
+          TAB 5: QUESTION BANK REPOSITORY
+      ========================================================================= */}
+      {activeTab === 'bank' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-base flex items-center gap-2">
+              <FileQuestion className="w-5 h-5 text-primary" />
+              Permanent Course Question Bank ({questionBank.length})
+            </h3>
+          </div>
 
-            <div className="flex items-center gap-2.5 mb-1">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
-                <Award className="w-5 h-5" />
+          {isLoadingBank ? (
+            <div className="p-12 text-center text-xs text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+              Loading verified question bank items...
+            </div>
+          ) : questionBank.length === 0 ? (
+            <div className="glass-card p-12 text-center text-xs text-muted-foreground rounded-2xl">
+              No questions found in this course bank yet. Generate questions with AI and click "Save to Bank".
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {questionBank.map((q) => (
+                <div key={q.id} className="glass-card p-4 rounded-xl border border-border space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
+                      {q.difficulty || 'medium'}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                      {q.bloomTaxonomyLevel || 'Understand'}
+                    </span>
+                  </div>
+
+                  <p className="text-xs font-bold text-foreground">{q.questionText}</p>
+
+                  <div className="space-y-1">
+                    {(q.options || []).map((opt, i) => (
+                      <div
+                        key={i}
+                        className={`text-xs px-2.5 py-1 rounded-lg border ${
+                          opt === q.correctAnswer
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                            : 'bg-muted/30 border-border text-muted-foreground'
+                        }`}
+                      >
+                        {opt}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-border flex items-center justify-between">
+                    <span className="text-[11px] text-muted-foreground italic line-clamp-1">
+                      {q.explanation || 'Verified Key'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftQuestions((prev) => [...prev, q]);
+                        toast.success('Question added to active quiz draft!');
+                        setActiveTab('generator');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Add to Active Quiz
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: CONFIGURE & PUBLISH ASSESSMENT
+      ========================================================================= */}
+      {isPublishModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <Settings className="w-5 h-5 text-primary" />
+                <h3 className="font-extrabold text-base">Assessment Publishing Settings</h3>
               </div>
-              <div>
-                <h3 className="font-bold text-lg text-foreground">Create Coursework Assignment</h3>
-                <p className="text-xs text-muted-foreground">
-                  Published directly to student dashboard rosters.
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsPublishModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} className="space-y-4 mt-5">
+            <div className="space-y-3.5 text-xs">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Course Section <span className="text-destructive">*</span>
-                </label>
-                <select
-                  required
-                  value={assignmentForm.sectionId}
-                  onChange={(e) =>
-                    setAssignmentForm({ ...assignmentForm, sectionId: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
-                >
-                  <option value="">-- Select Target Section & Cohort --</option>
-                  {sections.map((sec) => (
-                    <option key={sec.id || sec.sectionId} value={sec.id || sec.sectionId}>
-                      [{sec.departmentCode || 'CS'}] Batch {sec.batchYear || '2026'} · Sem {sec.semester || 1} · Sec {sec.sectionName} — {sec.courseCode} ({sec.courseTitle})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Assignment Title <span className="text-destructive">*</span>
-                </label>
+                <label className="block font-bold text-foreground mb-1">Assessment Title</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. Assignment 2: Graph Traversal & Dijkstra Algorithm"
-                  value={assignmentForm.title}
-                  onChange={(e) => setAssignmentForm({ ...assignmentForm, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Instructions & Requirements
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Specify problem constraints, report guidelines, and programming languages allowed..."
-                  value={assignmentForm.description}
-                  onChange={(e) =>
-                    setAssignmentForm({ ...assignmentForm, description: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                  value={assessmentTitle}
+                  onChange={(e) => setAssessmentTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-bold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-foreground">
-                    Due Date & Time <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={assignmentForm.dueDate}
-                    onChange={(e) =>
-                      setAssignmentForm({ ...assignmentForm, dueDate: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1 text-foreground">
-                    Max Score / Marks <span className="text-destructive">*</span>
-                  </label>
+                  <label className="block font-bold text-foreground mb-1">Duration (Minutes)</label>
                   <input
                     type="number"
-                    min="1"
-                    required
-                    value={assignmentForm.maxMarks}
-                    onChange={(e) =>
-                      setAssignmentForm({ ...assignmentForm, maxMarks: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40 font-mono"
+                    min={1}
+                    max={180}
+                    value={publishSettings.durationMinutes}
+                    onChange={(e) => setPublishSettings((prev) => ({ ...prev, durationMinutes: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-foreground mb-1">Allowed Attempts</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={publishSettings.allowedAttempts}
+                    onChange={(e) => setPublishSettings((prev) => ({ ...prev, allowedAttempts: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono font-bold"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createAssignmentMutation.isPending}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 disabled:opacity-50 transition-all cursor-pointer"
-                >
-                  {createAssignmentMutation.isPending && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  )}
-                  <span>Publish Assignment</span>
-                </button>
+              <div>
+                <label className="block font-bold text-foreground mb-1">Submission Deadline</label>
+                <input
+                  type="datetime-local"
+                  value={publishSettings.dueDate}
+                  onChange={(e) => setPublishSettings((prev) => ({ ...prev, dueDate: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono font-bold"
+                />
               </div>
-            </form>
+
+              <div>
+                <label className="block font-bold text-foreground mb-1">Result & Explanation Visibility</label>
+                <select
+                  value={publishSettings.resultVisibility}
+                  onChange={(e) => setPublishSettings((prev) => ({ ...prev, resultVisibility: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none cursor-pointer"
+                >
+                  <option value="immediate">Immediate (Release score and keys right after submission)</option>
+                  <option value="after_deadline">After Deadline (Release after class window closes)</option>
+                  <option value="manual">Teacher-Controlled (Hold scores until manual release)</option>
+                </select>
+              </div>
+
+              <div className="space-y-2 pt-1 border-t border-border">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publishSettings.shuffleQuestions}
+                    onChange={(e) => setPublishSettings((prev) => ({ ...prev, shuffleQuestions: e.target.checked }))}
+                    className="accent-primary"
+                  />
+                  <span>Shuffle Questions per student attempt (Anti-cheat)</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publishSettings.shuffleOptions}
+                    onChange={(e) => setPublishSettings((prev) => ({ ...prev, shuffleOptions: e.target.checked }))}
+                    className="accent-primary"
+                  />
+                  <span>Shuffle Option Choices (A, B, C, D) per student</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publishSettings.allowLateSubmissions}
+                    onChange={(e) => setPublishSettings((prev) => ({ ...prev, allowLateSubmissions: e.target.checked }))}
+                    className="accent-primary"
+                  />
+                  <span>Allow late submissions with penalty flag</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsPublishModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => publishAssessmentMutation.mutate({ status: 'published' })}
+                disabled={publishAssessmentMutation.isPending}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer transition-all disabled:opacity-50"
+              >
+                {publishAssessmentMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span>Publish to Enrolled Students</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: STUDENT SUBMISSION INSPECTION DRAWER
+      ========================================================================= */}
+      {gradingDrawerData && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="font-extrabold text-base">Student Attempt Evaluation</h3>
+                <p className="text-xs text-muted-foreground">
+                  {gradingDrawerData.studentName} ({gradingDrawerData.rollNumber}) • {gradingDrawerData.assessmentTitle}
+                </p>
+              </div>
+
+              <div className="text-right">
+                <span className="text-xs text-muted-foreground block">Auto-Graded Score:</span>
+                <span className="text-lg font-mono font-extrabold text-primary">
+                  {gradingDrawerData.scoreObtained} / {gradingDrawerData.totalMarks} ({gradingDrawerData.percentage}%)
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto flex-1 space-y-3.5 pr-1">
+              {(gradingDrawerData.answers || []).map((ans, idx) => (
+                <div
+                  key={ans.answerId}
+                  className={`p-3.5 rounded-xl border text-xs space-y-2 ${
+                    ans.isCorrect
+                      ? 'bg-emerald-500/5 border-emerald-500/30'
+                      : 'bg-rose-500/5 border-rose-500/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold">
+                    <span>Q{idx + 1}: {ans.questionText}</span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                      ans.isCorrect ? 'bg-emerald-500/20 text-emerald-600' : 'bg-rose-500/20 text-rose-600'
+                    }`}>
+                      {ans.isCorrect ? 'CORRECT (1/1)' : 'INCORRECT (0/1)'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">
+                      Student Choice: <span className="font-bold text-foreground">{ans.selectedOption || ans.textResponse || 'No answer'}</span>
+                    </div>
+                    {!ans.isCorrect && (
+                      <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        Correct Key: <span>{ans.correctAnswer}</span>
+                      </div>
+                    )}
+                    {ans.explanation && (
+                      <div className="text-[11px] text-muted-foreground italic bg-muted/40 p-2 rounded-lg">
+                        {ans.explanation}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setGradingDrawerData(null)}
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer transition-colors"
+              >
+                Close Review
+              </button>
+            </div>
           </div>
         </div>
       )}

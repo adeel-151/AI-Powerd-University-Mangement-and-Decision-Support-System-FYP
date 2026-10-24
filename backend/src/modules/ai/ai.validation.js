@@ -22,8 +22,11 @@ const generateQuestionsSchema = Joi.object({
   bloomLevel: Joi.string()
     .valid('Remember', 'Understand', 'Apply', 'Analyze', 'Evaluate', 'Create')
     .default('Understand'),
-  difficulty: Joi.string().valid('easy', 'medium', 'hard').default('medium'),
-  count: Joi.number().integer().min(1).max(10).default(3),
+  difficulty: Joi.string().valid('easy', 'medium', 'hard', 'mixed').default('medium'),
+  count: Joi.number().integer().min(1).max(50).default(5),
+  marksPerMcq: Joi.number().valid(1, 2, 5).default(1),
+  language: Joi.string().valid('english', 'urdu', 'bilingual').default('english'),
+  assessmentType: Joi.string().valid('quiz', 'assignment').default('quiz'),
 });
 
 const triageComplaintSchema = Joi.object({
