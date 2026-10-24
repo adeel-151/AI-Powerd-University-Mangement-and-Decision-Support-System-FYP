@@ -450,6 +450,69 @@ class AssessmentsService {
 
     return updated;
   }
+
+  // ==========================================
+  // Real-Time Anti-Cheat & Proctoring Engine
+  // ==========================================
+
+  static async recordViolation(attemptId, payload, currentUser, req) {
+    let studentId = null;
+    if (currentUser.roles.includes(ROLES.STUDENT)) {
+      const student = await StudentsRepository.findByUserId(currentUser.id);
+      if (!student) {
+        throw new NotFoundError('Student profile not found for active user.');
+      }
+      studentId = student.id;
+    } else {
+      const attempt = await AssessmentsRepository.getAttemptById(attemptId);
+      if (!attempt) throw new NotFoundError('Attempt not found.');
+      studentId = attempt.studentId;
+    }
+
+    const result = await AssessmentsRepository.recordAttemptViolation(attemptId, studentId, payload);
+
+    if (result.terminated) {
+      await AuditService.log({
+        userId: currentUser ? currentUser.id : null,
+        action: 'ASSESSMENT_CHEATING_AUTO_TERMINATED',
+        resource: 'assessment_attempts',
+        resourceId: attemptId,
+        details: {
+          violationType: payload.violationType,
+          totalViolations: result.violationCount,
+          reason: result.reason,
+        },
+        ipAddress: req ? req.ip : null,
+        userAgent: req ? req.headers['user-agent'] : null,
+      });
+    }
+
+    return result;
+  }
+
+  static async getAssessmentAntiCheatRecords(assessmentId) {
+    const records = await AssessmentsRepository.getAssessmentAntiCheatRecords(assessmentId);
+    if (!records) {
+      throw new NotFoundError(`Assessment with ID ${assessmentId} not found.`);
+    }
+    return records;
+  }
+
+  static async overrideAntiCheat(attemptId, payload, currentUser, req) {
+    const updated = await AssessmentsRepository.overrideAttemptAntiCheat(attemptId, payload);
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'ASSESSMENT_ANTI_CHEAT_OVERRIDE',
+      resource: 'assessment_attempts',
+      resourceId: attemptId,
+      details: payload,
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return updated;
+  }
 }
 
 module.exports = AssessmentsService;

@@ -7,6 +7,8 @@ const {
   submitAttemptAnswersSchema,
   updateGradebookWeightsSchema,
   queryAssessmentsSchema,
+  recordViolationSchema,
+  overrideAntiCheatSchema,
 } = require('./assessments.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -102,6 +104,32 @@ router.post(
   authorizeRole(ROLES.STUDENT),
   validateRequest(submitAttemptAnswersSchema),
   AssessmentsController.submitAttempt
+);
+
+// ==========================================
+// Anti-Cheat & Real-Time Proctoring Routes
+// ==========================================
+
+// Log Real-time Violation (Student or System)
+router.post(
+  '/attempts/:attemptId/violations',
+  validateRequest(recordViolationSchema),
+  AssessmentsController.recordViolation
+);
+
+// Get Anti-Cheat Forensic Audit Records (Teachers & Admins)
+router.get(
+  '/:id/anti-cheat',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  AssessmentsController.getAssessmentAntiCheatRecords
+);
+
+// Override or Pardon Anti-Cheat Flag (Teachers & Admins)
+router.post(
+  '/attempts/:attemptId/override-flag',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(overrideAntiCheatSchema),
+  AssessmentsController.overrideAntiCheat
 );
 
 module.exports = router;

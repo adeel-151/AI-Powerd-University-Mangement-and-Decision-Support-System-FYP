@@ -133,6 +133,32 @@ const queryAssessmentsSchema = Joi.object({
   search: Joi.string().trim().allow('', null),
 });
 
+const recordViolationSchema = Joi.object({
+  violationType: Joi.string()
+    .valid(
+      'tab_switch',
+      'window_blur',
+      'copy_attempt',
+      'paste_attempt',
+      'context_menu',
+      'devtools_attempt',
+      'shortcut_violation',
+      'fullscreen_exit',
+      'abnormal_activity'
+    )
+    .required()
+    .messages({
+      'any.required': 'Violation type is required',
+    }),
+  details: Joi.string().trim().max(500).allow('', null),
+});
+
+const overrideAntiCheatSchema = Joi.object({
+  status: Joi.string().valid('graded', 'submitted', 'terminated', 'in_progress').required(),
+  pardonViolations: Joi.boolean().default(false),
+  reason: Joi.string().trim().max(500).allow('', null),
+});
+
 module.exports = {
   createAssessmentSchema,
   updateAssessmentSchema,
@@ -141,4 +167,6 @@ module.exports = {
   gradeSubmissionSchema,
   updateGradebookWeightsSchema,
   queryAssessmentsSchema,
+  recordViolationSchema,
+  overrideAntiCheatSchema,
 };

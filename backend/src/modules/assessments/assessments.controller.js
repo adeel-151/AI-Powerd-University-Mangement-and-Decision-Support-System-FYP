@@ -83,6 +83,35 @@ class AssessmentsController {
     );
     return ApiResponse.success(res, weights, 'Gradebook weights updated successfully');
   });
+
+  // Anti-Cheat & Proctoring Handlers
+  static recordViolation = asyncHandler(async (req, res) => {
+    const result = await AssessmentsService.recordViolation(
+      req.params.attemptId,
+      req.body,
+      req.user,
+      req
+    );
+    const message = result.terminated
+      ? 'Security violation recorded. Assessment terminated due to policy breach.'
+      : `Security violation recorded. ${result.strikesRemaining} strikes remaining.`;
+    return ApiResponse.success(res, result, message);
+  });
+
+  static getAssessmentAntiCheatRecords = asyncHandler(async (req, res) => {
+    const records = await AssessmentsService.getAssessmentAntiCheatRecords(req.params.id);
+    return ApiResponse.success(res, records, 'Assessment anti-cheat forensic records retrieved');
+  });
+
+  static overrideAntiCheat = asyncHandler(async (req, res) => {
+    const updated = await AssessmentsService.overrideAntiCheat(
+      req.params.attemptId,
+      req.body,
+      req.user,
+      req
+    );
+    return ApiResponse.success(res, updated, 'Anti-cheat status updated successfully');
+  });
 }
 
 module.exports = AssessmentsController;

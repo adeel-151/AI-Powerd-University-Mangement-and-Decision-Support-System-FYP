@@ -39,6 +39,13 @@ import {
   Sliders,
   CheckSquare,
   ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  Ban,
+  Lock,
+  Unlock,
+  History,
+  UserX,
   ChevronDown,
 } from 'lucide-react';
 
@@ -110,6 +117,9 @@ export default function TeacherAssessmentsPage() {
   const [isWeightsModalOpen, setIsWeightsModalOpen] = useState(false);
   const [activeGradingAssessment, setActiveGradingAssessment] = useState(null);
   const [gradingDrawerData, setGradingDrawerData] = useState(null); // student attempt/submission
+  const [antiCheatModalData, setAntiCheatModalData] = useState(null); // forensic audit log drawer
+  const [proctoringFilter, setProctoringFilter] = useState('all'); // 'all' | 'clean' | 'warnings' | 'terminated'
+  const [gradingSubView, setGradingSubView] = useState('submissions'); // 'submissions' | 'anti_cheat'
   const [manualGradeForm, setManualGradeForm] = useState({ marks: '', feedback: '' });
 
   // Publishing Configuration State
@@ -276,6 +286,51 @@ export default function TeacherAssessmentsPage() {
     },
     enabled: Boolean(activeGradingAssessment?.id && activeTab === 'grading'),
   });
+
+  // 4b. Fetch Anti-Cheat Telemetry & Forensic Incident Log
+  const { data: antiCheatData, isLoading: isLoadingAntiCheat, refetch: refetchAntiCheat } = useQuery({
+    queryKey: ['assessment-anti-cheat', activeGradingAssessment?.id],
+    queryFn: async () => {
+      if (!activeGradingAssessment?.id) return null;
+      const res = await api.get(`/assessments/${activeGradingAssessment.id}/anti-cheat`);
+      return res.data?.data || res.data;
+    },
+    enabled: Boolean(activeGradingAssessment?.id && activeTab === 'grading'),
+  });
+
+  // 4c. Override / Pardon Student Anti-Cheat Strike Mutation
+  const overrideAntiCheatMutation = useMutation({
+    mutationFn: async ({ attemptId, pardonViolations, status, reason }) => {
+      const res = await api.post(`/assessments/attempts/${attemptId}/override-flag`, {
+        pardonViolations,
+        status,
+        reason,
+      });
+      return res.data?.data || res.data;
+    },
+    onSuccess: (data) => {
+      toast.success(data?.isFlagged ? 'Proctoring security status updated.' : 'Student strikes pardoned and attempt reinstated!');
+      queryClient.invalidateQueries({ queryKey: ['assessment-submissions-overview', activeGradingAssessment?.id] });
+      queryClient.invalidateQueries({ queryKey: ['assessment-anti-cheat', activeGradingAssessment?.id] });
+      setAntiCheatModalData(null);
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || err.message || 'Failed to update proctoring status');
+    },
+  });
+
+  // Filtered Submissions by Proctoring Status
+  const filteredGradingStudents = useMemo(() => {
+    if (!submissionsOverview?.students) return [];
+    return submissionsOverview.students.filter((stu) => {
+      const vCount = Number(stu.violationCount || 0);
+      const isTerminated = stu.submissionState === 'terminated' || vCount > 3;
+      if (proctoringFilter === 'clean') return stu.attemptId && vCount === 0 && !isTerminated;
+      if (proctoringFilter === 'warnings') return stu.attemptId && vCount >= 1 && vCount <= 3 && !isTerminated;
+      if (proctoringFilter === 'terminated') return isTerminated;
+      return true;
+    });
+  }, [submissionsOverview, proctoringFilter]);
 
   // 5. Fetch Section Gradebook & Learning Analytics
   const { data: gradebookData, isLoading: isLoadingGradebook } = useQuery({
@@ -1094,49 +1149,150 @@ export default function TeacherAssessmentsPage() {
               </select>
             </div>
 
-            {/* Telemetry Chips */}
+            {/* Academic & Anti-Cheat Telemetry Grid */}
             {submissionsOverview && (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-500/10 border border-border">
-                  <span className="text-muted-foreground block text-[10px] uppercase font-bold">Assigned</span>
-                  <span className="text-xl font-extrabold text-foreground">
-                    {submissionsOverview.telemetry.totalAssigned}
-                  </span>
+              <div className="space-y-3">
+                {/* Academic Metrics Row */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-500/10 border border-border">
+                    <span className="text-muted-foreground block text-[10px] uppercase font-bold">Total Assigned</span>
+                    <span className="text-xl font-extrabold text-foreground">
+                      {submissionsOverview.telemetry.totalAssigned}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
+                    <span className="block text-[10px] uppercase font-bold">Submitted</span>
+                    <span className="text-xl font-extrabold">
+                      {submissionsOverview.telemetry.submittedCount}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
+                    <span className="block text-[10px] uppercase font-bold">Pending Review</span>
+                    <span className="text-xl font-extrabold">
+                      {submissionsOverview.telemetry.pendingGradingCount}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400">
+                    <span className="block text-[10px] uppercase font-bold">Class Average</span>
+                    <span className="text-xl font-extrabold">
+                      {submissionsOverview.telemetry.averageScore} / {activeGradingAssessment?.totalMarks}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
-                  <span className="block text-[10px] uppercase font-bold">Submitted</span>
-                  <span className="text-xl font-extrabold">
-                    {submissionsOverview.telemetry.submittedCount}
-                  </span>
-                </div>
+                {/* Anti-Cheat Proctoring Health Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+                    <div>
+                      <span className="text-emerald-700 dark:text-emerald-300 block text-[10px] uppercase font-extrabold tracking-wider flex items-center gap-1">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Clean Submissions (0 Strikes)
+                      </span>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Fully verified without anomaly</p>
+                    </div>
+                    <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+                      {submissionsOverview.telemetry.cleanCount || 0}
+                    </span>
+                  </div>
 
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
-                  <span className="block text-[10px] uppercase font-bold">Pending Review</span>
-                  <span className="text-xl font-extrabold">
-                    {submissionsOverview.telemetry.pendingGradingCount}
-                  </span>
-                </div>
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between">
+                    <div>
+                      <span className="text-amber-700 dark:text-amber-300 block text-[10px] uppercase font-extrabold tracking-wider flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Warning Strikes (1 to 3)
+                      </span>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Tab switches / window focus lost</p>
+                    </div>
+                    <span className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+                      {submissionsOverview.telemetry.warningCount || 0}
+                    </span>
+                  </div>
 
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                  <span className="block text-[10px] uppercase font-bold">Auto-Graded</span>
-                  <span className="text-xl font-extrabold">
-                    {submissionsOverview.telemetry.gradedCount || submissionsOverview.telemetry.submittedCount}
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400">
-                  <span className="block text-[10px] uppercase font-bold">Class Average</span>
-                  <span className="text-xl font-extrabold">
-                    {submissionsOverview.telemetry.averageScore} / {activeGradingAssessment?.totalMarks}
-                  </span>
+                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between">
+                    <div>
+                      <span className="text-rose-700 dark:text-rose-400 block text-[10px] uppercase font-extrabold tracking-wider flex items-center gap-1">
+                        <Ban className="w-3.5 h-3.5" />
+                        Terminated Cheaters (&gt;3 Strikes)
+                      </span>
+                      <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-0.5">Auto-locked & disqualified</p>
+                    </div>
+                    <span className="text-2xl font-extrabold text-rose-600 dark:text-rose-400 font-mono">
+                      {submissionsOverview.telemetry.terminatedCount || 0}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Student Submissions Roster */}
+          {/* Student Submissions & Anti-Cheat Roster */}
           <div className="glass-card rounded-2xl overflow-hidden border border-border">
+            {/* Filter Pills Bar */}
+            <div className="p-4 border-b border-border bg-muted/30 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-muted-foreground mr-1 flex items-center gap-1">
+                  <Filter className="w-3.5 h-3.5" /> Filter:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setProctoringFilter('all')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    proctoringFilter === 'all'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'bg-background border border-border hover:bg-muted text-muted-foreground'
+                  }`}
+                >
+                  All Students ({submissionsOverview?.students?.length || 0})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProctoringFilter('clean')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                    proctoringFilter === 'clean'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-background border border-border hover:bg-muted text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Clean ({submissionsOverview?.telemetry?.cleanCount || 0})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProctoringFilter('warnings')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                    proctoringFilter === 'warnings'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'bg-background border border-border hover:bg-muted text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Warnings ({submissionsOverview?.telemetry?.warningCount || 0})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProctoringFilter('terminated')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                    proctoringFilter === 'terminated'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'bg-background border border-border hover:bg-muted text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  <span>Terminated Cheaters ({submissionsOverview?.telemetry?.terminatedCount || 0})</span>
+                </button>
+              </div>
+
+              <div className="text-xs text-muted-foreground font-mono">
+                Showing {filteredGradingStudents.length} of {submissionsOverview?.students?.length || 0} enrolled
+              </div>
+            </div>
+
             {isLoadingSubmissions ? (
               <div className="p-12 text-center text-xs text-muted-foreground">
                 <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
@@ -1146,6 +1302,10 @@ export default function TeacherAssessmentsPage() {
               <div className="p-12 text-center text-xs text-muted-foreground">
                 No active assessment selected.
               </div>
+            ) : filteredGradingStudents.length === 0 ? (
+              <div className="p-12 text-center text-xs text-muted-foreground">
+                No students match the selected filter.
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -1154,53 +1314,130 @@ export default function TeacherAssessmentsPage() {
                       <th className="p-3.5">Roll Number</th>
                       <th className="p-3.5">Student Name</th>
                       <th className="p-3.5">Submission State</th>
+                      <th className="p-3.5">Anti-Cheat Record</th>
                       <th className="p-3.5">Score Obtained</th>
                       <th className="p-3.5">Percentage</th>
                       <th className="p-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {submissionsOverview.students.map((stu) => (
-                      <tr key={stu.studentId} className="hover:bg-muted/30 transition-colors">
-                        <td className="p-3.5 font-mono font-bold text-foreground">{stu.rollNumber}</td>
-                        <td className="p-3.5 font-medium">{stu.studentName}</td>
-                        <td className="p-3.5">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            stu.submissionState === 'submitted' || stu.submissionState === 'graded'
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                              : stu.submissionState === 'in_progress'
-                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                              : stu.submissionState === 'timed_out'
-                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                              : 'bg-slate-500/10 text-muted-foreground border border-border'
-                          }`}>
-                            {stu.submissionState}
-                          </span>
-                        </td>
-                        <td className="p-3.5 font-mono font-bold text-foreground">
-                          {stu.scoreObtained !== null && stu.scoreObtained !== undefined
-                            ? `${stu.scoreObtained} / ${stu.totalMarks || activeGradingAssessment?.totalMarks}`
-                            : '-'}
-                        </td>
-                        <td className="p-3.5 font-mono">
-                          {stu.percentage !== null && stu.percentage !== undefined ? `${stu.percentage}%` : '-'}
-                        </td>
-                        <td className="p-3.5 text-right">
-                          {stu.attemptId && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const res = await api.get(`/assessments/attempts/${stu.attemptId}/result`);
-                                setGradingDrawerData(res.data?.data || res.data);
-                              }}
-                              className="px-3 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-colors cursor-pointer"
-                            >
-                              Inspect Responses
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredGradingStudents.map((stu) => {
+                      const vCount = Number(stu.violationCount || 0);
+                      const isTerminated = stu.submissionState === 'terminated' || vCount > 3;
+
+                      return (
+                        <tr key={stu.studentId} className={`hover:bg-muted/30 transition-colors ${
+                          isTerminated ? 'bg-rose-500/[0.04]' : ''
+                        }`}>
+                          <td className="p-3.5 font-mono font-bold text-foreground">{stu.rollNumber}</td>
+                          <td className="p-3.5 font-medium">{stu.studentName}</td>
+                          <td className="p-3.5">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              isTerminated
+                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
+                                : stu.submissionState === 'submitted' || stu.submissionState === 'graded'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                : stu.submissionState === 'in_progress'
+                                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                                : stu.submissionState === 'timed_out'
+                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                : 'bg-slate-500/10 text-muted-foreground border border-border'
+                            }`}>
+                              {isTerminated ? 'Terminated' : stu.submissionState}
+                            </span>
+                          </td>
+
+                          {/* Anti-Cheat Status & Strikes Count */}
+                          <td className="p-3.5">
+                            {isTerminated ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                <Ban className="w-3 h-3 shrink-0" />
+                                <span>Disqualified ({vCount} Strikes)</span>
+                              </span>
+                            ) : vCount > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
+                                <span>Warning ({vCount}/3 Strikes)</span>
+                              </span>
+                            ) : stu.attemptId ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                <ShieldCheck className="w-3 h-3 shrink-0" />
+                                <span>Clean (0 Strikes)</span>
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground text-[11px]">-</span>
+                            )}
+                          </td>
+
+                          <td className="p-3.5 font-mono font-bold text-foreground">
+                            {isTerminated ? (
+                              <span className="text-rose-600 dark:text-rose-400">0.00 / {stu.totalMarks || activeGradingAssessment?.totalMarks}</span>
+                            ) : stu.scoreObtained !== null && stu.scoreObtained !== undefined ? (
+                              `${stu.scoreObtained} / ${stu.totalMarks || activeGradingAssessment?.totalMarks}`
+                            ) : (
+                              '-'
+                            )}
+                          </td>
+                          <td className="p-3.5 font-mono">
+                            {isTerminated ? (
+                              <span className="text-rose-600 dark:text-rose-400 font-bold">0.00%</span>
+                            ) : stu.percentage !== null && stu.percentage !== undefined ? (
+                              `${stu.percentage}%`
+                            ) : (
+                              '-'
+                            )}
+                          </td>
+
+                          {/* Actions: Inspect Responses + Anti-Cheat Log */}
+                          <td className="p-3.5 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {stu.attemptId && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const res = await api.get(`/assessments/attempts/${stu.attemptId}/result`);
+                                      setGradingDrawerData(res.data?.data || res.data);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-colors cursor-pointer"
+                                  >
+                                    Inspect Responses
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const record = (antiCheatData?.incidents || []).find((r) => String(r.attemptId) === String(stu.attemptId));
+                                      setAntiCheatModalData(
+                                        record || {
+                                          attemptId: stu.attemptId,
+                                          studentName: stu.studentName,
+                                          rollNumber: stu.rollNumber,
+                                          violationCount: stu.violationCount || 0,
+                                          isFlagged: stu.isFlagged || false,
+                                          terminationReason: stu.terminationReason,
+                                          attemptStatus: isTerminated ? 'terminated' : stu.submissionState,
+                                          violations: [],
+                                        }
+                                      );
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                                      isTerminated || vCount > 0
+                                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white border border-rose-500/30'
+                                        : 'bg-muted hover:bg-muted/80 text-muted-foreground'
+                                    }`}
+                                    title="View Anti-Cheat Incident Logs"
+                                  >
+                                    <ShieldAlert className="w-3.5 h-3.5" />
+                                    <span>Anti-Cheat Log</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1654,6 +1891,182 @@ export default function TeacherAssessmentsPage() {
               >
                 Close Review
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: STUDENT PROCTORING & ANTI-CHEAT FORENSIC INCIDENT LOG
+      ========================================================================= */}
+      {antiCheatModalData && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                  antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3
+                    ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400'
+                    : antiCheatModalData.violationCount > 0
+                    ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                    : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                }`}>
+                  {antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3 ? (
+                    <Ban className="w-5 h-5" />
+                  ) : antiCheatModalData.violationCount > 0 ? (
+                    <ShieldAlert className="w-5 h-5" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base flex items-center gap-2">
+                    Anti-Cheat Proctoring Incident Report
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {antiCheatModalData.studentName} ({antiCheatModalData.rollNumber}) • {activeGradingAssessment?.title}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAntiCheatModalData(null)}
+                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Status Summary Banner */}
+            <div className={`p-4 rounded-xl border text-xs space-y-2 ${
+              antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3
+                ? 'bg-rose-500/10 border-rose-500/30 text-rose-950 dark:text-rose-100'
+                : antiCheatModalData.violationCount > 0
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-100'
+                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-100'
+            }`}>
+              <div className="flex items-center justify-between font-extrabold">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                  {antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3 ? (
+                    <>
+                      <Ban className="w-4 h-4 text-rose-600" />
+                      <span>DISQUALIFIED & TERMINATED (&gt;3 STRIKES)</span>
+                    </>
+                  ) : antiCheatModalData.violationCount > 0 ? (
+                    <>
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                      <span>UNDER WARNING ({antiCheatModalData.violationCount} OF 3 STRIKES)</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>CLEAN PROCTORING RECORD (0 STRIKES)</span>
+                    </>
+                  )}
+                </span>
+                <span className="font-mono text-sm">
+                  {antiCheatModalData.violationCount || 0} Total Violations
+                </span>
+              </div>
+
+              {antiCheatModalData.terminationReason && (
+                <p className="text-[11px] opacity-90 leading-relaxed pt-1 border-t border-rose-500/20">
+                  <strong>Termination Note:</strong> {antiCheatModalData.terminationReason}
+                </p>
+              )}
+            </div>
+
+            {/* Incident Timeline Table */}
+            <div className="overflow-y-auto flex-1 space-y-2 pr-1">
+              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5 text-primary" />
+                <span>Forensic Incident Timeline ({(antiCheatModalData.violations || []).length} Events)</span>
+              </h4>
+
+              {(antiCheatModalData.violations || []).length === 0 ? (
+                <div className="p-8 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                  {antiCheatModalData.violationCount > 0
+                    ? `${antiCheatModalData.violationCount} infractions logged for this session.`
+                    : 'No suspicious browser activity detected during this student assessment.'}
+                </div>
+              ) : (
+                <div className="border border-border rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                      <tr>
+                        <th className="p-2.5">#</th>
+                        <th className="p-2.5">Time</th>
+                        <th className="p-2.5">Violation Type</th>
+                        <th className="p-2.5">Forensic Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {antiCheatModalData.violations.map((v, vIdx) => (
+                        <tr key={v.id || vIdx} className="hover:bg-muted/20">
+                          <td className="p-2.5 font-mono font-bold text-muted-foreground">{v.violationNumber || vIdx + 1}</td>
+                          <td className="p-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                            {v.occurredAt ? new Date(v.occurredAt).toLocaleTimeString() : 'N/A'}
+                          </td>
+                          <td className="p-2.5">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                              v.violationType === 'tab_switch'
+                                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                                : v.violationType === 'window_blur'
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                : v.violationType === 'copy_attempt' || v.violationType === 'paste_attempt'
+                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                            }`}>
+                              {v.violationType?.replace('_', ' ') || 'Anomaly'}
+                            </span>
+                          </td>
+                          <td className="p-2.5 text-foreground leading-snug">{v.details}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Teacher Intervention & Disciplinary Actions */}
+            <div className="pt-3 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-[11px] text-muted-foreground">
+                Instructor Authority: Reinstate accidentally locked students or confirm penalty.
+              </div>
+
+              <div className="flex items-center gap-2">
+                {(antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Are you sure you want to pardon all violations for ${antiCheatModalData.studentName}? This will reset their strikes to 0 and reinstate their attempt.`)) {
+                        overrideAntiCheatMutation.mutate({
+                          attemptId: antiCheatModalData.attemptId,
+                          pardonViolations: true,
+                          status: 'submitted',
+                          reason: 'Pardoned by instructor after technical review',
+                        });
+                      }
+                    }}
+                    disabled={overrideAntiCheatMutation.isPending}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-sm transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>Pardon & Reinstate</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setAntiCheatModalData(null)}
+                  className="px-4 py-1.5 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -30,6 +30,11 @@ import {
   Flag,
   Loader2,
   CheckSquare,
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  Ban,
+  Lock,
 } from 'lucide-react';
 
 export default function StudentAssessmentsPage() {
@@ -56,6 +61,13 @@ export default function StudentAssessmentsPage() {
   const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
   const [submissionText, setSubmissionText] = useState('');
   const [attachmentUrl, setAttachmentUrl] = useState('');
+
+  // Real-Time Anti-Cheat Proctoring State
+  const [violationCount, setViolationCount] = useState(0);
+  const [activeWarning, setActiveWarning] = useState(null); // { violationType, violationNumber, strikesRemaining, message }
+  const [isTerminatedLockout, setIsTerminatedLockout] = useState(false);
+  const [terminationReason, setTerminationReason] = useState('');
+  const lastViolationTimeRef = useRef(0);
 
   // 1. Fetch Published Assessments for Student's Enrolled Sections
   const {
@@ -136,11 +148,130 @@ export default function StudentAssessmentsPage() {
       });
       setCurrentQuestionIndex(0);
       setSelectedAnswers({});
+      setViolationCount(Number(data.attempt?.violationCount || 0));
+      setActiveWarning(null);
+
+      if (data.attempt?.status === 'terminated' || Number(data.attempt?.violationCount || 0) > 3) {
+        setIsTerminatedLockout(true);
+        setTerminationReason(data.attempt?.terminationReason || 'Exceeded allowable security violations limit (3 strikes).');
+      } else {
+        setIsTerminatedLockout(false);
+        setTerminationReason('');
+      }
+
       toast.success(data.isResumed ? 'Resumed active quiz attempt!' : 'Quiz attempt started! Good luck.');
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || 'Failed to start quiz attempt');
     }
   };
+
+  // Anti-Cheat Violation Logger
+  const handleRecordViolation = async (violationType, details) => {
+    if (!activeQuizSession || isTerminatedLockout || isSubmittingQuiz) return;
+    const now = Date.now();
+    // Throttle rapid repeated triggers within 1.5 seconds
+    if (now - lastViolationTimeRef.current < 1500) return;
+    lastViolationTimeRef.current = now;
+
+    try {
+      const res = await api.post(`/assessments/attempts/${activeQuizSession.attempt.id}/violations`, {
+        violationType,
+        details,
+      });
+      const data = res.data?.data || res.data;
+      setViolationCount(data.violationCount);
+
+      if (data.terminated) {
+        setIsTerminatedLockout(true);
+        setTerminationReason(data.reason || 'Disqualified: Exceeded allowable security violation limit (3 strikes).');
+        setActiveWarning(null);
+        queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
+        toast.error('🚫 Assessment Terminated: Security violation limit exceeded.');
+      } else {
+        setActiveWarning({
+          violationType,
+          violationNumber: data.violationNumber,
+          strikesRemaining: data.strikesRemaining,
+          message: details,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to log violation:', err);
+    }
+  };
+
+  // Anti-Cheat Anomaly Detection Event Listeners Effect
+  useEffect(() => {
+    if (!activeQuizSession || isTerminatedLockout) return;
+
+    // 1. Tab Switching Detection
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        handleRecordViolation('tab_switch', 'Browser tab switched or quiz window minimized');
+      }
+    };
+
+    // 2. Window Focus Loss (Split-Screen, Desktop Click, Alt-Tab)
+    const handleWindowBlur = () => {
+      handleRecordViolation('window_blur', 'Window lost focus (clicked on external window or desktop)');
+    };
+
+    // 3. Copy / Cut / Paste Prevention
+    const handleCopy = (e) => {
+      e.preventDefault();
+      handleRecordViolation('copy_attempt', 'Attempted to copy assessment questions or options');
+    };
+    const handleCut = (e) => {
+      e.preventDefault();
+      handleRecordViolation('copy_attempt', 'Attempted to cut assessment content');
+    };
+    const handlePaste = (e) => {
+      e.preventDefault();
+      handleRecordViolation('paste_attempt', 'Attempted to paste external content into test');
+    };
+
+    // 4. Right-Click Context Menu Prevention
+    const handleContextMenu = (e) => {
+      e.preventDefault();
+      handleRecordViolation('context_menu', 'Right-click context menu blocked during assessment');
+    };
+
+    // 5. Prohibited Key Combinations (Ctrl+C, Ctrl+V, Ctrl+U, F12, Inspect)
+    const handleKeyDown = (e) => {
+      const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (
+        (isCtrlOrMeta && ['c', 'v', 'x', 'u', 'p', 's', 'a'].includes(key)) ||
+        e.key === 'F12' ||
+        (isCtrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key))
+      ) {
+        e.preventDefault();
+        handleRecordViolation(
+          'shortcut_violation',
+          `Prohibited keyboard combination detected: ${isCtrlOrMeta ? 'Ctrl+' : ''}${e.key.toUpperCase()}`
+        );
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+    document.addEventListener('copy', handleCopy);
+    document.addEventListener('cut', handleCut);
+    document.addEventListener('paste', handlePaste);
+    document.addEventListener('contextmenu', handleContextMenu);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+      document.removeEventListener('copy', handleCopy);
+      document.removeEventListener('cut', handleCut);
+      document.removeEventListener('paste', handlePaste);
+      document.removeEventListener('contextmenu', handleContextMenu);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activeQuizSession, isTerminatedLockout, isSubmittingQuiz]);
 
   // Option Click & Background Autosave
   const handleSelectOption = (questionId, option) => {
@@ -191,6 +322,17 @@ export default function StudentAssessmentsPage() {
       toast.error(err.response?.data?.message || err.message || 'Failed to submit quiz');
     } finally {
       setIsSubmittingQuiz(false);
+    }
+  };
+
+  // View Graded Quiz Result Details
+  const handleViewResult = async (attemptId) => {
+    if (!attemptId) return;
+    try {
+      const res = await api.get(`/assessments/attempts/${attemptId}/result`);
+      setResultModalData(res.data?.data || res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to fetch assessment result');
     }
   };
 
@@ -322,17 +464,55 @@ export default function StudentAssessmentsPage() {
                     </span>
                   </div>
 
+                  {/* Anti-Cheat / Result Status Indicator */}
+                  {a.myAttemptStatus === 'terminated' && (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-extrabold text-[11px]">
+                      <Ban className="w-3.5 h-3.5 shrink-0" />
+                      <span>Terminated & Disqualified ({a.myViolationCount || 4} Violations)</span>
+                    </div>
+                  )}
+
+                  {(a.myAttemptStatus === 'submitted' || a.myAttemptStatus === 'graded') && (
+                    <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
+                      <span className="flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Score: {a.myScoreObtained} / {a.totalMarks}</span>
+                      </span>
+                      <span className="font-mono font-extrabold">{a.myPercentage}%</span>
+                    </div>
+                  )}
+
                   {/* Actions */}
                   <div className="pt-1">
                     {isQuiz ? (
-                      <button
-                        type="button"
-                        onClick={() => handleStartQuiz(a)}
-                        className="w-full py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                      >
-                        <Clock className="w-4 h-4" />
-                        <span>Start Online Quiz</span>
-                      </button>
+                      a.myAttemptStatus === 'terminated' ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-extrabold text-xs cursor-not-allowed flex items-center justify-center gap-1.5 opacity-90 shadow-sm"
+                        >
+                          <Ban className="w-4 h-4" />
+                          <span>Assessment Disqualified</span>
+                        </button>
+                      ) : a.myAttemptStatus === 'submitted' || a.myAttemptStatus === 'graded' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleViewResult(a.myAttemptId)}
+                          className="w-full py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600 text-emerald-600 hover:text-white font-extrabold text-xs border border-emerald-500/30 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                        >
+                          <Award className="w-4 h-4" />
+                          <span>View Graded Result & Feedback</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleStartQuiz(a)}
+                          className="w-full py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <Clock className="w-4 h-4" />
+                          <span>{a.myAttemptStatus === 'in_progress' ? 'Resume Online Quiz' : 'Start Online Quiz'}</span>
+                        </button>
+                      )
                     ) : (
                       <button
                         type="button"
@@ -359,8 +539,8 @@ export default function StudentAssessmentsPage() {
       ========================================================================= */}
       {activeQuizSession && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            {/* Top Bar: Title, Questions Counter, Live Synchronized Timer */}
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 relative">
+            {/* Top Bar: Title, Questions Counter, Real-time Anti-Cheat Strikes Badge, Live Countdown Timer */}
             <div className="p-4 border-b border-border bg-muted/40 flex items-center justify-between flex-wrap gap-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
@@ -371,26 +551,51 @@ export default function StudentAssessmentsPage() {
                 </h2>
               </div>
 
-              {/* Countdown Timer Banner */}
-              <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono font-extrabold text-sm ${
-                remainingSeconds < 120
-                  ? 'bg-rose-500/10 text-rose-600 border-rose-500/30 animate-pulse'
-                  : 'bg-primary/10 text-primary border-primary/20'
-              }`}>
-                <Clock className="w-4 h-4" />
-                <span>
-                  {Math.floor(remainingSeconds / 60)
-                    .toString()
-                    .padStart(2, '0')}
-                  :
-                  {(remainingSeconds % 60).toString().padStart(2, '0')}
-                </span>
-                <span className="text-[10px] font-normal uppercase text-muted-foreground">remaining</span>
+              <div className="flex items-center gap-2.5">
+                {/* Real-time Anti-Cheat Strikes Badge */}
+                <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm ${
+                  violationCount === 0
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                    : violationCount <= 2
+                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/40 animate-pulse'
+                }`}>
+                  {violationCount === 0 ? (
+                    <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                  ) : (
+                    <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
+                  )}
+                  <span>
+                    Anti-Cheat: <span className="font-mono text-sm">{violationCount}</span> / 3 Strikes
+                  </span>
+                  {violationCount > 0 && violationCount <= 3 && (
+                    <span className="text-[10px] uppercase font-semibold text-rose-600 dark:text-rose-400">
+                      ({3 - violationCount} left)
+                    </span>
+                  )}
+                </div>
+
+                {/* Countdown Timer Banner */}
+                <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono font-extrabold text-sm ${
+                  remainingSeconds < 120
+                    ? 'bg-rose-500/10 text-rose-600 border-rose-500/30 animate-pulse'
+                    : 'bg-primary/10 text-primary border-primary/20'
+                }`}>
+                  <Clock className="w-4 h-4" />
+                  <span>
+                    {Math.floor(remainingSeconds / 60)
+                      .toString()
+                      .padStart(2, '0')}
+                    :
+                    {(remainingSeconds % 60).toString().padStart(2, '0')}
+                  </span>
+                  <span className="text-[10px] font-normal uppercase text-muted-foreground">remaining</span>
+                </div>
               </div>
             </div>
 
             {/* Quiz Body: Question Canvas + Question Palette */}
-            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6 select-none relative">
               {/* Question Canvas (Left 3 columns) */}
               <div className="md:col-span-3 space-y-5">
                 {activeQuizSession.questions.length > 0 && (() => {
@@ -530,6 +735,116 @@ export default function StudentAssessmentsPage() {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL OVERLAY: ANTI-CHEAT SECURITY VIOLATION WARNING (STRIKES 1 TO 3)
+      ========================================================================= */}
+      {activeWarning && !isTerminatedLockout && (
+        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border-2 border-amber-500 shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
+                  Proctoring Anomaly Detected
+                </span>
+                <h3 className="text-lg font-extrabold text-foreground">
+                  Security Warning: Strike {activeWarning.violationNumber} of 3
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 space-y-1.5 leading-relaxed">
+              <div className="font-bold flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Violation: {activeWarning.message || 'Suspicious activity detected'}</span>
+              </div>
+              <p className="text-[11px] opacity-90">
+                You switched browser tabs, lost window focus, or attempted an unauthorized shortcut/copy command.
+              </p>
+            </div>
+
+            <div className="text-xs text-muted-foreground space-y-2">
+              <p className="font-bold text-foreground">
+                ⚠️ Strike Policy Notice:
+              </p>
+              <p className="text-[11px] leading-relaxed">
+                You have <strong className="text-rose-600 dark:text-rose-400 font-mono text-xs">{activeWarning.strikesRemaining}</strong> warning(s) remaining.
+                If you exceed 3 strikes (i.e. on your 4th violation), this assessment will be <strong className="text-rose-600 font-bold">IMMEDIATELY TERMINATED</strong>, your attempt will be auto-submitted as <strong className="text-rose-600 font-bold">DISQUALIFIED (Zero Score)</strong>, and an anti-cheat incident log will be delivered to your course instructor.
+              </p>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveWarning(null)}
+                className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs shadow-md shadow-amber-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Check className="w-4 h-4 stroke-[3]" />
+                <span>I Understand & Resume Test</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL OVERLAY: ASSESSMENT TERMINATED & DISQUALIFIED (EXCEEDED 3 STRIKES)
+      ========================================================================= */}
+      {isTerminatedLockout && (
+        <div className="fixed inset-0 z-[70] bg-black/90 backdrop-blur-lg flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-card text-foreground rounded-2xl border-2 border-rose-600 shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 text-center">
+            <div className="w-16 h-16 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
+              <Ban className="w-10 h-10 stroke-[2.5]" />
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block">
+                Academic Integrity Violation
+              </span>
+              <h3 className="text-xl font-extrabold text-foreground">
+                Assessment Terminated & Locked
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Your online assessment session has been terminated due to anti-cheat policy violations.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-left space-y-2 text-xs">
+              <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-bold">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>Status: Disqualified</span>
+                </span>
+                <span className="font-mono">{violationCount} Strikes Recorded</span>
+              </div>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                <strong className="text-foreground">Reason:</strong> {terminationReason || 'Exceeded the allowable security violation threshold (more than 3 strikes).'}
+              </p>
+              <div className="pt-1 text-[11px] text-muted-foreground border-t border-rose-500/20">
+                A digital forensic log with exact timestamps, event types, and browser metrics has been submitted to your course teacher for review.
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsTerminatedLockout(false);
+                  setActiveQuizSession(null);
+                  setActiveWarning(null);
+                  queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
+                }}
+                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow-lg shadow-rose-600/30 transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>Return to Assessments Dashboard</span>
+              </button>
             </div>
           </div>
         </div>

@@ -15,7 +15,7 @@ class AssessmentsRepository {
     const params = [];
     let paramIndex = 1;
 
-    let studentAttemptSelect = `'unattempted' AS "myAttemptStatus", 0.00 AS "myScoreObtained", 0.00 AS "myPercentage", NULL::bigint AS "myAttemptId",`;
+    let studentAttemptSelect = `'unattempted' AS "myAttemptStatus", 0.00 AS "myScoreObtained", 0.00 AS "myPercentage", NULL::bigint AS "myAttemptId", 0 AS "myViolationCount", NULL AS "myTerminationReason",`;
     if (studentId) {
       const sIdx = paramIndex++;
       params.push(studentId);
@@ -33,6 +33,11 @@ class AssessmentsRepository {
           0.00
         ) AS "myPercentage",
         (SELECT att.id FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1) AS "myAttemptId",
+        COALESCE(
+          (SELECT att.violation_count FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1),
+          0
+        ) AS "myViolationCount",
+        (SELECT att.termination_reason FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1) AS "myTerminationReason",
       `;
     }
 
@@ -620,6 +625,9 @@ class AssessmentsRepository {
         att.total_marks AS "totalMarks",
         att.percentage,
         att.status AS "attemptStatus",
+        COALESCE(att.violation_count, 0) AS "violationCount",
+        COALESCE(att.is_flagged, false) AS "isFlagged",
+        att.termination_reason AS "terminationReason",
         CASE 
           WHEN att.id IS NULL THEN 'not_started'
           WHEN att.status = 'in_progress' AND NOW() > att.expires_at THEN 'timed_out'
@@ -645,6 +653,10 @@ class AssessmentsRepository {
       .map((s) => Number(s.scoreObtained));
     const averageScore = scores.length > 0 ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)) : 0;
 
+    const cleanCount = students.filter((s) => s.attemptId && Number(s.violationCount) === 0).length;
+    const warningCount = students.filter((s) => s.attemptId && Number(s.violationCount) >= 1 && Number(s.violationCount) <= 3 && s.submissionState !== 'terminated').length;
+    const terminatedCount = students.filter((s) => s.submissionState === 'terminated' || Number(s.violationCount) > 3).length;
+
     return {
       assessment,
       telemetry: {
@@ -653,6 +665,9 @@ class AssessmentsRepository {
         pendingGradingCount,
         gradedCount,
         averageScore,
+        cleanCount,
+        warningCount,
+        terminatedCount,
       },
       students,
     };
@@ -875,6 +890,226 @@ class AssessmentsRepository {
     ];
     const result = await query(sql, params);
     return result.rows[0];
+  }
+
+  // ==========================================
+  // Real-Time Anti-Cheat & Proctoring Engine
+  // ==========================================
+
+  static async recordAttemptViolation(attemptId, studentId, { violationType, details }) {
+    // 1. Fetch current attempt status and violation count
+    const attemptRes = await query(
+      `SELECT id, assessment_id AS "assessmentId", student_id AS "studentId", status, 
+              violation_count AS "violationCount", is_flagged AS "isFlagged"
+       FROM assessment_attempts 
+       WHERE id = $1`,
+      [attemptId]
+    );
+
+    if (attemptRes.rows.length === 0) {
+      const { NotFoundError } = require('../../errors/app-error');
+      throw new NotFoundError('Assessment attempt not found.');
+    }
+
+    const attempt = attemptRes.rows[0];
+
+    // Verify student ownership
+    if (String(attempt.studentId) !== String(studentId)) {
+      const { AuthorizationError } = require('../../errors/app-error');
+      throw new AuthorizationError('You are not authorized to log security events for this attempt.');
+    }
+
+    // If attempt is already terminated or submitted, return terminated
+    if (attempt.status === 'terminated') {
+      return {
+        terminated: true,
+        violationCount: Number(attempt.violationCount),
+        violationNumber: Number(attempt.violationCount),
+        strikesRemaining: 0,
+        reason: 'Attempt has already been terminated due to security violations.',
+      };
+    }
+
+    if (attempt.status === 'submitted' || attempt.status === 'graded') {
+      return {
+        terminated: false,
+        violationCount: Number(attempt.violationCount),
+        violationNumber: Number(attempt.violationCount),
+        strikesRemaining: 0,
+        reason: 'Attempt is already submitted.',
+      };
+    }
+
+    const newViolationCount = Number(attempt.violationCount || 0) + 1;
+    // Exceeded 3 strikes (4th violation terminates session)
+    const shouldTerminate = newViolationCount > 3;
+
+    // 2. Insert violation record
+    await query(
+      `INSERT INTO assessment_violations (
+         attempt_id, assessment_id, student_id, violation_type, violation_number, details, occurred_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)`,
+      [attemptId, attempt.assessmentId, studentId, violationType, newViolationCount, details || 'Security policy anomaly detected']
+    );
+
+    // 3. Update attempt telemetry
+    const incidentObj = {
+      type: violationType,
+      violationNumber: newViolationCount,
+      details: details || 'Security policy anomaly detected',
+      timestamp: new Date().toISOString(),
+    };
+
+    if (shouldTerminate) {
+      await query(
+        `UPDATE assessment_attempts
+         SET violation_count = $1,
+             is_flagged = true,
+             status = 'terminated',
+             submitted_at = CURRENT_TIMESTAMP,
+             termination_reason = 'Disqualified: Exceeded allowable security violation limit (3 strikes).',
+             proctoring_log = COALESCE(proctoring_log, '[]'::jsonb) || $2::jsonb,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3`,
+        [newViolationCount, JSON.stringify([incidentObj]), attemptId]
+      );
+
+      return {
+        terminated: true,
+        violationCount: newViolationCount,
+        violationNumber: newViolationCount,
+        strikesRemaining: 0,
+        reason: 'Disqualified: You have exceeded the allowable security violation limit (3 strikes). Your assessment has been terminated and locked.',
+      };
+    } else {
+      await query(
+        `UPDATE assessment_attempts
+         SET violation_count = $1,
+             is_flagged = (CASE WHEN $1 >= 2 THEN true ELSE is_flagged END),
+             proctoring_log = COALESCE(proctoring_log, '[]'::jsonb) || $2::jsonb,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3`,
+        [newViolationCount, JSON.stringify([incidentObj]), attemptId]
+      );
+
+      return {
+        terminated: false,
+        violationCount: newViolationCount,
+        violationNumber: newViolationCount,
+        strikesRemaining: Math.max(0, 3 - newViolationCount),
+      };
+    }
+  }
+
+  static async getAssessmentAntiCheatRecords(assessmentId) {
+    const assessment = await this.findById(assessmentId);
+    if (!assessment) return null;
+
+    const sql = `
+      SELECT 
+        att.id AS "attemptId",
+        att.assessment_id AS "assessmentId",
+        st.id AS "studentId",
+        st.roll_number AS "rollNumber",
+        u.first_name || ' ' || u.last_name AS "studentName",
+        u.email AS "studentEmail",
+        att.status AS "attemptStatus",
+        COALESCE(att.violation_count, 0) AS "violationCount",
+        COALESCE(att.is_flagged, false) AS "isFlagged",
+        att.termination_reason AS "terminationReason",
+        att.score_obtained AS "scoreObtained",
+        att.total_marks AS "totalMarks",
+        att.percentage,
+        att.started_at AS "startedAt",
+        att.submitted_at AS "submittedAt",
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', v.id,
+                'violationType', v.violation_type,
+                'violationNumber', v.violation_number,
+                'details', v.details,
+                'occurredAt', v.occurred_at
+              ) ORDER BY v.occurred_at ASC
+            )
+            FROM assessment_violations v
+            WHERE v.attempt_id = att.id
+          ),
+          '[]'::json
+        ) AS violations
+      FROM assessment_attempts att
+      JOIN students st ON st.id = att.student_id
+      JOIN users u ON u.id = st.user_id
+      WHERE att.assessment_id = $1
+      ORDER BY att.violation_count DESC, att.is_flagged DESC, st.roll_number ASC
+    `;
+    const res = await query(sql, [assessmentId]);
+    const records = res.rows;
+
+    const totalAttempts = records.length;
+    const cleanCount = records.filter((r) => Number(r.violationCount) === 0).length;
+    const warningCount = records.filter((r) => Number(r.violationCount) >= 1 && Number(r.violationCount) <= 3 && r.attemptStatus !== 'terminated').length;
+    const terminatedCount = records.filter((r) => r.attemptStatus === 'terminated' || Number(r.violationCount) > 3).length;
+
+    return {
+      assessment,
+      telemetry: {
+        totalAttempts,
+        cleanCount,
+        warningCount,
+        terminatedCount,
+      },
+      records,
+    };
+  }
+
+  static async getAttemptViolations(attemptId) {
+    const sql = `
+      SELECT 
+        v.id,
+        v.attempt_id AS "attemptId",
+        v.assessment_id AS "assessmentId",
+        v.student_id AS "studentId",
+        v.violation_type AS "violationType",
+        v.violation_number AS "violationNumber",
+        v.details,
+        v.occurred_at AS "occurredAt"
+      FROM assessment_violations v
+      WHERE v.attempt_id = $1
+      ORDER BY v.occurred_at ASC
+    `;
+    const res = await query(sql, [attemptId]);
+    return res.rows;
+  }
+
+  static async overrideAttemptAntiCheat(attemptId, { status, pardonViolations, reason }) {
+    if (pardonViolations) {
+      const sql = `
+        UPDATE assessment_attempts
+        SET violation_count = 0,
+            is_flagged = false,
+            status = $1,
+            termination_reason = NULL,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2
+        RETURNING *
+      `;
+      const res = await query(sql, [status || 'submitted', attemptId]);
+      return res.rows[0];
+    } else {
+      const sql = `
+        UPDATE assessment_attempts
+        SET status = $1,
+            termination_reason = $2,
+            is_flagged = CASE WHEN $1 = 'terminated' THEN true ELSE is_flagged END,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $3
+        RETURNING *
+      `;
+      const res = await query(sql, [status, reason || null, attemptId]);
+      return res.rows[0];
+    }
   }
 }
 
