@@ -16,10 +16,13 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
     session_date DATE NOT NULL DEFAULT CURRENT_DATE,
     slot_number INT NOT NULL DEFAULT 1,
     topic_covered VARCHAR(255),
+    status VARCHAR(20) NOT NULL DEFAULT 'submitted',
+    amendment_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_attendance_session_slot UNIQUE (section_id, session_date, slot_number),
-    CONSTRAINT chk_attendance_slot_number CHECK (slot_number BETWEEN 1 AND 12)
+    CONSTRAINT chk_attendance_slot_number CHECK (slot_number BETWEEN 1 AND 12),
+    CONSTRAINT chk_attendance_session_status CHECK (status IN ('draft', 'submitted', 'amended'))
 );
 
 CREATE TRIGGER trg_attendance_sessions_updated_at

@@ -17,14 +17,19 @@ const createAttendanceSessionSchema = Joi.object({
     'number.max': 'Slot number must be between 1 and 12',
   }),
   topicCovered: Joi.string().trim().max(255).allow('', null),
+  status: Joi.string().valid('draft', 'submitted').default('submitted'),
 });
 
 const updateAttendanceSessionSchema = Joi.object({
   roomId: Joi.number().integer().positive().allow(null),
   topicCovered: Joi.string().trim().max(255).allow('', null),
+  status: Joi.string().valid('draft', 'submitted', 'amended'),
+  amendmentReason: Joi.string().trim().max(500).allow('', null),
 }).min(1);
 
 const submitAttendanceRecordsSchema = Joi.object({
+  status: Joi.string().valid('draft', 'submitted', 'amended').default('submitted'),
+  amendmentReason: Joi.string().trim().max(500).allow('', null),
   records: Joi.array()
     .items(
       Joi.object({
@@ -50,9 +55,14 @@ const queryAttendanceSessionSchema = Joi.object({
   dateTo: Joi.date().iso(),
 });
 
+const queryDailySectionReportSchema = Joi.object({
+  date: Joi.date().iso().default(() => new Date().toISOString().split('T')[0]),
+});
+
 module.exports = {
   createAttendanceSessionSchema,
   updateAttendanceSessionSchema,
   submitAttendanceRecordsSchema,
   queryAttendanceSessionSchema,
+  queryDailySectionReportSchema,
 };

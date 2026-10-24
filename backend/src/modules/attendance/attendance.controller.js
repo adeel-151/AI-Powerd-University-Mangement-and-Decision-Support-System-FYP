@@ -33,11 +33,22 @@ class AttendanceController {
   static submitRecords = asyncHandler(async (req, res) => {
     const records = await AttendanceService.submitAttendanceRecords(
       req.params.id,
-      req.body.records,
+      req.body,
       req.user,
       req
     );
     return ApiResponse.success(res, records, 'Attendance roll call records saved successfully');
+  });
+
+  static getSessionSheet = asyncHandler(async (req, res) => {
+    const sheet = await AttendanceService.getSessionSheet(req.params.id, req.user);
+    return ApiResponse.success(res, sheet, 'Session attendance register sheet retrieved successfully');
+  });
+
+  static getDailySectionReport = asyncHandler(async (req, res) => {
+    const date = req.query.date || new Date().toISOString().split('T')[0];
+    const report = await AttendanceService.getDailySectionReport(req.params.sectionId, date, req.user);
+    return ApiResponse.success(res, report, 'Daily section attendance report retrieved successfully');
   });
 
   static getSectionSummary = asyncHandler(async (req, res) => {

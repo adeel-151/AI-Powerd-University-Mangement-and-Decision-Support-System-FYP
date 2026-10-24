@@ -111,6 +111,7 @@ class AttendanceService {
       sessionDate: data.sessionDate,
       slotNumber: data.slotNumber,
       topicCovered: data.topicCovered,
+      status: data.status || 'submitted',
     });
 
     await AuditService.log({
@@ -193,7 +194,7 @@ class AttendanceService {
     return { id };
   }
 
-  static async submitAttendanceRecords(sessionId, records, currentUser, req) {
+  static async submitAttendanceRecords(sessionId, payload, currentUser, req) {
     const session = await AttendanceRepository.findSessionById(sessionId);
     if (!session) {
       throw new NotFoundError(`Attendance session with ID ${sessionId} not found.`);
@@ -211,22 +212,52 @@ class AttendanceService {
       }
     }
 
+    // Normalize payload: can be array of records or { records, status, amendmentReason }
+    const records = Array.isArray(payload) ? payload : (payload.records || []);
+    const newStatus = payload.status || (session.status === 'submitted' && payload.amendmentReason ? 'amended' : session.status || 'submitted');
+    const amendmentReason = payload.amendmentReason || null;
+
     let savedRecords;
     await withTransaction(async (client) => {
       savedRecords = await AttendanceRepository.upsertAttendanceRecords(sessionId, records, client);
+      if (newStatus !== session.status || amendmentReason) {
+        await AttendanceRepository.updateSession(sessionId, { status: newStatus, amendmentReason }, client);
+      }
     });
 
+    const isCorrection = session.status === 'submitted' || Boolean(amendmentReason);
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,
-      action: 'ATTENDANCE_RECORDS_SUBMIT',
+      action: isCorrection ? 'ATTENDANCE_CORRECTION' : 'ATTENDANCE_RECORDS_SUBMIT',
       resource: 'attendance_sessions',
       resourceId: sessionId,
-      details: { totalRecorded: records.length },
+      details: {
+        totalRecorded: records.length,
+        status: newStatus,
+        amendmentReason: amendmentReason || 'Roll Call Submission',
+      },
       ipAddress: req ? req.ip : null,
       userAgent: req ? req.headers['user-agent'] : null,
     });
 
     return savedRecords;
+  }
+
+  static async getSessionSheet(sessionId, currentUser) {
+    const sheet = await AttendanceRepository.getSessionSheet(sessionId);
+    if (!sheet) {
+      throw new NotFoundError(`Attendance session with ID ${sessionId} not found.`);
+    }
+    return sheet;
+  }
+
+  static async getDailySectionReport(sectionId, date, currentUser) {
+    const section = await SectionsRepository.findById(sectionId);
+    if (!section) {
+      throw new NotFoundError(`Section with ID ${sectionId} not found.`);
+    }
+    const report = await AttendanceRepository.getDailySectionReport(sectionId, date);
+    return report;
   }
 
   static async getSectionAttendanceSummary(sectionId) {

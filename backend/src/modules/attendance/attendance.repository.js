@@ -15,9 +15,11 @@ class AttendanceRepository {
         att.room_id AS "roomId",
         r.room_number AS "roomNumber",
         r.building,
-        att.session_date AS "sessionDate",
+        att.session_date::text AS "sessionDate",
         att.slot_number AS "slotNumber",
         att.topic_covered AS "topicCovered",
+        att.status,
+        att.amendment_reason AS "amendmentReason",
         COUNT(rec.id)::int AS "totalRecordsCount",
         COUNT(rec.id) FILTER (WHERE rec.status = 'present')::int AS "presentCount",
         COUNT(rec.id) FILTER (WHERE rec.status = 'absent')::int AS "absentCount",
@@ -105,9 +107,11 @@ class AttendanceRepository {
         att.room_id AS "roomId",
         r.room_number AS "roomNumber",
         r.building,
-        att.session_date AS "sessionDate",
+        att.session_date::text AS "sessionDate",
         att.slot_number AS "slotNumber",
         att.topic_covered AS "topicCovered",
+        att.status,
+        att.amendment_reason AS "amendmentReason",
         att.created_at AS "createdAt",
         att.updated_at AS "updatedAt"
       FROM attendance_sessions att
@@ -124,19 +128,19 @@ class AttendanceRepository {
 
   static async findSessionBySlot(sectionId, sessionDate, slotNumber) {
     const sql = `
-      SELECT id FROM attendance_sessions
+      SELECT id, status FROM attendance_sessions
       WHERE section_id = $1 AND session_date = $2 AND slot_number = $3
     `;
     const result = await query(sql, [sectionId, sessionDate, slotNumber]);
     return result.rows[0] || null;
   }
 
-  static async createSession({ sectionId, teacherId, roomId, sessionDate, slotNumber, topicCovered }, client) {
+  static async createSession({ sectionId, teacherId, roomId, sessionDate, slotNumber, topicCovered, status = 'submitted' }, client) {
     const sql = `
-      INSERT INTO attendance_sessions (section_id, teacher_id, room_id, session_date, slot_number, topic_covered)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      INSERT INTO attendance_sessions (section_id, teacher_id, room_id, session_date, slot_number, topic_covered, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id, section_id AS "sectionId", teacher_id AS "teacherId", room_id AS "roomId",
-                session_date AS "sessionDate", slot_number AS "slotNumber", topic_covered AS "topicCovered", created_at AS "createdAt"
+                session_date AS "sessionDate", slot_number AS "slotNumber", topic_covered AS "topicCovered", status, created_at AS "createdAt"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, [
@@ -146,6 +150,7 @@ class AttendanceRepository {
       sessionDate,
       slotNumber,
       topicCovered || null,
+      status || 'submitted',
     ]);
     return result.rows[0];
   }
@@ -163,6 +168,14 @@ class AttendanceRepository {
       setClauses.push(`topic_covered = $${index++}`);
       params.push(fields.topicCovered);
     }
+    if (fields.status !== undefined) {
+      setClauses.push(`status = $${index++}`);
+      params.push(fields.status);
+    }
+    if (fields.amendmentReason !== undefined) {
+      setClauses.push(`amendment_reason = $${index++}`);
+      params.push(fields.amendmentReason);
+    }
 
     if (setClauses.length === 0) return null;
 
@@ -171,7 +184,7 @@ class AttendanceRepository {
       SET ${setClauses.join(', ')}
       WHERE id = $1
       RETURNING id, section_id AS "sectionId", teacher_id AS "teacherId", room_id AS "roomId",
-                session_date AS "sessionDate", slot_number AS "slotNumber", topic_covered AS "topicCovered", updated_at AS "updatedAt"
+                session_date AS "sessionDate", slot_number AS "slotNumber", topic_covered AS "topicCovered", status, amendment_reason AS "amendmentReason", updated_at AS "updatedAt"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, params);
@@ -320,6 +333,223 @@ class AttendanceRepository {
 
     const result = await query(sql, params);
     return result.rows;
+  }
+
+  static async getSessionSheet(id) {
+    const sessionSql = `
+      SELECT 
+        att.id,
+        att.section_id AS "sectionId",
+        sec.section_name AS "sectionName",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        COALESCE(p.name, 'Undergraduate Studies') AS "programName",
+        COALESCE(p.code, d.code) AS "programCode",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        c.credit_hours AS "creditHours",
+        att.teacher_id AS "teacherId",
+        t.employee_id AS "teacherEmployeeId",
+        u.first_name || ' ' || u.last_name AS "teacherName",
+        u.email AS "teacherEmail",
+        att.room_id AS "roomId",
+        r.room_number AS "roomNumber",
+        r.building,
+        att.session_date::text AS "sessionDate",
+        att.slot_number AS "slotNumber",
+        att.topic_covered AS "topicCovered",
+        att.status,
+        att.amendment_reason AS "amendmentReason",
+        att.created_at AS "createdAt",
+        att.updated_at AS "updatedAt"
+      FROM attendance_sessions att
+      JOIN sections sec ON sec.id = att.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
+      LEFT JOIN programs p ON p.department_id = d.id
+      JOIN teachers t ON t.id = att.teacher_id
+      JOIN users u ON u.id = t.user_id
+      LEFT JOIN rooms r ON r.id = att.room_id
+      WHERE att.id = $1
+    `;
+    const sessionRes = await query(sessionSql, [id]);
+    const session = sessionRes.rows[0];
+    if (!session) return null;
+
+    const recordsSql = `
+      SELECT 
+        rec.id,
+        rec.student_id AS "studentId",
+        st.roll_number AS "rollNumber",
+        st.registration_no AS "registrationNo",
+        st.current_semester AS "currentSemester",
+        u.first_name || ' ' || u.last_name AS "studentName",
+        u.email AS "studentEmail",
+        rec.status,
+        rec.remarks
+      FROM attendance_records rec
+      JOIN students st ON st.id = rec.student_id
+      JOIN users u ON u.id = st.user_id
+      WHERE rec.session_id = $1
+      ORDER BY st.roll_number ASC
+    `;
+    const recordsRes = await query(recordsSql, [id]);
+    const records = recordsRes.rows.map((r, idx) => ({
+      sNo: idx + 1,
+      ...r,
+    }));
+
+    const totalStudents = records.length;
+    const presentCount = records.filter((r) => r.status === 'present').length;
+    const absentCount = records.filter((r) => r.status === 'absent').length;
+    const lateCount = records.filter((r) => r.status === 'late').length;
+    const excusedCount = records.filter((r) => r.status === 'excused').length;
+    const attendancePercentage =
+      totalStudents > 0
+        ? Number((((presentCount + lateCount) / totalStudents) * 100).toFixed(1))
+        : 0;
+
+    return {
+      ...session,
+      institutionName: 'UNIVERSITY OF AGRICULTURE, PESHAWAR',
+      records,
+      summary: {
+        totalStudents,
+        presentCount,
+        absentCount,
+        lateCount,
+        excusedCount,
+        attendancePercentage,
+      },
+    };
+  }
+
+  static async getDailySectionReport(sectionId, date) {
+    const secSql = `
+      SELECT 
+        sec.id,
+        sec.section_name AS "sectionName",
+        d.id AS "departmentId",
+        d.name AS "departmentName",
+        d.code AS "departmentCode",
+        COALESCE(p.name, 'Undergraduate Degree Program') AS "programName",
+        COALESCE(p.code, d.code) AS "programCode",
+        ses.name AS "sessionName",
+        ses.code AS "sessionCode"
+      FROM sections sec
+      JOIN courses c ON c.id = sec.course_id
+      JOIN departments d ON d.id = c.department_id
+      LEFT JOIN programs p ON p.department_id = d.id
+      JOIN academic_sessions ses ON ses.id = sec.session_id
+      WHERE sec.id = $1
+      LIMIT 1
+    `;
+    const secRes = await query(secSql, [sectionId]);
+    const section = secRes.rows[0];
+    if (!section) return null;
+
+    const sessionsSql = `
+      SELECT 
+        att.id AS "sessionId",
+        att.slot_number AS "slotNumber",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        u.first_name || ' ' || u.last_name AS "teacherName",
+        t.employee_id AS "teacherEmployeeId",
+        att.topic_covered AS "topicCovered",
+        att.status
+      FROM attendance_sessions att
+      JOIN sections sec ON sec.id = att.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN teachers t ON t.id = att.teacher_id
+      JOIN users u ON u.id = t.user_id
+      WHERE att.section_id = $1 AND att.session_date = $2
+      ORDER BY att.slot_number ASC
+    `;
+    const sessionsRes = await query(sessionsSql, [sectionId, date]);
+    const sessions = sessionsRes.rows;
+
+    const studentsSql = `
+      SELECT 
+        st.id AS "studentId",
+        st.roll_number AS "rollNumber",
+        st.registration_no AS "registrationNo",
+        u.first_name || ' ' || u.last_name AS "studentName",
+        st.current_semester AS "currentSemester"
+      FROM enrollments e
+      JOIN students st ON st.id = e.student_id
+      JOIN users u ON u.id = st.user_id
+      WHERE e.section_id = $1 AND e.status = 'enrolled'
+      ORDER BY st.roll_number ASC
+    `;
+    const studentsRes = await query(studentsSql, [sectionId]);
+    const students = studentsRes.rows;
+
+    const recordsBySessionAndStudent = {};
+    if (sessions.length > 0) {
+      const sessionIds = sessions.map((s) => s.sessionId);
+      const recSql = `
+        SELECT session_id AS "sessionId", student_id AS "studentId", status, remarks
+        FROM attendance_records
+        WHERE session_id = ANY($1::bigint[])
+      `;
+      const recRes = await query(recSql, [sessionIds]);
+      recRes.rows.forEach((r) => {
+        const key = `${r.sessionId}_${r.studentId}`;
+        recordsBySessionAndStudent[key] = r;
+      });
+    }
+
+    const studentMatrix = students.map((stu, index) => {
+      const courseStatuses = {};
+      let studentPresentCount = 0;
+      let studentTotalLectures = sessions.length;
+
+      sessions.forEach((ses) => {
+        const key = `${ses.sessionId}_${stu.studentId}`;
+        const rec = recordsBySessionAndStudent[key];
+        const status = rec ? rec.status : 'unmarked';
+        courseStatuses[ses.courseCode] = {
+          sessionId: ses.sessionId,
+          slotNumber: ses.slotNumber,
+          courseCode: ses.courseCode,
+          courseTitle: ses.courseTitle,
+          status,
+          remarks: rec?.remarks || '',
+        };
+        if (status === 'present' || status === 'late') {
+          studentPresentCount++;
+        }
+      });
+
+      return {
+        sNo: index + 1,
+        studentId: stu.studentId,
+        rollNumber: stu.rollNumber,
+        registrationNo: stu.registrationNo,
+        studentName: stu.studentName,
+        currentSemester: stu.currentSemester,
+        courseStatuses,
+        dailyPresentCount: studentPresentCount,
+        dailyTotalLectures: studentTotalLectures,
+        dailyPercentage:
+          studentTotalLectures > 0
+            ? Number(((studentPresentCount / studentTotalLectures) * 100).toFixed(1))
+            : 0,
+      };
+    });
+
+    return {
+      institutionName: 'UNIVERSITY OF AGRICULTURE, PESHAWAR',
+      reportType: 'DAILY_SECTION_ATTENDANCE_REPORT',
+      date,
+      section,
+      sessions,
+      studentMatrix,
+      totalEnrolled: students.length,
+      totalClassesHeld: sessions.length,
+    };
   }
 }
 

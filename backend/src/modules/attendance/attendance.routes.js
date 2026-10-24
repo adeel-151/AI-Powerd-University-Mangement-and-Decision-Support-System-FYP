@@ -5,6 +5,7 @@ const {
   updateAttendanceSessionSchema,
   submitAttendanceRecordsSchema,
   queryAttendanceSessionSchema,
+  queryDailySectionReportSchema,
 } = require('./attendance.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -22,6 +23,13 @@ router.get(
   scopeDepartment,
   validateRequest(queryAttendanceSessionSchema, 'query'),
   AttendanceController.listSessions
+);
+
+// Printable / Exportable Class Attendance Register Sheet (Admins, Teachers)
+router.get(
+  '/sessions/:id/sheet',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  AttendanceController.getSessionSheet
 );
 
 // Get single attendance session with records
@@ -64,6 +72,14 @@ router.get(
   '/sections/:sectionId/summary',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
   AttendanceController.getSectionSummary
+);
+
+// Daily Section Combined Multi-Course Attendance Report (Admins, Teachers)
+router.get(
+  '/sections/:sectionId/daily-report',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(queryDailySectionReportSchema, 'query'),
+  AttendanceController.getDailySectionReport
 );
 
 // Student attendance summary (Admins, Teachers, and self for Students)
