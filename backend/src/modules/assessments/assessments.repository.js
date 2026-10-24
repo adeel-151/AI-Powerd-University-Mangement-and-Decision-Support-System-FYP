@@ -5,12 +5,37 @@ class AssessmentsRepository {
     sectionId,
     teacherId,
     courseId,
+    studentId,
     assessmentType,
     status,
     search,
     limit = 20,
     offset = 0,
   } = {}) {
+    const params = [];
+    let paramIndex = 1;
+
+    let studentAttemptSelect = `'unattempted' AS "myAttemptStatus", 0.00 AS "myScoreObtained", 0.00 AS "myPercentage", NULL::bigint AS "myAttemptId",`;
+    if (studentId) {
+      const sIdx = paramIndex++;
+      params.push(studentId);
+      studentAttemptSelect = `
+        COALESCE(
+          (SELECT att.status FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1),
+          'unattempted'
+        ) AS "myAttemptStatus",
+        COALESCE(
+          (SELECT att.score_obtained FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1),
+          0.00
+        ) AS "myScoreObtained",
+        COALESCE(
+          (SELECT att.percentage FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1),
+          0.00
+        ) AS "myPercentage",
+        (SELECT att.id FROM assessment_attempts att WHERE att.assessment_id = a.id AND att.student_id = $${sIdx} ORDER BY att.id DESC LIMIT 1) AS "myAttemptId",
+      `;
+    }
+
     let sql = `
       SELECT 
         a.id,
@@ -38,6 +63,7 @@ class AssessmentsRepository {
         a.language,
         a.rubric,
         a.status,
+        ${studentAttemptSelect}
         (SELECT COUNT(*)::int FROM assessment_questions WHERE assessment_id = a.id) AS "questionsCount",
         (SELECT COUNT(DISTINCT student_id)::int FROM assessment_attempts WHERE assessment_id = a.id AND status IN ('submitted', 'graded')) AS "submittedAttemptsCount",
         (SELECT COUNT(*)::int FROM enrollments WHERE section_id = a.section_id AND status = 'enrolled') AS "totalEnrolledCount",
@@ -50,9 +76,10 @@ class AssessmentsRepository {
       JOIN users u ON u.id = t.user_id
       WHERE 1=1
     `;
-    const params = [];
-    let paramIndex = 1;
 
+    if (studentId) {
+      sql += ` AND a.section_id IN (SELECT section_id FROM enrollments WHERE student_id = $1 AND status = 'enrolled')`;
+    }
     if (sectionId) {
       sql += ` AND a.section_id = $${paramIndex++}`;
       params.push(sectionId);
@@ -90,6 +117,7 @@ class AssessmentsRepository {
     sectionId,
     teacherId,
     courseId,
+    studentId,
     assessmentType,
     status,
     search,
@@ -102,6 +130,11 @@ class AssessmentsRepository {
     `;
     const params = [];
     let paramIndex = 1;
+
+    if (studentId) {
+      sql += ` AND a.section_id IN (SELECT section_id FROM enrollments WHERE student_id = $${paramIndex++} AND status = 'enrolled')`;
+      params.push(studentId);
+    }
 
     if (sectionId) {
       sql += ` AND a.section_id = $${paramIndex++}`;

@@ -25,7 +25,8 @@ class AssessmentsService {
       }
     }
 
-    // If student, filter to enrolled sections only
+    // If student, filter to enrolled sections only and attach attempt status
+    let studentId = null;
     if (
       currentUser &&
       currentUser.roles.includes(ROLES.STUDENT) &&
@@ -34,12 +35,17 @@ class AssessmentsService {
       !currentUser.roles.includes(ROLES.TEACHER)
     ) {
       status = 'published'; // Students can only see published assessments
+      const student = await StudentsRepository.findByUserId(currentUser.id);
+      if (student) {
+        studentId = student.id;
+      }
     }
 
     const assessments = await AssessmentsRepository.listAssessments({
       sectionId,
       teacherId,
       courseId,
+      studentId,
       assessmentType,
       status,
       search,
@@ -51,6 +57,7 @@ class AssessmentsService {
       sectionId,
       teacherId,
       courseId,
+      studentId,
       assessmentType,
       status,
       search,
