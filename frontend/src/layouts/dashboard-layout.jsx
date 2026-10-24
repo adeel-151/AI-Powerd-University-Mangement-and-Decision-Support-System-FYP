@@ -127,6 +127,8 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Faculty Directory', path: '/dept-admin/faculty', icon: Users },
         { label: 'Student Roster', path: '/dept-admin/students', icon: GraduationCap },
         { label: 'Class Timetable', path: '/dept-admin/timetable', icon: Calendar },
+        { label: 'AI Risk Intelligence', path: '/dept-admin/ai-analytics', icon: Sparkles, badge: 'AI' },
+        { label: 'Grievance Desk', path: '/dept-admin/complaints', icon: HelpCircle },
         { label: 'Profile & Settings', path: '/dept-admin/profile', icon: UserCheck },
       ];
     }

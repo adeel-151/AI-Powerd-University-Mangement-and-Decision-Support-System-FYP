@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
+import { useAuthStore } from '../../store/auth.store';
 import {
   Sparkles,
   AlertTriangle,
@@ -31,18 +32,30 @@ import {
   X,
   Play,
   FileText,
+  Building2,
 } from 'lucide-react';
 
 export default function AiAnalyticsPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const isDeptAdmin = Boolean(
+    user?.roles?.includes('department_admin') && !user?.roles?.includes('super_admin')
+  );
+  const deptAdminDeptId = user?.departmentId ? String(user.departmentId) : '';
 
   // Filters & State
   const [selectedRiskBand, setSelectedRiskBand] = useState('all'); // 'all' | 'high' | 'moderate' | 'low'
-  const [selectedDept, setSelectedDept] = useState('');
+  const [selectedDept, setSelectedDept] = useState(deptAdminDeptId);
   const [selectedSession, setSelectedSession] = useState('');
   const [selectedFlagged, setSelectedFlagged] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('risk'); // 'risk' | 'copilot' | 'gpa' | 'triage'
+
+  useEffect(() => {
+    if (isDeptAdmin && user?.departmentId && selectedDept !== String(user.departmentId)) {
+      setSelectedDept(String(user.departmentId));
+    }
+  }, [isDeptAdmin, user?.departmentId]);
   
   // Modals State
   const [warningModalItem, setWarningModalItem] = useState(null);
@@ -150,8 +163,11 @@ export default function AiAnalyticsPage() {
   // Recalculate Risks Mutation
   const recalculateMutation = useMutation({
     mutationFn: async () => {
+      const deptIdToUse = isDeptAdmin && user?.departmentId
+        ? Number(user.departmentId)
+        : (selectedDept ? Number(selectedDept) : undefined);
       const payload = {
-        departmentId: selectedDept ? Number(selectedDept) : undefined,
+        departmentId: deptIdToUse,
         sessionId: selectedSession ? Number(selectedSession) : undefined,
         limit: 200,
       };
@@ -274,10 +290,16 @@ export default function AiAnalyticsPage() {
       {/* Title & Action Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-purple-400" /> Phase D Decision Support System (DSS)
             </span>
+            {isDeptAdmin && (
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-blue-400" />
+                {user?.departmentName || 'Department'} Scope Locked
+              </span>
+            )}
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
               Statutory 75% Rule Enforced
             </span>
@@ -465,19 +487,30 @@ export default function AiAnalyticsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/60">
               <div>
                 <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-                  Department
+                  Department {isDeptAdmin && '(Scoped to your department)'}
                 </label>
                 <select
                   value={selectedDept}
                   onChange={(e) => setSelectedDept(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  disabled={isDeptAdmin}
+                  className={`w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+                    isDeptAdmin ? 'opacity-80 cursor-not-allowed bg-muted/40 font-semibold' : ''
+                  }`}
                 >
-                  <option value="">All Departments</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.code} - {d.name}
+                  {isDeptAdmin ? (
+                    <option value={String(user?.departmentId || '')}>
+                      {user?.departmentName || `Department #${user?.departmentId || 1}`} (Assigned Scope)
                     </option>
-                  ))}
+                  ) : (
+                    <>
+                      <option value="">All Departments</option>
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.code} - {d.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
                 </select>
               </div>
 

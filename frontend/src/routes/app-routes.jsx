@@ -35,6 +35,7 @@ import DeptSectionsPage from '../pages/dept-admin/dept-sections-page';
 import DeptFacultyPage from '../pages/dept-admin/dept-faculty-page';
 import DeptStudentsPage from '../pages/dept-admin/dept-students-page';
 import DeptTimetablePage from '../pages/dept-admin/dept-timetable-page';
+import DeptComplaintsPage from '../pages/dept-admin/dept-complaints-page';
 
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
@@ -84,6 +85,8 @@ export default function AppRoutes() {
         <Route path="faculty" element={<DeptFacultyPage />} />
         <Route path="students" element={<DeptStudentsPage />} />
         <Route path="timetable" element={<DeptTimetablePage />} />
+        <Route path="ai-analytics" element={<AiAnalyticsPage />} />
+        <Route path="complaints" element={<DeptComplaintsPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 

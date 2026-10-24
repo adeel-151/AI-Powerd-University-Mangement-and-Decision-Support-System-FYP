@@ -246,26 +246,24 @@ class ComplaintsRepository {
     return result.rows[0] || null;
   }
 
-  static async getSummaryStats() {
+  static async getSummaryStats(departmentId = null) {
+    let whereClause = '';
+    const params = [];
+    if (departmentId) {
+      whereClause = 'WHERE c.department_id = $1';
+      params.push(departmentId);
+    }
     const sql = `
       SELECT 
         COUNT(*)::int AS "totalComplaints",
-        COUNT(*) FILTER (WHERE status IN ('open', 'assigned', 'in_progress'))::int AS "activeComplaints",
-        COUNT(*) FILTER (WHERE status = 'resolved')::int AS "resolvedComplaints",
-        COUNT(*) FILTER (WHERE status = 'rejected')::int AS "rejectedComplaints",
-        COUNT(*) FILTER (WHERE priority = 'urgent' AND status NOT IN ('resolved', 'closed'))::int AS "urgentActive",
-        COALESCE(
-          json_object_agg(status, status_counts.count),
-          '{}'
-        ) AS "statusBreakdown"
+        COUNT(*) FILTER (WHERE c.status IN ('open', 'assigned', 'in_progress'))::int AS "activeComplaints",
+        COUNT(*) FILTER (WHERE c.status = 'resolved')::int AS "resolvedComplaints",
+        COUNT(*) FILTER (WHERE c.status = 'rejected')::int AS "rejectedComplaints",
+        COUNT(*) FILTER (WHERE c.priority = 'urgent' AND c.status NOT IN ('resolved', 'closed'))::int AS "urgentActive"
       FROM complaints c
-      LEFT JOIN (
-        SELECT status, COUNT(*)::int as count
-        FROM complaints
-        GROUP BY status
-      ) status_counts ON status_counts.status = c.status
+      ${whereClause}
     `;
-    const result = await query(sql);
+    const result = await query(sql, params);
     return result.rows[0] || null;
   }
 }

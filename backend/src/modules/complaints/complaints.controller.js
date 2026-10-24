@@ -24,7 +24,7 @@ class ComplaintsController {
   });
 
   static getSummaryStats = asyncHandler(async (req, res) => {
-    const stats = await ComplaintsService.getSummaryStats();
+    const stats = await ComplaintsService.getSummaryStats(req.user);
     return ApiResponse.success(res, stats, 'Complaints overview metrics retrieved successfully');
   });
 }

@@ -20,6 +20,7 @@ import {
   RefreshCw,
   UserCheck,
   ShieldCheck,
+  HelpCircle,
 } from 'lucide-react';
 
 export default function DeptAdminDashboard() {
@@ -49,6 +50,16 @@ export default function DeptAdminDashboard() {
     queryFn: async () => {
       const res = await api.get(`/teachers?departmentId=${departmentId}&limit=6`);
       return res?.data?.data || res?.data || [];
+    },
+    staleTime: 30000,
+  });
+
+  // 3. Fetch Department Grievances Summary
+  const { data: complaintsSummary } = useQuery({
+    queryKey: ['dept-complaints-summary', departmentId],
+    queryFn: async () => {
+      const res = await api.get('/complaints/analytics/summary');
+      return res?.data?.data || res?.data || {};
     },
     staleTime: 30000,
   });
@@ -106,6 +117,16 @@ export default function DeptAdminDashboard() {
       borderColor: 'border-indigo-200 dark:border-indigo-800',
       to: '/dept-admin/students',
     },
+    {
+      title: 'Student Grievances',
+      value: complaintsSummary?.activeComplaints ?? 0,
+      subtitle: `${complaintsSummary?.urgentActive || 0} urgent escalations`,
+      icon: HelpCircle,
+      color: 'text-rose-600',
+      bgColor: 'bg-rose-50 dark:bg-rose-950/40',
+      borderColor: 'border-rose-200 dark:border-rose-800',
+      to: '/dept-admin/complaints',
+    },
   ];
 
   return (
@@ -151,7 +172,7 @@ export default function DeptAdminDashboard() {
       </div>
 
       {/* Telemetry Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         {stats.map((stat, idx) => {
           const Icon = stat.icon;
           return (
@@ -336,6 +357,32 @@ export default function DeptAdminDashboard() {
                     <Calendar className="w-4 h-4" />
                   </div>
                   <span>Weekly Class Timetable</span>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+              </NavLink>
+
+              <NavLink
+                to="/dept-admin/ai-analytics"
+                className="flex items-center justify-between p-3 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/40 transition-all text-xs font-medium text-foreground group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <span>AI Risk Intelligence & DSS</span>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+              </NavLink>
+
+              <NavLink
+                to="/dept-admin/complaints"
+                className="flex items-center justify-between p-3 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/40 transition-all text-xs font-medium text-foreground group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600">
+                    <HelpCircle className="w-4 h-4" />
+                  </div>
+                  <span>Student Grievance Desk</span>
                 </div>
                 <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
               </NavLink>

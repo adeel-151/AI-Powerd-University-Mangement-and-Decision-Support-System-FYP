@@ -8,6 +8,7 @@ const {
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const validateRequest = require('../../middleware/validate-request');
+const scopeDepartment = require('../../middleware/scope-department');
 const { ROLES } = require('../../constants/roles');
 
 const router = express.Router();
@@ -18,12 +19,14 @@ router.use(authenticate);
 router.get(
   '/analytics/summary',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
   ComplaintsController.getSummaryStats
 );
 
 // List complaints (Students see own; Admins see all)
 router.get(
   '/',
+  scopeDepartment,
   validateRequest(queryComplaintSchema, 'query'),
   ComplaintsController.listComplaints
 );

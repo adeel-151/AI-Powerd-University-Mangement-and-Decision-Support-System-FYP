@@ -77,6 +77,16 @@ class ComplaintsService {
       }
     }
 
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (complaint.departmentId && Number(complaint.departmentId) !== Number(currentUser.departmentId)) {
+        throw new AuthorizationError('Access denied: You are only authorized to view grievance tickets within your assigned department.');
+      }
+    }
+
     const history = await ComplaintsRepository.getStatusHistory(id);
 
     return {
@@ -161,6 +171,16 @@ class ComplaintsService {
       throw new NotFoundError(`Grievance ticket with ID ${id} not found.`);
     }
 
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (existing.departmentId && Number(existing.departmentId) !== Number(currentUser.departmentId)) {
+        throw new AuthorizationError('Access denied: You are only authorized to manage grievance tickets within your assigned department.');
+      }
+    }
+
     const updated = await ComplaintsRepository.updateStatus(id, {
       status: updateData.status,
       assignedTo: updateData.assignedTo !== undefined ? updateData.assignedTo : existing.assignedTo,
@@ -185,8 +205,17 @@ class ComplaintsService {
     return ComplaintsRepository.findById(id);
   }
 
-  static async getSummaryStats() {
-    return ComplaintsRepository.getSummaryStats();
+  static async getSummaryStats(currentUser) {
+    let departmentId = null;
+    if (
+      currentUser &&
+      currentUser.roles &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      departmentId = currentUser.departmentId || null;
+    }
+    return ComplaintsRepository.getSummaryStats(departmentId);
   }
 }
 
