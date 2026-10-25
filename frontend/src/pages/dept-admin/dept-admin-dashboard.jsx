@@ -283,14 +283,15 @@ export default function DeptAdminDashboard() {
     ];
   }, [avgCgpa]);
 
-  // Section Capacity Utilization Data
+  // Section Capacity Utilization Data (Compact labels to prevent tick collisions)
   const sectionCapacityData = useMemo(() => {
     if (!sectionsList.length) return [];
-    return sectionsList.slice(0, 7).map((sec, idx) => {
+    return sectionsList.slice(0, 6).map((sec, idx) => {
       const enrolled = Number(sec.enrolledCount) || 0;
       const capacity = Number(sec.maxCapacity) || 50;
-      const cleanCode = sec.courseCode ? sec.courseCode.replace(/[^a-zA-Z0-9]/g, '') : `SEC${idx + 1}`;
-      const label = `${cleanCode}-${sec.sectionName || 'A'}`;
+      const numMatch = sec.courseCode ? sec.courseCode.match(/\d+/) : null;
+      const cleanNum = numMatch ? numMatch[0] : (sec.courseCode || `${idx + 1}`);
+      const label = `${cleanNum}-${sec.sectionName || 'A'}`;
 
       return {
         label,
@@ -675,26 +676,12 @@ export default function DeptAdminDashboard() {
                       return null;
                     }}
                   />
-                  {/* Legend positioned at Bottom-Center to guarantee zero collision with ReferenceLine at top */}
-                  <Legend
-                    verticalAlign="bottom"
-                    align="center"
-                    wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
-                  />
-                  {/* ReferenceLine positioned at x=15 with insideTopRight label inside canvas */}
+                  {/* ReferenceLine at x=15 with NO overlapping text label on faculty bars */}
                   <ReferenceLine
                     x={15}
                     stroke="#f43f5e"
                     strokeDasharray="4 4"
                     strokeWidth={2}
-                    label={{
-                      value: '15h Statutory Cap',
-                      position: 'insideTopRight',
-                      fill: '#f43f5e',
-                      fontSize: 10,
-                      fontWeight: 'bold',
-                      dy: 8,
-                    }}
                   />
                   <Bar
                     dataKey="theoryHours"
@@ -766,6 +753,24 @@ export default function DeptAdminDashboard() {
             )}
           </div>
 
+          {/* Clean External Workload Legend with Zero Collisions */}
+          {workloadView === 'meter' && (
+            <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-bold py-1">
+              <span className="flex items-center gap-1.5 text-foreground">
+                <span className="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block" />
+                Theory Lectures
+              </span>
+              <span className="flex items-center gap-1.5 text-foreground">
+                <span className="w-2.5 h-2.5 rounded-xs bg-purple-500 inline-block" />
+                Lab Practicals
+              </span>
+              <span className="flex items-center gap-1.5 text-rose-500">
+                <span className="w-4 h-0.5 border-t-2 border-dashed border-rose-500 inline-block" />
+                15h Statutory Limit
+              </span>
+            </div>
+          )}
+
           <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-semibold">
             <span>
               {workloadView === 'meter'
@@ -780,7 +785,7 @@ export default function DeptAdminDashboard() {
         </div>
 
         {/* Right (5 cols): AI Decision Support & Early Warning Sentinel (Upgraded Dual-View: Health Gauge / Hazard Drivers) */}
-        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
+        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between h-[470px]">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
               <div className="flex items-center gap-2">
@@ -819,16 +824,16 @@ export default function DeptAdminDashboard() {
             </div>
 
             {/* Quick Metrics Bar (Super Admin Cockpit Style) */}
-            <div className="grid grid-cols-3 gap-2 my-3">
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+            <div className="grid grid-cols-3 gap-2 my-2.5">
+              <div className="p-2 rounded-xl bg-card border border-border/80 text-center">
                 <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Monitored</span>
                 <p className="text-sm font-extrabold text-foreground mt-0.5">{totalMonitoredStudents}</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+              <div className="p-2 rounded-xl bg-card border border-border/80 text-center">
                 <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Retention Index</span>
                 <p className="text-sm font-extrabold text-emerald-500 mt-0.5">{riskHealthIndex}%</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+              <div className="p-2 rounded-xl bg-card border border-border/80 text-center">
                 <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Critical Alert</span>
                 <p className="text-sm font-extrabold text-rose-500 mt-0.5">{riskDistributionData[2].value} Students</p>
               </div>
@@ -845,17 +850,17 @@ export default function DeptAdminDashboard() {
             ) : aiSentinelView === 'gauge' ? (
               /* View 1: Futuristic Semicircular Retention Speedometer Gauge */
               <div className="space-y-2">
-                <div className="relative w-full h-40 flex items-center justify-center">
+                <div className="relative w-full h-36 flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                       <Pie
                         data={riskDistributionData}
                         cx="50%"
-                        cy="78%"
+                        cy="82%"
                         startAngle={180}
                         endAngle={0}
-                        innerRadius={68}
-                        outerRadius={96}
+                        innerRadius={62}
+                        outerRadius={88}
                         paddingAngle={4}
                         dataKey="value"
                       >
@@ -885,42 +890,32 @@ export default function DeptAdminDashboard() {
                     </PieChart>
                   </ResponsiveContainer>
 
-                  {/* Centered Retention Health Score - Perfectly sized to never overlap the arc slices */}
-                  <div className="absolute inset-x-0 bottom-5 flex flex-col items-center justify-center pointer-events-none">
+                  {/* Centered Retention Health Score - Perfectly sized with zero arc overlap */}
+                  <div className="absolute inset-x-0 bottom-3 flex flex-col items-center justify-center pointer-events-none">
                     <span className="text-3xl font-black text-foreground tracking-tight leading-none">
                       {riskHealthIndex}%
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mt-1 flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mt-0.5">
                       Retention Score
                     </span>
                   </div>
                 </div>
 
-                {/* 3 High-Impact Tier Breakdown Cards */}
-                <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1">
-                  <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                    <div className="flex items-center justify-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <span>Safe ({riskDistributionData[0].percent}%)</span>
-                    </div>
-                    <p className="text-xs font-extrabold text-foreground mt-0.5">{riskDistributionData[0].value} Students</p>
+                {/* Compact Single-Line Tier Status Cards (Zero Footer Overlap) */}
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="py-1 px-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 font-bold">
+                    <span className="text-emerald-700 dark:text-emerald-300 block text-[10px]">Safe ({riskDistributionData[0].percent}%)</span>
+                    <span className="text-foreground text-xs font-black">{riskDistributionData[0].value}</span>
                   </div>
 
-                  <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                    <div className="flex items-center justify-center gap-1.5 font-bold text-amber-700 dark:text-amber-300">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      <span>Warning ({riskDistributionData[1].percent}%)</span>
-                    </div>
-                    <p className="text-xs font-extrabold text-foreground mt-0.5">{riskDistributionData[1].value} Students</p>
+                  <div className="py-1 px-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 font-bold">
+                    <span className="text-amber-700 dark:text-amber-300 block text-[10px]">Warning ({riskDistributionData[1].percent}%)</span>
+                    <span className="text-foreground text-xs font-black">{riskDistributionData[1].value}</span>
                   </div>
 
-                  <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                    <div className="flex items-center justify-center gap-1.5 font-bold text-rose-700 dark:text-rose-300">
-                      <span className="w-2 h-2 rounded-full bg-rose-500" />
-                      <span>Hazard ({riskDistributionData[2].percent}%)</span>
-                    </div>
-                    <p className="text-xs font-extrabold text-foreground mt-0.5">{riskDistributionData[2].value} Students</p>
+                  <div className="py-1 px-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 font-bold">
+                    <span className="text-rose-700 dark:text-rose-300 block text-[10px]">Hazard ({riskDistributionData[2].percent}%)</span>
+                    <span className="text-foreground text-xs font-black">{riskDistributionData[2].value}</span>
                   </div>
                 </div>
               </div>
@@ -1180,8 +1175,11 @@ export default function DeptAdminDashboard() {
                   <XAxis
                     dataKey="label"
                     stroke="currentColor"
-                    className="text-[11px] text-foreground font-bold"
+                    className="text-[10px] text-foreground font-bold"
                     interval={0}
+                    angle={-25}
+                    textAnchor="end"
+                    height={36}
                   />
                   <YAxis stroke="currentColor" className="text-[11px] text-foreground font-bold" domain={[0, 60]} />
                   <Tooltip
@@ -1225,9 +1223,9 @@ export default function DeptAdminDashboard() {
                     }}
                   />
                   <Legend
-                    verticalAlign="top"
-                    align="right"
-                    wrapperStyle={{ fontSize: 11, paddingBottom: 6 }}
+                    verticalAlign="bottom"
+                    align="center"
+                    wrapperStyle={{ fontSize: 11, paddingTop: 6 }}
                   />
                   <Bar
                     dataKey="enrolled"
