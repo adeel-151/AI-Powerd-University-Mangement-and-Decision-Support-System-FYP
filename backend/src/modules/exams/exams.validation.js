@@ -52,13 +52,35 @@ const queryExamSchema = Joi.object({
   sectionId: Joi.number().integer().positive(),
   courseId: Joi.number().integer().positive(),
   sessionId: Joi.number().integer().positive(),
+  departmentId: Joi.number().integer().positive(),
   examType: Joi.string().valid('midterm', 'final', 'quiz', 'lab_exam'),
   isPublished: Joi.boolean(),
   search: Joi.string().trim().allow(''),
+});
+
+const conflictCheckSchema = Joi.object({
+  roomId: Joi.number().integer().positive().allow(null),
+  sectionId: Joi.number().integer().positive().required().messages({
+    'any.required': 'Section ID is required for conflict check',
+  }),
+  examDate: Joi.date().iso().required().messages({
+    'any.required': 'Exam date is required for conflict check',
+  }),
+  startTime: Joi.string().pattern(timeRegex).required().messages({
+    'any.required': 'Start time is required',
+    'string.pattern.base': 'Start time must be in HH:MM or HH:MM:SS format',
+  }),
+  endTime: Joi.string().pattern(timeRegex).required().messages({
+    'any.required': 'End time is required',
+    'string.pattern.base': 'End time must be in HH:MM or HH:MM:SS format',
+  }),
+  excludeExamId: Joi.number().integer().positive().allow(null),
 });
 
 module.exports = {
   createExamSchema,
   updateExamSchema,
   queryExamSchema,
+  conflictCheckSchema,
 };
+

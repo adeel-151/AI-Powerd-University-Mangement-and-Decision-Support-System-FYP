@@ -33,6 +33,7 @@ import {
   PanelLeftOpen,
   Layers,
   CreditCard,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
@@ -115,6 +116,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Faculty Directory', path: '/admin/teachers', icon: BookOpen },
         { label: 'Academic Catalog', path: '/admin/academics', icon: GraduationCap },
         { label: 'Timetable Scheduling', path: '/admin/timetable', icon: Calendar },
+        { label: 'Examination Desk', path: '/admin/exams', icon: FileSpreadsheet },
         { label: 'AI Risk Intelligence', path: '/admin/ai-analytics', icon: Sparkles, badge: 'AI' },
         { label: 'System & Metrics', path: '/admin/system', icon: Settings },
         { label: 'Audit & Compliance Logs', path: '/admin/audit-logs', icon: ShieldCheck },
@@ -129,6 +131,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Faculty Directory', path: '/dept-admin/faculty', icon: Users },
         { label: 'Student Roster', path: '/dept-admin/students', icon: GraduationCap },
         { label: 'Class Timetable', path: '/dept-admin/timetable', icon: Calendar },
+        { label: 'Exam Datesheets', path: '/dept-admin/exams', icon: FileSpreadsheet },
         { label: 'AI Risk Intelligence', path: '/dept-admin/ai-analytics', icon: Sparkles, badge: 'AI' },
         { label: 'Grievance Desk', path: '/dept-admin/complaints', icon: HelpCircle },
         { label: 'Profile & Settings', path: '/dept-admin/profile', icon: UserCheck },

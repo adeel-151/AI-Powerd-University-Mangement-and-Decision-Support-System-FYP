@@ -53,6 +53,10 @@ class ExamsRepository {
       sql += ` AND ex.exam_type = $${paramIndex++}`;
       params.push(examType);
     }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
     if (isPublished !== undefined) {
       sql += ` AND ex.is_published = $${paramIndex++}`;
       params.push(isPublished);
@@ -96,6 +100,10 @@ class ExamsRepository {
     if (examType) {
       sql += ` AND ex.exam_type = $${paramIndex++}`;
       params.push(examType);
+    }
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
     }
     if (isPublished !== undefined) {
       sql += ` AND ex.is_published = $${paramIndex++}`;
@@ -253,6 +261,135 @@ class ExamsRepository {
     const sql = `DELETE FROM exams WHERE id = $1 RETURNING id`;
     const result = await query(sql, [id]);
     return result.rows[0] || null;
+  }
+
+  static async checkRoomClashes({ roomId, examDate, startTime, endTime, excludeExamId }) {
+    if (!roomId) return [];
+    let sql = `
+      SELECT 
+        ex.id,
+        ex.title,
+        ex.exam_type AS "examType",
+        ex.exam_date AS "examDate",
+        ex.start_time AS "startTime",
+        ex.end_time AS "endTime",
+        ex.room_id AS "roomId",
+        r.room_number AS "roomNumber",
+        r.building,
+        sec.section_name AS "sectionName",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle"
+      FROM exams ex
+      JOIN sections sec ON sec.id = ex.section_id
+      JOIN courses c ON c.id = sec.course_id
+      LEFT JOIN rooms r ON r.id = ex.room_id
+      WHERE ex.room_id = $1
+        AND ex.exam_date = $2
+        AND (ex.start_time < $4 AND ex.end_time > $3)
+    `;
+    const params = [roomId, examDate, startTime, endTime];
+    if (excludeExamId) {
+      sql += ` AND ex.id != $5`;
+      params.push(excludeExamId);
+    }
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async checkSectionClashes({ sectionId, examDate, startTime, endTime, excludeExamId }) {
+    if (!sectionId) return [];
+    let sql = `
+      SELECT 
+        ex.id,
+        ex.title,
+        ex.exam_type AS "examType",
+        ex.exam_date AS "examDate",
+        ex.start_time AS "startTime",
+        ex.end_time AS "endTime",
+        sec.section_name AS "sectionName",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle"
+      FROM exams ex
+      JOIN sections sec ON sec.id = ex.section_id
+      JOIN courses c ON c.id = sec.course_id
+      WHERE ex.section_id = $1
+        AND ex.exam_date = $2
+        AND (ex.start_time < $4 AND ex.end_time > $3)
+    `;
+    const params = [sectionId, examDate, startTime, endTime];
+    if (excludeExamId) {
+      sql += ` AND ex.id != $5`;
+      params.push(excludeExamId);
+    }
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  static async getStudentExamSchedule(studentId) {
+    const sql = `
+      SELECT 
+        ex.id,
+        ex.section_id AS "sectionId",
+        sec.section_name AS "sectionName",
+        c.id AS "courseId",
+        c.course_code AS "courseCode",
+        c.title AS "courseTitle",
+        c.credit_hours AS "creditHours",
+        ses.id AS "sessionId",
+        ses.name AS "sessionName",
+        ex.exam_type AS "examType",
+        ex.title,
+        ex.exam_date AS "examDate",
+        ex.start_time AS "startTime",
+        ex.end_time AS "endTime",
+        ex.room_id AS "roomId",
+        r.room_number AS "roomNumber",
+        r.building,
+        r.floor,
+        ex.total_marks AS "totalMarks",
+        ex.weightage_percent AS "weightagePercent",
+        ex.is_published AS "isPublished",
+        e.id AS "enrollmentId",
+        st.roll_number AS "rollNumber"
+      FROM enrollments e
+      JOIN sections sec ON sec.id = e.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN academic_sessions ses ON ses.id = sec.session_id
+      JOIN exams ex ON ex.section_id = sec.id
+      JOIN students st ON st.id = e.student_id
+      LEFT JOIN rooms r ON r.id = ex.room_id
+      WHERE e.student_id = $1
+        AND e.status = 'enrolled'
+        AND ex.is_published = TRUE
+      ORDER BY ex.exam_date ASC, ex.start_time ASC
+    `;
+    const result = await query(sql, [studentId]);
+    return result.rows;
+  }
+
+  static async getExamStats({ departmentId } = {}) {
+    let whereClause = '1=1';
+    const params = [];
+    if (departmentId) {
+      whereClause += ' AND c.department_id = $1';
+      params.push(departmentId);
+    }
+
+    const sql = `
+      SELECT 
+        COUNT(ex.id)::int AS "totalExams",
+        COUNT(CASE WHEN ex.is_published = TRUE THEN 1 END)::int AS "publishedExams",
+        COUNT(CASE WHEN ex.exam_type = 'midterm' THEN 1 END)::int AS "midtermCount",
+        COUNT(CASE WHEN ex.exam_type = 'final' THEN 1 END)::int AS "finalCount",
+        COUNT(CASE WHEN ex.exam_type IN ('quiz', 'lab_exam') THEN 1 END)::int AS "labQuizCount",
+        COUNT(CASE WHEN ex.exam_date >= CURRENT_DATE AND ex.exam_date <= CURRENT_DATE + INTERVAL '14 days' THEN 1 END)::int AS "upcoming14Days"
+      FROM exams ex
+      JOIN sections sec ON sec.id = ex.section_id
+      JOIN courses c ON c.id = sec.course_id
+      WHERE ${whereClause}
+    `;
+    const result = await query(sql, params);
+    return result.rows[0];
   }
 }
 

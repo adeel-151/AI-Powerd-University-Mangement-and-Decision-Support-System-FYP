@@ -14,6 +14,7 @@ import TimetablePage from '../pages/super-admin/timetable-page';
 import AiAnalyticsPage from '../pages/super-admin/ai-analytics-page';
 import SystemPage from '../pages/super-admin/system-page';
 import AuditLogsPage from '../pages/super-admin/audit-logs-page';
+import ExamsPage from '../pages/super-admin/exams-page';
 import TeacherDashboard from '../pages/teacher/teacher-dashboard';
 import TeacherClassesPage from '../pages/teacher/teacher-classes-page';
 import TeacherAttendancePage from '../pages/teacher/teacher-attendance-page';
@@ -37,6 +38,7 @@ import DeptFacultyPage from '../pages/dept-admin/dept-faculty-page';
 import DeptStudentsPage from '../pages/dept-admin/dept-students-page';
 import DeptTimetablePage from '../pages/dept-admin/dept-timetable-page';
 import DeptComplaintsPage from '../pages/dept-admin/dept-complaints-page';
+import DeptExamsPage from '../pages/dept-admin/dept-exams-page';
 
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
@@ -86,6 +88,7 @@ export default function AppRoutes() {
         <Route path="faculty" element={<DeptFacultyPage />} />
         <Route path="students" element={<DeptStudentsPage />} />
         <Route path="timetable" element={<DeptTimetablePage />} />
+        <Route path="exams" element={<DeptExamsPage />} />
         <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="complaints" element={<DeptComplaintsPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
@@ -106,6 +109,7 @@ export default function AppRoutes() {
         <Route path="teachers" element={<TeachersPage />} />
         <Route path="academics" element={<AcademicsPage />} />
         <Route path="timetable" element={<TimetablePage />} />
+        <Route path="exams" element={<ExamsPage />} />
         <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="system" element={<SystemPage />} />
         <Route path="audit-logs" element={<AuditLogsPage />} />
