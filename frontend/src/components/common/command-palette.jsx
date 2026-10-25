@@ -351,11 +351,11 @@ export default function CommandPalette({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
+        className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150 text-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-slate-50">
           <Search className="w-5 h-5 text-slate-400 shrink-0" />
           <input
             type="text"
@@ -363,23 +363,23 @@ export default function CommandPalette({ isOpen, onClose }) {
             placeholder="Search portal pages, commands, or quick actions..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-slate-100 focus:outline-none placeholder:text-slate-400"
+            className="flex-1 bg-transparent border-none text-sm text-slate-900 focus:outline-none placeholder:text-slate-400 font-medium"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200 text-slate-600 border border-slate-300">
             ESC
           </kbd>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-200 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Action Results List */}
-        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900 dashboard-scrollbar">
+        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-slate-100 bg-white dashboard-scrollbar">
           {filteredActions.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-8 text-center text-xs text-slate-500">
               No matching pages or actions found for "{query}".
             </div>
           ) : (
@@ -398,7 +398,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer text-xs transition-colors ${
                     isSelected
                       ? 'bg-primary text-white font-semibold shadow-xs'
-                      : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      : 'text-slate-800 hover:bg-slate-100'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -406,7 +406,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                       className={`p-1.5 rounded-lg ${
                         isSelected
                           ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                          : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -415,7 +415,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                       <span className="block font-medium">{item.title}</span>
                       <span
                         className={`text-[10px] block ${
-                          isSelected ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'
+                          isSelected ? 'text-white/80' : 'text-slate-500'
                         }`}
                       >
                         {item.category}
@@ -435,13 +435,13 @@ export default function CommandPalette({ isOpen, onClose }) {
         </div>
 
         {/* Footer shortcuts */}
-        <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
           <div className="flex items-center gap-2">
             <span>Navigation:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↑</kbd>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↓</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">↑</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">↓</kbd>
             <span>Select:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px]">↵</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">↵</kbd>
           </div>
           <div className="flex items-center gap-1.5 font-medium">
             <BrandIcon className="w-3.5 h-3.5" />

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
+import { printElementById } from '../../lib/print-document';
 import {
   Calendar,
   Clock,
@@ -306,10 +307,10 @@ export default function TimetablePage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
+            onClick={() => printElementById('printable-admin-timetable-report', 'UniSmart_Master_Timetable_Schedule')}
+            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
           >
-            <Printer className="w-4 h-4 text-muted-foreground" />
+            <Printer className="w-4 h-4 text-blue-600" />
             <span>Print Grid</span>
           </button>
           
@@ -775,26 +776,24 @@ export default function TimetablePage() {
             </table>
           </div>
         </div>
-      )}
-
-      {/* Modal: Schedule Timetable Slot (Manual with Pre-flight Collision Checker) */}
+      )}      {/* Modal: Schedule Timetable Slot (Manual with Pre-flight Collision Checker) */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsCreateModalOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-1">
-              <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500">
+              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
                 <Calendar className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-foreground">Schedule Timetable Slot</h3>
-                <p className="text-xs text-muted-foreground">
+                <h3 className="font-bold text-lg text-slate-900">Schedule Timetable Slot</h3>
+                <p className="text-xs text-slate-500">
                   With real-time 3-way collision detection (Room, Teacher, and Section).
                 </p>
               </div>
@@ -803,14 +802,14 @@ export default function TimetablePage() {
             <form onSubmit={handleCreateSubmit} className="space-y-4 mt-5">
               {/* Section Select */}
               <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Course Section <span className="text-destructive">*</span>
+                <label className="block text-xs font-semibold mb-1 text-slate-900">
+                  Course Section <span className="text-rose-600">*</span>
                 </label>
                 <select
                   required
                   value={slotForm.sectionId}
                   onChange={(e) => setSlotForm({ ...slotForm, sectionId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                 >
                   <option value="">-- Select Section --</option>
                   {sections.map((sec) => (
@@ -823,14 +822,14 @@ export default function TimetablePage() {
 
               {/* Room Select */}
               <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Lecture Room / Lab <span className="text-destructive">*</span>
+                <label className="block text-xs font-semibold mb-1 text-slate-900">
+                  Lecture Room / Lab <span className="text-rose-600">*</span>
                 </label>
                 <select
                   required
                   value={slotForm.roomId}
                   onChange={(e) => setSlotForm({ ...slotForm, roomId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                 >
                   <option value="">-- Select Room --</option>
                   {rooms.map((room) => (
@@ -843,14 +842,14 @@ export default function TimetablePage() {
 
               {/* Day of Week */}
               <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
-                  Day of Week <span className="text-destructive">*</span>
+                <label className="block text-xs font-semibold mb-1 text-slate-900">
+                  Day of Week <span className="text-rose-600">*</span>
                 </label>
                 <select
                   required
                   value={slotForm.dayOfWeek}
                   onChange={(e) => setSlotForm({ ...slotForm, dayOfWeek: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                 >
                   {DAYS_OF_WEEK.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -863,51 +862,51 @@ export default function TimetablePage() {
               {/* Time Slots */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-foreground">
-                    Start Time (24h) <span className="text-destructive">*</span>
+                  <label className="block text-xs font-semibold mb-1 text-slate-900">
+                    Start Time (24h) <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="time"
                     required
                     value={slotForm.startTime}
                     onChange={(e) => setSlotForm({ ...slotForm, startTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-foreground">
-                    End Time (24h) <span className="text-destructive">*</span>
+                  <label className="block text-xs font-semibold mb-1 text-slate-900">
+                    End Time (24h) <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="time"
                     required
                     value={slotForm.endTime}
                     onChange={(e) => setSlotForm({ ...slotForm, endTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40 font-mono"
                   />
                 </div>
               </div>
 
               {/* Real-Time Preflight Collision Status Indicator */}
               {preflightStatus === 'checking' && (
-                <div className="p-3 rounded-xl bg-muted/60 border border-border text-xs text-muted-foreground flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
                   <span>Verifying room, instructor, and section collision in real-time...</span>
                 </div>
               )}
 
               {preflightStatus && preflightStatus !== 'checking' && (
                 preflightStatus.hasCollision ? (
-                  <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-xs text-destructive flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                     <div>
                       <p className="font-bold">Collision Alert</p>
                       <p className="mt-0.5">{preflightStatus.message}</p>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
                     <div>
                       <p className="font-bold">Slot 100% Conflict-Free</p>
                       <p className="mt-0.5">Room facility, instructor, and section are fully available.</p>
@@ -917,18 +916,18 @@ export default function TimetablePage() {
               )}
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createSlotMutation.isPending || preflightStatus?.hasCollision}
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {createSlotMutation.isPending && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -944,26 +943,26 @@ export default function TimetablePage() {
       {/* Modal: Auto-Schedule Timetable Engine (Dry Run & Commit) */}
       {isAutoModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl shadow-2xl p-6 relative text-slate-900 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => {
                 setIsAutoModalOpen(false);
                 setSimulationResult(null);
               }}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-1">
-              <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500">
+              <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-foreground">
+                <h3 className="font-bold text-lg text-slate-900">
                   Automated Conflict-Free Timetable Generator
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   Multi-constraint solver allocating unscheduled sections into rooms & time periods with 0% clash.
                 </p>
               </div>
@@ -973,13 +972,13 @@ export default function TimetablePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Target Department */}
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-foreground">
+                  <label className="block text-xs font-semibold mb-1 text-slate-900">
                     Target Department
                   </label>
                   <select
                     value={autoForm.departmentId}
                     onChange={(e) => setAutoForm({ ...autoForm, departmentId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                   >
                     <option value="">All Departments</option>
                     {departments.map((dept) => (
@@ -992,13 +991,13 @@ export default function TimetablePage() {
 
                 {/* Target Session */}
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-foreground">
+                  <label className="block text-xs font-semibold mb-1 text-slate-900">
                     Target Batch / Session
                   </label>
                   <select
                     value={autoForm.sessionId}
                     onChange={(e) => setAutoForm({ ...autoForm, sessionId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                   >
                     <option value="">All Active Sessions</option>
                     {sessions.map((ses) => (
@@ -1012,7 +1011,7 @@ export default function TimetablePage() {
 
               {/* Candidate Days Checkboxes */}
               <div>
-                <label className="block text-xs font-semibold mb-1.5 text-foreground">
+                <label className="block text-xs font-semibold mb-1.5 text-slate-900">
                   Scheduling Days (Working Week)
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -1031,7 +1030,7 @@ export default function TimetablePage() {
                         className={`p-2 rounded-xl border text-xs font-semibold text-center transition-all cursor-pointer ${
                           checked
                             ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                            : 'bg-background/60 border-border text-muted-foreground hover:bg-muted'
+                            : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
                         {d.short}
@@ -1043,35 +1042,35 @@ export default function TimetablePage() {
 
               {/* Simulation Result Box */}
               {simulationResult && (
-                <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
+                <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-indigo-500 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-indigo-700 flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4" /> Simulation Preview (Dry Run)
                     </span>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                       Collision Free Rate: {simulationResult.summary?.collisionFreeRate}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="p-2 rounded-xl bg-background/60 border border-border">
-                      <p className="text-muted-foreground text-[10px]">Candidate Sections</p>
-                      <p className="font-extrabold text-sm">{simulationResult.summary?.totalCandidateSections}</p>
+                    <div className="p-2 rounded-xl bg-white border border-slate-200">
+                      <p className="text-slate-500 text-[10px]">Candidate Sections</p>
+                      <p className="font-extrabold text-sm text-slate-900">{simulationResult.summary?.totalCandidateSections}</p>
                     </div>
-                    <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                    <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
                       <p className="text-[10px]">Successfully Scheduled</p>
                       <p className="font-extrabold text-sm">{simulationResult.summary?.scheduledCount}</p>
                     </div>
-                    <div className="p-2 rounded-xl bg-background/60 border border-border">
-                      <p className="text-muted-foreground text-[10px]">Unassigned (No Room)</p>
-                      <p className="font-extrabold text-sm">{simulationResult.summary?.skippedCount}</p>
+                    <div className="p-2 rounded-xl bg-white border border-slate-200">
+                      <p className="text-slate-500 text-[10px]">Unassigned (No Room)</p>
+                      <p className="font-extrabold text-sm text-slate-900">{simulationResult.summary?.skippedCount}</p>
                     </div>
                   </div>
 
                   {simulationResult.scheduled?.length > 0 && (
-                    <div className="max-h-48 overflow-y-auto rounded-xl border border-border">
+                    <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white">
                       <table className="w-full text-left text-[11px]">
-                        <thead className="bg-muted/80 sticky top-0 text-muted-foreground font-semibold">
+                        <thead className="bg-slate-50 sticky top-0 text-slate-700 font-semibold border-b border-slate-200">
                           <tr>
                             <th className="p-2">Section</th>
                             <th className="p-2">Room</th>
@@ -1079,19 +1078,19 @@ export default function TimetablePage() {
                             <th className="p-2">Instructor</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border">
+                        <tbody className="divide-y divide-slate-200">
                           {simulationResult.scheduled.map((item, idx) => (
-                            <tr key={idx} className="hover:bg-muted/30">
-                              <td className="p-2 font-semibold">
+                            <tr key={idx} className="hover:bg-slate-50">
+                              <td className="p-2 font-semibold text-slate-900">
                                 {item.courseCode} ({item.sectionName})
                               </td>
-                              <td className="p-2 text-emerald-500 font-mono">
+                              <td className="p-2 text-emerald-700 font-mono font-bold">
                                 {item.roomNumber}
                               </td>
-                              <td className="p-2 capitalize">
+                              <td className="p-2 capitalize text-slate-800">
                                 {item.dayOfWeek} · {formatTime(item.startTime)}
                               </td>
-                              <td className="p-2 text-muted-foreground">
+                              <td className="p-2 text-slate-600">
                                 {item.teacherName || 'Faculty'}
                               </td>
                             </tr>
@@ -1104,14 +1103,14 @@ export default function TimetablePage() {
               )}
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => {
                     setIsAutoModalOpen(false);
                     setSimulationResult(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1121,7 +1120,7 @@ export default function TimetablePage() {
                     type="button"
                     disabled={autoGenerateMutation.isPending}
                     onClick={() => autoGenerateMutation.mutate({ mode: 'dry-run' })}
-                    className="px-4 py-2 rounded-xl border border-indigo-500/30 text-indigo-500 hover:bg-indigo-500/10 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl border border-indigo-600 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
                   >
                     {autoGenerateMutation.isPending && (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1138,7 +1137,7 @@ export default function TimetablePage() {
                         autoGenerateMutation.mutate({ mode: 'commit' });
                       }
                     }}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-2 shadow-md shadow-indigo-500/20 transition-all cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
                   >
                     {autoGenerateMutation.isPending && (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1152,6 +1151,61 @@ export default function TimetablePage() {
           </div>
         </div>
       )}
+
+      {/* Official Master University Timetable Print Document */}
+      <div id="printable-admin-timetable-report" className="hidden print:block bg-white text-slate-900 p-8 space-y-6">
+        <div className="text-center pb-4 border-b-2 border-slate-900">
+          <h1 className="text-xl font-black uppercase tracking-wider text-slate-950">
+            UniSmart University of Science & Technology
+          </h1>
+          <p className="text-xs uppercase tracking-widest text-slate-600 font-bold mt-1">
+            Office of the Registrar & Academic Scheduling
+          </p>
+          <div className="mt-2 inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-wider rounded">
+            Official Master Timetable & Facility Schedule
+          </div>
+        </div>
+
+        <div className="p-3 border border-slate-200 rounded-xl bg-slate-50 flex items-center justify-between text-xs text-slate-700">
+          <span><strong>Total Active Lecture Slots:</strong> {filteredSlots.length}</span>
+          <span><strong>Term / Session:</strong> Fall 2026</span>
+          <span><strong>Printed On:</strong> {new Date().toLocaleString()}</span>
+        </div>
+
+        <table className="w-full text-left text-xs border border-slate-300">
+          <thead className="bg-slate-100 text-slate-800 uppercase text-[10px] font-bold border-b border-slate-300">
+            <tr>
+              <th className="p-2 border-r border-slate-300">Day & Time</th>
+              <th className="p-2 border-r border-slate-300">Course Code & Title</th>
+              <th className="p-2 border-r border-slate-300">Section</th>
+              <th className="p-2 border-r border-slate-300">Room / Hall</th>
+              <th className="p-2 border-r border-slate-300">Building</th>
+              <th className="p-2">Assigned Instructor</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {filteredSlots.map((slot, i) => (
+              <tr key={slot.id || i} className="hover:bg-slate-50">
+                <td className="p-2 font-mono font-bold capitalize border-r border-slate-200">
+                  {slot.dayOfWeek} · {formatTime(slot.startTime)} - {formatTime(slot.endTime)}
+                </td>
+                <td className="p-2 border-r border-slate-200">
+                  <span className="font-bold">{slot.courseCode}</span> - {slot.courseTitle}
+                </td>
+                <td className="p-2 font-mono border-r border-slate-200">Sec {slot.sectionName}</td>
+                <td className="p-2 font-bold text-emerald-700 border-r border-slate-200">{slot.roomNumber}</td>
+                <td className="p-2 border-r border-slate-200">{slot.building || 'Main Campus'}</td>
+                <td className="p-2 font-medium">{slot.teacherName || 'Faculty Assigned'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="pt-6 border-t border-slate-300 flex justify-between text-[11px] text-slate-500">
+          <span>UniSmart Timetable Engine • 100% Conflict Free Verification</span>
+          <span>Approved: Dean of Academic Scheduling / Controller</span>
+        </div>
+      </div>
     </div>
   );
 }

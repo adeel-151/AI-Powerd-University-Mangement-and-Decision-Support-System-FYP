@@ -500,71 +500,71 @@ export default function StudentFeesPage() {
       {/* 7. Receipts Ledger Drawer / Modal */}
       {viewReceiptsInvoice && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-card border border-border rounded-3xl shadow-2xl overflow-hidden my-8">
-            <div className="p-5 border-b border-border flex items-center justify-between">
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden my-8 text-slate-900">
+            <div className="p-5 border-b border-slate-200 bg-white flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
                   Payment Audit Ledger
                 </span>
-                <h3 className="text-base font-bold text-foreground">
+                <h3 className="text-base font-extrabold text-slate-900">
                   Receipts for {viewReceiptsInvoice.invoiceNumber}
                 </h3>
               </div>
               <button
                 onClick={() => setViewReceiptsInvoice(null)}
-                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-3 max-h-96 overflow-y-auto">
+            <div className="p-6 space-y-3 max-h-96 overflow-y-auto bg-slate-50">
               {Array.isArray(viewReceiptsInvoice.payments) && viewReceiptsInvoice.payments.length > 0 ? (
                 viewReceiptsInvoice.payments.map((p, idx) => (
                   <div
                     key={p.paymentId || idx}
-                    className="p-4 rounded-xl bg-muted/30 border border-border text-xs space-y-2"
+                    className="p-4 rounded-xl bg-white border border-slate-200 text-xs space-y-2 shadow-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-foreground">
+                      <span className="font-mono font-bold text-slate-900">
                         Receipt: {p.receiptNumber}
                       </span>
-                      <span className="font-mono font-extrabold text-emerald-500">
+                      <span className="font-mono font-extrabold text-emerald-700">
                         PKR {Number(p.amount).toLocaleString()}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+                    <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
                       <div>
                         <span>Channel: </span>
-                        <strong className="text-foreground capitalize">
+                        <strong className="text-slate-900 capitalize">
                           {p.paymentMethod?.replace(/_/g, ' ')}
                         </strong>
                       </div>
                       <div>
                         <span>Date: </span>
-                        <strong className="text-foreground">
+                        <strong className="text-slate-900">
                           {p.paymentDate ? new Date(p.paymentDate).toLocaleDateString() : '—'}
                         </strong>
                       </div>
                     </div>
                     {p.transactionReference && (
-                      <div className="text-[10px] font-mono text-muted-foreground pt-1 border-t border-border">
+                      <div className="text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-100">
                         Ref: {p.transactionReference}
                       </div>
                     )}
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-xs text-muted-foreground">
+                <div className="text-center py-8 text-xs text-slate-500">
                   No payment transactions recorded for this invoice yet.
                 </div>
               )}
             </div>
 
-            <div className="p-4 border-t border-border bg-muted/20 flex justify-end">
+            <div className="p-4 border-t border-slate-200 bg-white flex justify-end">
               <button
                 onClick={() => setViewReceiptsInvoice(null)}
-                className="px-4 py-1.5 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>

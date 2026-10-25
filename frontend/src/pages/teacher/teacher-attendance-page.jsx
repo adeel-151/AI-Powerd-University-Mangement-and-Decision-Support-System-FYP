@@ -1303,12 +1303,12 @@ export default function TeacherAttendancePage() {
       ========================================================================= */}
       {isClassRegisterOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Action Bar */}
-            <div className="p-4 border-b border-border flex items-center justify-between bg-muted/40">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-primary" />
-                <h3 className="font-extrabold text-sm sm:text-base">
+                <FileText className="w-5 h-5 text-slate-900" />
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
                   Daily Class Attendance Register (Sheet)
                 </h3>
               </div>
@@ -1317,16 +1317,16 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={handleExportClassRegisterCSV}
-                  className="px-3 py-1.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
                   <span>Export CSV</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => printElementById('class-register-print-doc', 'Daily Class Attendance Register')}
-                  className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Sheet</span>
@@ -1335,7 +1335,7 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={() => setIsClassRegisterOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1467,12 +1467,12 @@ export default function TeacherAttendancePage() {
       ========================================================================= */}
       {isSectionReportOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Action Bar */}
-            <div className="p-4 border-b border-border flex items-center justify-between bg-muted/40">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                <h3 className="font-extrabold text-sm sm:text-base">
+                <Layers className="w-5 h-5 text-slate-900" />
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
                   Daily Section Attendance Consolidated Matrix (Multi-Course)
                 </h3>
               </div>
@@ -1482,9 +1482,9 @@ export default function TeacherAttendancePage() {
                   type="button"
                   onClick={handleExportSectionDailyCSV}
                   disabled={!sectionDailyReportData}
-                  className="px-3 py-1.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
                   <span>Export CSV</span>
                 </button>
 
@@ -1492,7 +1492,7 @@ export default function TeacherAttendancePage() {
                   type="button"
                   onClick={() => printElementById('section-matrix-print-doc', 'Daily Section Attendance Matrix')}
                   disabled={!sectionDailyReportData}
-                  className="px-3.5 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Matrix</span>
@@ -1501,7 +1501,7 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={() => setIsSectionReportOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1657,46 +1657,46 @@ export default function TeacherAttendancePage() {
       ========================================================================= */}
       {isCorrectionModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+              <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold tracking-tight">
+                <h3 className="text-base font-extrabold tracking-tight text-slate-900">
                   Attendance Correction Reason
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   University HEC Audit Trail Compliance
                 </p>
               </div>
             </div>
 
-            <div className="text-xs text-muted-foreground leading-relaxed">
+            <div className="text-xs text-slate-600 leading-relaxed">
               This attendance register was previously finalized and committed. To correct or modify records, university academic policy requires an official reason for the PostgreSQL audit log.
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">
-                Reason for Amendment / Correction <span className="text-destructive">*</span>
+              <label className="block text-xs font-bold text-slate-800 mb-1">
+                Reason for Amendment / Correction <span className="text-rose-600">*</span>
               </label>
               <textarea
                 rows={3}
                 placeholder="e.g., Medical certificate verified by Proctor, Roll call typo for student AI-503, Excused duty leave approved by HOD..."
                 value={correctionReason}
                 onChange={(e) => setCorrectionReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:border-slate-800 resize-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => {
                   setIsCorrectionModalOpen(false);
                   setCorrectionReason('');
                 }}
-                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
               >
                 Cancel
               </button>

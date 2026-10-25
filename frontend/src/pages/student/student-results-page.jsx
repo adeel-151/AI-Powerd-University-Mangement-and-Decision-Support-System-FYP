@@ -508,24 +508,24 @@ export default function StudentResultsPage() {
       {/* Official Printable Academic Transcript Modal */}
       {showTranscriptModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] text-slate-900 dark:text-slate-100">
+          <div className="bg-white border border-slate-200 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] text-slate-900">
             {/* Modal Controls Bar */}
-            <div className="p-4 border-b border-border bg-muted/40 flex items-center justify-between">
+            <div className="p-4 border-b border-slate-200 bg-white flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Printer className="w-4 h-4 text-primary" />
-                <h3 className="font-bold text-sm text-foreground">Official Academic Transcript Print Preview</h3>
+                <Printer className="w-4 h-4 text-blue-600" />
+                <h3 className="font-bold text-sm text-slate-900">Official Academic Transcript Print Preview</h3>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={handlePrintTranscript}
-                  className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm hover:opacity-90 transition-all cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Document</span>
                 </button>
                 <button
                   onClick={() => setShowTranscriptModal(false)}
-                  className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>

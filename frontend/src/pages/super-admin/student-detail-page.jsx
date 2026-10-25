@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
+import { printElementById } from '../../lib/print-document';
 import {
   ArrowLeft,
   Save,
@@ -1752,7 +1753,10 @@ export default function StudentDetailPage() {
             </div>
 
             {/* Smart ID Card Card Design */}
-            <div className="w-full bg-gradient-to-tr from-[#16345C] to-[#10A6A6] p-5 rounded-2xl text-white shadow-xl relative overflow-hidden border border-white/20">
+            <div
+              id="printable-superadmin-student-id-card"
+              className="w-full bg-gradient-to-tr from-[#16345C] to-[#10A6A6] p-5 rounded-2xl text-white shadow-xl relative overflow-hidden border border-white/20"
+            >
               <div className="flex items-center justify-between border-b border-white/20 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-black text-sm">
@@ -1791,8 +1795,8 @@ export default function StudentDetailPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md"
+                onClick={() => printElementById('printable-superadmin-student-id-card', `Student_ID_${formData.rollNumber || 'Card'}`)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md transition-colors"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Official Card</span>
@@ -1829,7 +1833,10 @@ export default function StudentDetailPage() {
             </div>
 
             {/* 3-Copy Split Layout */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-900 text-[11px]">
+            <div
+              id="printable-superadmin-challan-voucher"
+              className="grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-900 text-[11px]"
+            >
               {['Bank Copy', 'University Copy', 'Student Copy'].map((copyType, idx) => (
                 <div
                   key={idx}
@@ -1904,8 +1911,8 @@ export default function StudentDetailPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md"
+                onClick={() => printElementById('printable-superadmin-challan-voucher', `Fee_Voucher_${selectedInvoiceForModal.invoiceNumber || 'Record'}`)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md transition-colors"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print 3-Copy Voucher</span>

@@ -533,52 +533,52 @@ export default function StudentComplaintsPage() {
       {/* Ticket Details Modal */}
       {selectedTicket && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4 text-slate-900 dark:text-slate-100">
-            <div className="flex items-center justify-between">
+          <div className="bg-white border border-slate-200 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4 text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-primary px-2.5 py-1 rounded-lg bg-primary/10">
                   TKT-2026-{String(selectedTicket.id).padStart(4, '0')}
                 </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted capitalize">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize border border-slate-200">
                   {selectedTicket.category}
                 </span>
               </div>
               <button
                 onClick={() => setSelectedTicket(null)}
-                className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div>
-              <h3 className="font-bold text-base text-foreground">{selectedTicket.title}</h3>
-              <p className="text-xs text-muted-foreground mt-2 leading-relaxed bg-background/50 p-3 rounded-xl border border-border">
+              <h3 className="font-bold text-base text-slate-900">{selectedTicket.title}</h3>
+              <p className="text-xs text-slate-700 mt-2 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200">
                 {selectedTicket.description}
               </p>
             </div>
 
             {selectedTicket.resolutionNotes && (
-              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 space-y-1">
-                <span className="font-bold block">Official University Resolution:</span>
-                <p className="text-[11px] leading-relaxed">{selectedTicket.resolutionNotes}</p>
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
+                <span className="font-bold block text-emerald-950">Official University Resolution:</span>
+                <p className="text-[11px] leading-relaxed text-emerald-900">{selectedTicket.resolutionNotes}</p>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-2 border-t border-border">
+            <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 pt-2 border-t border-slate-200">
               <div>
                 <span>Assigned Authority: </span>
-                <strong className="text-foreground">{selectedTicket.assignedToName || 'Student Affairs Office'}</strong>
+                <strong className="text-slate-900">{selectedTicket.assignedToName || 'Student Affairs Office'}</strong>
               </div>
               <div>
                 <span>Status: </span>
-                <strong className="text-emerald-500 capitalize">{selectedTicket.status?.replace('_', ' ')}</strong>
+                <strong className="text-emerald-700 capitalize font-bold">{selectedTicket.status?.replace('_', ' ')}</strong>
               </div>
             </div>
 
             <button
               onClick={() => setSelectedTicket(null)}
-              className="w-full py-2 rounded-xl bg-muted hover:bg-muted/80 text-xs font-semibold text-foreground transition-colors cursor-pointer mt-2"
+              className="w-full py-2.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-800 transition-colors cursor-pointer mt-2"
             >
               Close Ticket
             </button>

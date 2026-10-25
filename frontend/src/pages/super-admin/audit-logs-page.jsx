@@ -308,15 +308,15 @@ export default function AuditLogsPage() {
       {/* Payload Inspection Modal */}
       {selectedLog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900">
             <button
               onClick={() => setSelectedLog(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-2 pb-3 border-b border-border">
+            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
               <span
                 className={`px-2.5 py-1 rounded-full text-xs font-bold font-mono border ${getActionColor(
                   selectedLog.action
@@ -324,28 +324,28 @@ export default function AuditLogsPage() {
               >
                 {selectedLog.action}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-slate-500 font-mono">
                 Log ID: #{selectedLog.id}
               </span>
             </div>
 
             <div className="space-y-3 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-background border border-border">
+              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">Actor</span>
-                  <span className="font-semibold text-foreground">{selectedLog.actorName}</span>
+                  <span className="text-slate-500 block text-[10px]">Actor</span>
+                  <span className="font-semibold text-slate-900">{selectedLog.actorName}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">Client IP</span>
-                  <span className="font-mono text-foreground">{selectedLog.ipAddress}</span>
+                  <span className="text-slate-500 block text-[10px]">Client IP</span>
+                  <span className="font-mono text-slate-900">{selectedLog.ipAddress}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">Resource</span>
-                  <span className="font-mono text-foreground">{selectedLog.entityName}</span>
+                  <span className="text-slate-500 block text-[10px]">Resource</span>
+                  <span className="font-mono text-slate-900">{selectedLog.entityName}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">Logged At</span>
-                  <span className="font-mono text-foreground">
+                  <span className="text-slate-500 block text-[10px]">Logged At</span>
+                  <span className="font-mono text-slate-900">
                     {new Date(selectedLog.createdAt).toLocaleString()}
                   </span>
                 </div>
@@ -353,10 +353,10 @@ export default function AuditLogsPage() {
 
               {selectedLog.oldValues && (
                 <div>
-                  <span className="font-bold text-[11px] text-rose-500 block mb-1">
+                  <span className="font-bold text-[11px] text-rose-700 block mb-1">
                     Previous State (old_values):
                   </span>
-                  <pre className="p-3 rounded-xl bg-muted/60 font-mono text-[11px] overflow-x-auto text-foreground">
+                  <pre className="p-3 rounded-xl bg-slate-100 border border-slate-200 font-mono text-[11px] overflow-x-auto text-slate-800">
                     {JSON.stringify(selectedLog.oldValues, null, 2)}
                   </pre>
                 </div>
@@ -364,20 +364,20 @@ export default function AuditLogsPage() {
 
               {selectedLog.newValues && (
                 <div>
-                  <span className="font-bold text-[11px] text-emerald-500 block mb-1">
+                  <span className="font-bold text-[11px] text-emerald-700 block mb-1">
                     Mutated State (new_values):
                   </span>
-                  <pre className="p-3 rounded-xl bg-muted/60 font-mono text-[11px] overflow-x-auto text-foreground">
+                  <pre className="p-3 rounded-xl bg-slate-100 border border-slate-200 font-mono text-[11px] overflow-x-auto text-slate-800">
                     {JSON.stringify(selectedLog.newValues, null, 2)}
                   </pre>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-border mt-4">
+            <div className="flex justify-end pt-4 border-t border-slate-200 mt-4">
               <button
                 onClick={() => setSelectedLog(null)}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
               >
                 Close Inspector
               </button>

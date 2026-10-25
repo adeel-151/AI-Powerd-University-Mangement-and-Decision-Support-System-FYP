@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { printElementById } from '../../lib/print-document';
+import { BrandLogo } from '../../components/common/brand-logo';
 import {
   Award,
   BookOpen,
@@ -115,6 +117,13 @@ export default function TeacherAssessmentsPage() {
   // Modals State
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [isWeightsModalOpen, setIsWeightsModalOpen] = useState(false);
+  const [gradeWeights, setGradeWeights] = useState({
+    quizzes: 15,
+    assignments: 10,
+    midterm: 25,
+    finalExam: 40,
+    classParticipation: 10,
+  });
   const [activeGradingAssessment, setActiveGradingAssessment] = useState(null);
   const [gradingDrawerData, setGradingDrawerData] = useState(null); // student attempt/submission
   const [antiCheatModalData, setAntiCheatModalData] = useState(null); // forensic audit log drawer
@@ -1484,8 +1493,8 @@ export default function TeacherAssessmentsPage() {
 
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                onClick={() => printElementById('printable-teacher-gradebook-report', `Gradebook_${selectedSection?.courseCode || 'Section'}`)}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Gradebook</span>
@@ -1606,6 +1615,98 @@ export default function TeacherAssessmentsPage() {
               </div>
             )}
           </div>
+
+          {/* Printable Isolated Gradebook Report for printElementById */}
+          <div className="hidden">
+            <div
+              id="printable-teacher-gradebook-report"
+              className="bg-white text-slate-900 p-8 space-y-6 font-sans select-text"
+            >
+              {/* Official Letterhead */}
+              <div className="text-center pb-4 border-b-2 border-slate-300 space-y-1.5">
+                <div className="flex justify-center mb-1">
+                  <BrandLogo theme="light" className="h-9 w-auto" />
+                </div>
+                <h2 className="text-base font-black uppercase tracking-wider text-slate-900">
+                  UniSmart AI University Management System
+                </h2>
+                <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">
+                  Department of {teacherProfile?.departmentName || 'Academic Affairs'} • Official Course Gradebook Matrix
+                </p>
+                <div className="flex items-center justify-center gap-3 text-[11px] text-slate-600 font-medium pt-1">
+                  <span><strong>Section:</strong> {selectedSection?.sectionName || 'N/A'}</span>
+                  <span>•</span>
+                  <span><strong>Course:</strong> {selectedSection?.courseCode} - {selectedSection?.courseTitle}</span>
+                  <span>•</span>
+                  <span><strong>Instructor:</strong> {teacherProfile?.name || 'Faculty Member'}</span>
+                  <span>•</span>
+                  <span><strong>Date:</strong> {new Date().toLocaleDateString('en-GB')}</span>
+                </div>
+              </div>
+
+              {/* Table */}
+              <table className="w-full text-left text-xs border border-slate-300 border-collapse">
+                <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase text-[10px]">
+                  <tr>
+                    <th className="p-2 border-r border-slate-300 text-center w-10">S#</th>
+                    <th className="p-2 border-r border-slate-300">Roll Number</th>
+                    <th className="p-2 border-r border-slate-300">Student Name</th>
+                    {(gradebookData?.assessments || []).map((a) => (
+                      <th key={a.id} className="p-2 border-r border-slate-300 text-center">
+                        {a.title}
+                        <span className="block text-[9px] text-slate-500 font-normal">({a.totalMarks}m)</span>
+                      </th>
+                    ))}
+                    <th className="p-2 border-r border-slate-300 text-center">Score %</th>
+                    <th className="p-2 border-r border-slate-300 text-center">Grade</th>
+                    <th className="p-2 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {(gradebookData?.gradebookMatrix || []).map((stu) => (
+                    <tr key={stu.studentId} className="hover:bg-slate-50">
+                      <td className="p-2 border-r border-slate-200 text-center font-mono">{stu.sNo}</td>
+                      <td className="p-2 border-r border-slate-200 font-mono font-bold">{stu.rollNumber}</td>
+                      <td className="p-2 border-r border-slate-200 font-medium">{stu.studentName}</td>
+                      {(gradebookData?.assessments || []).map((a) => {
+                        const sc = stu.scores?.[a.id];
+                        return (
+                          <td key={a.id} className="p-2 border-r border-slate-200 text-center font-mono">
+                            {sc !== null && sc !== undefined ? sc : '-'}
+                          </td>
+                        );
+                      })}
+                      <td className="p-2 border-r border-slate-200 text-center font-mono font-bold">
+                        {stu.overallWeightedScore}%
+                      </td>
+                      <td className="p-2 border-r border-slate-200 text-center font-bold">
+                        {stu.gradeLetter}
+                      </td>
+                      <td className="p-2 text-center font-bold text-[10px] uppercase">
+                        {stu.isPassing ? 'PASS' : 'FAIL'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {/* Signatures footer */}
+              <div className="pt-8 flex justify-between text-xs text-slate-600 border-t border-slate-200">
+                <div className="text-center">
+                  <div className="w-40 border-b border-slate-400 mb-1"></div>
+                  <span>Course Instructor</span>
+                </div>
+                <div className="text-center">
+                  <div className="w-40 border-b border-slate-400 mb-1"></div>
+                  <span>Head of Department</span>
+                </div>
+                <div className="text-center">
+                  <div className="w-40 border-b border-slate-400 mb-1"></div>
+                  <span>Controller of Examinations</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1688,74 +1789,74 @@ export default function TeacherAssessmentsPage() {
       ========================================================================= */}
       {isPublishModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2">
-                <Settings className="w-5 h-5 text-primary" />
-                <h3 className="font-extrabold text-base">Assessment Publishing Settings</h3>
+                <Settings className="w-5 h-5 text-slate-900" />
+                <h3 className="font-extrabold text-base text-slate-900">Assessment Publishing Settings</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPublishModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3.5 text-xs">
+            <div className="space-y-3.5 text-xs text-slate-800">
               <div>
-                <label className="block font-bold text-foreground mb-1">Assessment Title</label>
+                <label className="block font-bold text-slate-800 mb-1">Assessment Title</label>
                 <input
                   type="text"
                   value={assessmentTitle}
                   onChange={(e) => setAssessmentTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-bold"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:border-slate-800 font-bold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-foreground mb-1">Duration (Minutes)</label>
+                  <label className="block font-bold text-slate-800 mb-1">Duration (Minutes)</label>
                   <input
                     type="number"
                     min={1}
                     max={180}
                     value={publishSettings.durationMinutes}
                     onChange={(e) => setPublishSettings((prev) => ({ ...prev, durationMinutes: Number(e.target.value) }))}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono font-bold focus:border-slate-800"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-foreground mb-1">Allowed Attempts</label>
+                  <label className="block font-bold text-slate-800 mb-1">Allowed Attempts</label>
                   <input
                     type="number"
                     min={1}
                     max={5}
                     value={publishSettings.allowedAttempts}
                     onChange={(e) => setPublishSettings((prev) => ({ ...prev, allowedAttempts: Number(e.target.value) }))}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono font-bold focus:border-slate-800"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-foreground mb-1">Submission Deadline</label>
+                <label className="block font-bold text-slate-800 mb-1">Submission Deadline</label>
                 <input
                   type="datetime-local"
                   value={publishSettings.dueDate}
                   onChange={(e) => setPublishSettings((prev) => ({ ...prev, dueDate: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono font-bold focus:border-slate-800"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-foreground mb-1">Result & Explanation Visibility</label>
+                <label className="block font-bold text-slate-800 mb-1">Result & Explanation Visibility</label>
                 <select
                   value={publishSettings.resultVisibility}
                   onChange={(e) => setPublishSettings((prev) => ({ ...prev, resultVisibility: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none cursor-pointer"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-semibold focus:outline-none focus:border-slate-800 cursor-pointer"
                 >
                   <option value="immediate">Immediate (Release score and keys right after submission)</option>
                   <option value="after_deadline">After Deadline (Release after class window closes)</option>
@@ -1763,44 +1864,44 @@ export default function TeacherAssessmentsPage() {
                 </select>
               </div>
 
-              <div className="space-y-2 pt-1 border-t border-border">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <div className="space-y-2 pt-1 border-t border-slate-200">
+                <label className="flex items-center gap-2 cursor-pointer text-slate-800 font-medium">
                   <input
                     type="checkbox"
                     checked={publishSettings.shuffleQuestions}
                     onChange={(e) => setPublishSettings((prev) => ({ ...prev, shuffleQuestions: e.target.checked }))}
-                    className="accent-primary"
+                    className="accent-slate-900"
                   />
                   <span>Shuffle Questions per student attempt (Anti-cheat)</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex items-center gap-2 cursor-pointer text-slate-800 font-medium">
                   <input
                     type="checkbox"
                     checked={publishSettings.shuffleOptions}
                     onChange={(e) => setPublishSettings((prev) => ({ ...prev, shuffleOptions: e.target.checked }))}
-                    className="accent-primary"
+                    className="accent-slate-900"
                   />
                   <span>Shuffle Option Choices (A, B, C, D) per student</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex items-center gap-2 cursor-pointer text-slate-800 font-medium">
                   <input
                     type="checkbox"
                     checked={publishSettings.allowLateSubmissions}
                     onChange={(e) => setPublishSettings((prev) => ({ ...prev, allowLateSubmissions: e.target.checked }))}
-                    className="accent-primary"
+                    className="accent-slate-900"
                   />
                   <span>Allow late submissions with penalty flag</span>
                 </label>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setIsPublishModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1828,18 +1929,18 @@ export default function TeacherAssessmentsPage() {
       ========================================================================= */}
       {gradingDrawerData && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
-                <h3 className="font-extrabold text-base">Student Attempt Evaluation</h3>
-                <p className="text-xs text-muted-foreground">
+                <h3 className="font-extrabold text-base text-slate-900">Student Attempt Evaluation</h3>
+                <p className="text-xs text-slate-500">
                   {gradingDrawerData.studentName} ({gradingDrawerData.rollNumber}) • {gradingDrawerData.assessmentTitle}
                 </p>
               </div>
 
               <div className="text-right">
-                <span className="text-xs text-muted-foreground block">Auto-Graded Score:</span>
-                <span className="text-lg font-mono font-extrabold text-primary">
+                <span className="text-xs text-slate-500 block">Auto-Graded Score:</span>
+                <span className="text-lg font-mono font-extrabold text-slate-900">
                   {gradingDrawerData.scoreObtained} / {gradingDrawerData.totalMarks} ({gradingDrawerData.percentage}%)
                 </span>
               </div>
@@ -1851,30 +1952,30 @@ export default function TeacherAssessmentsPage() {
                   key={ans.answerId}
                   className={`p-3.5 rounded-xl border text-xs space-y-2 ${
                     ans.isCorrect
-                      ? 'bg-emerald-500/5 border-emerald-500/30'
-                      : 'bg-rose-500/5 border-rose-500/30'
+                      ? 'bg-emerald-50 border-emerald-200'
+                      : 'bg-rose-50 border-rose-200'
                   }`}
                 >
                   <div className="flex items-center justify-between font-bold">
-                    <span>Q{idx + 1}: {ans.questionText}</span>
+                    <span className="text-slate-900">Q{idx + 1}: {ans.questionText}</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      ans.isCorrect ? 'bg-emerald-500/20 text-emerald-600' : 'bg-rose-500/20 text-rose-600'
+                      ans.isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                     }`}>
                       {ans.isCorrect ? 'CORRECT (1/1)' : 'INCORRECT (0/1)'}
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    <div className="text-muted-foreground">
-                      Student Choice: <span className="font-bold text-foreground">{ans.selectedOption || ans.textResponse || 'No answer'}</span>
+                    <div className="text-slate-600">
+                      Student Choice: <span className="font-bold text-slate-900">{ans.selectedOption || ans.textResponse || 'No answer'}</span>
                     </div>
                     {!ans.isCorrect && (
-                      <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <div className="text-emerald-700 font-semibold">
                         Correct Key: <span>{ans.correctAnswer}</span>
                       </div>
                     )}
                     {ans.explanation && (
-                      <div className="text-[11px] text-muted-foreground italic bg-muted/40 p-2 rounded-lg">
+                      <div className="text-[11px] text-slate-600 italic bg-white p-2 rounded-lg border border-slate-200">
                         {ans.explanation}
                       </div>
                     )}
@@ -1883,11 +1984,11 @@ export default function TeacherAssessmentsPage() {
               ))}
             </div>
 
-            <div className="flex items-center justify-end pt-3 border-t border-border">
+            <div className="flex items-center justify-end pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setGradingDrawerData(null)}
-                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Close Review
               </button>
@@ -1901,16 +2002,16 @@ export default function TeacherAssessmentsPage() {
       ========================================================================= */}
       {antiCheatModalData && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-border pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                   antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3
-                    ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400'
+                    ? 'bg-rose-100 text-rose-700'
                     : antiCheatModalData.violationCount > 0
-                    ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
-                    : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-emerald-100 text-emerald-700'
                 }`}>
                   {antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3 ? (
                     <Ban className="w-5 h-5" />
@@ -1921,10 +2022,10 @@ export default function TeacherAssessmentsPage() {
                   )}
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-base flex items-center gap-2">
+                  <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
                     Anti-Cheat Proctoring Incident Report
                   </h3>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-slate-500">
                     {antiCheatModalData.studentName} ({antiCheatModalData.rollNumber}) • {activeGradingAssessment?.title}
                   </p>
                 </div>
@@ -1933,7 +2034,7 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setAntiCheatModalData(null)}
-                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1942,10 +2043,10 @@ export default function TeacherAssessmentsPage() {
             {/* Status Summary Banner */}
             <div className={`p-4 rounded-xl border text-xs space-y-2 ${
               antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 3
-                ? 'bg-rose-500/10 border-rose-500/30 text-rose-950 dark:text-rose-100'
+                ? 'bg-rose-50 border-rose-200 text-rose-900'
                 : antiCheatModalData.violationCount > 0
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-100'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-100'
+                ? 'bg-amber-50 border-amber-200 text-amber-900'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
             }`}>
               <div className="flex items-center justify-between font-extrabold">
                 <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
@@ -1972,7 +2073,7 @@ export default function TeacherAssessmentsPage() {
               </div>
 
               {antiCheatModalData.terminationReason && (
-                <p className="text-[11px] opacity-90 leading-relaxed pt-1 border-t border-rose-500/20">
+                <p className="text-[11px] opacity-90 leading-relaxed pt-1 border-t border-rose-200">
                   <strong>Termination Note:</strong> {antiCheatModalData.terminationReason}
                 </p>
               )}
@@ -1980,21 +2081,21 @@ export default function TeacherAssessmentsPage() {
 
             {/* Incident Timeline Table */}
             <div className="overflow-y-auto flex-1 space-y-2 pr-1">
-              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <History className="w-3.5 h-3.5 text-primary" />
+              <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5 text-slate-700" />
                 <span>Forensic Incident Timeline ({(antiCheatModalData.violations || []).length} Events)</span>
               </h4>
 
               {(antiCheatModalData.violations || []).length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-300 rounded-xl bg-slate-50">
                   {antiCheatModalData.violationCount > 0
                     ? `${antiCheatModalData.violationCount} infractions logged for this session.`
                     : 'No suspicious browser activity detected during this student assessment.'}
                 </div>
               ) : (
-                <div className="border border-border rounded-xl overflow-hidden">
+                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                       <tr>
                         <th className="p-2.5">#</th>
                         <th className="p-2.5">Time</th>
@@ -2002,27 +2103,27 @@ export default function TeacherAssessmentsPage() {
                         <th className="p-2.5">Forensic Details</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
+                    <tbody className="divide-y divide-slate-100">
                       {antiCheatModalData.violations.map((v, vIdx) => (
-                        <tr key={v.id || vIdx} className="hover:bg-muted/20">
-                          <td className="p-2.5 font-mono font-bold text-muted-foreground">{v.violationNumber || vIdx + 1}</td>
-                          <td className="p-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                        <tr key={v.id || vIdx} className="hover:bg-slate-50">
+                          <td className="p-2.5 font-mono font-bold text-slate-500">{v.violationNumber || vIdx + 1}</td>
+                          <td className="p-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                             {v.occurredAt ? new Date(v.occurredAt).toLocaleTimeString() : 'N/A'}
                           </td>
                           <td className="p-2.5">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                               v.violationType === 'tab_switch'
-                                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
                                 : v.violationType === 'window_blur'
-                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
                                 : v.violationType === 'copy_attempt' || v.violationType === 'paste_attempt'
-                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-purple-50 text-purple-700 border border-purple-200'
                             }`}>
                               {v.violationType?.replace('_', ' ') || 'Anomaly'}
                             </span>
                           </td>
-                          <td className="p-2.5 text-foreground leading-snug">{v.details}</td>
+                          <td className="p-2.5 text-slate-800 leading-snug">{v.details}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2032,8 +2133,8 @@ export default function TeacherAssessmentsPage() {
             </div>
 
             {/* Teacher Intervention & Disciplinary Actions */}
-            <div className="pt-3 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="text-[11px] text-muted-foreground">
+            <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-[11px] text-slate-500">
                 Instructor Authority: Reinstate accidentally locked students or confirm penalty.
               </div>
 
@@ -2062,11 +2163,152 @@ export default function TeacherAssessmentsPage() {
                 <button
                   type="button"
                   onClick={() => setAntiCheatModalData(null)}
-                  className="px-4 py-1.5 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+                  className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
                 >
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: CONFIGURE GRADEBOOK WEIGHTS
+      ========================================================================= */}
+      {isWeightsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-slate-900" />
+                <h3 className="font-extrabold text-base text-slate-900">Gradebook Weighting Policy</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsWeightsModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Configure the component weightages for computing composite HEC letter grades for section{' '}
+              <span className="font-bold text-slate-900">{selectedSection?.sectionName}</span>.
+            </p>
+
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700">Quizzes Weightage</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={gradeWeights.quizzes}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, quizzes: Number(e.target.value) }))}
+                    className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-slate-900"
+                  />
+                  <span className="font-bold text-slate-500">%</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700">Assignments Weightage</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={gradeWeights.assignments}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, assignments: Number(e.target.value) }))}
+                    className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-slate-900"
+                  />
+                  <span className="font-bold text-slate-500">%</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700">Midterm Examination</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={gradeWeights.midterm}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, midterm: Number(e.target.value) }))}
+                    className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-slate-900"
+                  />
+                  <span className="font-bold text-slate-500">%</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700">Final Examination</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={gradeWeights.finalExam}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, finalExam: Number(e.target.value) }))}
+                    className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-slate-900"
+                  />
+                  <span className="font-bold text-slate-500">%</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700">Class Participation & Attendance</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={gradeWeights.classParticipation}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, classParticipation: Number(e.target.value) }))}
+                    className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-slate-900"
+                  />
+                  <span className="font-bold text-slate-500">%</span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between font-bold">
+                <span className="text-slate-700">Total Aggregate Weightage:</span>
+                <span className={`font-mono text-sm ${
+                  gradeWeights.quizzes + gradeWeights.assignments + gradeWeights.midterm + gradeWeights.finalExam + gradeWeights.classParticipation === 100
+                    ? 'text-emerald-700'
+                    : 'text-rose-600'
+                }`}>
+                  {gradeWeights.quizzes + gradeWeights.assignments + gradeWeights.midterm + gradeWeights.finalExam + gradeWeights.classParticipation}%
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setIsWeightsModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const total = gradeWeights.quizzes + gradeWeights.assignments + gradeWeights.midterm + gradeWeights.finalExam + gradeWeights.classParticipation;
+                  if (total !== 100) {
+                    toast.error(`Weights must sum to 100%. Current sum: ${total}%`);
+                    return;
+                  }
+                  toast.success('Gradebook weighting schema updated successfully!');
+                  setIsWeightsModalOpen(false);
+                }}
+                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              >
+                Save Policy
+              </button>
             </div>
           </div>
         </div>

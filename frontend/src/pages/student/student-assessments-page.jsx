@@ -539,14 +539,14 @@ export default function StudentAssessmentsPage() {
       ========================================================================= */}
       {activeQuizSession && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 relative">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 relative">
             {/* Top Bar: Title, Questions Counter, Real-time Anti-Cheat Strikes Badge, Live Countdown Timer */}
-            <div className="p-4 border-b border-border bg-muted/40 flex items-center justify-between flex-wrap gap-3">
+            <div className="p-4 border-b border-slate-200 bg-white flex items-center justify-between flex-wrap gap-3">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
                   [{activeQuizSession.assessment.courseCode}] Official Quiz Session
                 </span>
-                <h2 className="text-sm sm:text-base font-extrabold text-foreground">
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
                   {activeQuizSession.assessment.title}
                 </h2>
               </div>
@@ -555,10 +555,10 @@ export default function StudentAssessmentsPage() {
                 {/* Real-time Anti-Cheat Strikes Badge */}
                 <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm ${
                   violationCount === 0
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                    ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                     : violationCount <= 2
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
-                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/40 animate-pulse'
+                    ? 'bg-amber-500/10 text-amber-600 border-amber-500/30'
+                    : 'bg-rose-500/15 text-rose-600 border-rose-500/40 animate-pulse'
                 }`}>
                   {violationCount === 0 ? (
                     <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -569,7 +569,7 @@ export default function StudentAssessmentsPage() {
                     Anti-Cheat: <span className="font-mono text-sm">{violationCount}</span> / 3 Strikes
                   </span>
                   {violationCount > 0 && violationCount <= 3 && (
-                    <span className="text-[10px] uppercase font-semibold text-rose-600 dark:text-rose-400">
+                    <span className="text-[10px] uppercase font-semibold text-rose-600">
                       ({3 - violationCount} left)
                     </span>
                   )}
@@ -579,7 +579,7 @@ export default function StudentAssessmentsPage() {
                 <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono font-extrabold text-sm ${
                   remainingSeconds < 120
                     ? 'bg-rose-500/10 text-rose-600 border-rose-500/30 animate-pulse'
-                    : 'bg-primary/10 text-primary border-primary/20'
+                    : 'bg-blue-50 text-blue-700 border-blue-200'
                 }`}>
                   <Clock className="w-4 h-4" />
                   <span>
@@ -589,13 +589,13 @@ export default function StudentAssessmentsPage() {
                     :
                     {(remainingSeconds % 60).toString().padStart(2, '0')}
                   </span>
-                  <span className="text-[10px] font-normal uppercase text-muted-foreground">remaining</span>
+                  <span className="text-[10px] font-normal uppercase text-slate-500">remaining</span>
                 </div>
               </div>
             </div>
 
             {/* Quiz Body: Question Canvas + Question Palette */}
-            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6 select-none relative">
+            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6 select-none relative bg-white">
               {/* Question Canvas (Left 3 columns) */}
               <div className="md:col-span-3 space-y-5">
                 {activeQuizSession.questions.length > 0 && (() => {
@@ -605,16 +605,16 @@ export default function StudentAssessmentsPage() {
                   return (
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-muted-foreground">
+                        <span className="text-xs font-bold text-slate-500">
                           Question {currentQuestionIndex + 1} of {activeQuizSession.questions.length}
                         </span>
-                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                           {currentQ.marks || 1} Mark(s)
                         </span>
                       </div>
 
                       {/* Question Statement */}
-                      <div className="p-4 rounded-xl bg-muted/30 border border-border/80 text-sm font-bold text-foreground leading-relaxed whitespace-pre-line">
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
                         {currentQ.questionText}
                       </div>
 
@@ -628,12 +628,12 @@ export default function StudentAssessmentsPage() {
                               onClick={() => handleSelectOption(currentQ.id, opt)}
                               className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-all ${
                                 isChecked
-                                  ? 'bg-primary/10 border-primary text-foreground ring-1 ring-primary/40'
-                                  : 'bg-background border-border hover:bg-muted/40 text-foreground'
+                                  ? 'bg-blue-50 border-blue-600 text-slate-900 ring-1 ring-blue-500/40'
+                                  : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-900'
                               }`}
                             >
                               <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                                isChecked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'
+                                isChecked ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'
                               }`}>
                                 {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                               </div>
@@ -647,12 +647,12 @@ export default function StudentAssessmentsPage() {
                 })()}
 
                 {/* Bottom Navigation Buttons */}
-                <div className="flex items-center justify-between pt-4 border-t border-border">
+                <div className="flex items-center justify-between pt-4 border-t border-slate-200">
                   <button
                     type="button"
                     disabled={currentQuestionIndex === 0}
                     onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
-                    className="px-3.5 py-2 rounded-xl border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                    className="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Previous Question</span>
@@ -662,7 +662,7 @@ export default function StudentAssessmentsPage() {
                     <button
                       type="button"
                       onClick={() => setCurrentQuestionIndex((prev) => Math.min(activeQuizSession.questions.length - 1, prev + 1))}
-                      className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                     >
                       <span>Next Question</span>
                       <ChevronRight className="w-4 h-4" />
@@ -672,7 +672,7 @@ export default function StudentAssessmentsPage() {
                       type="button"
                       onClick={() => handleFinalSubmitQuiz(false)}
                       disabled={isSubmittingQuiz}
-                      className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                      className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
                     >
                       {isSubmittingQuiz ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                       <span>Review & Submit Quiz</span>
@@ -682,10 +682,10 @@ export default function StudentAssessmentsPage() {
               </div>
 
               {/* Question Navigator Palette (Right column) */}
-              <div className="space-y-4 border-l border-border/80 pl-4 hidden md:block">
+              <div className="space-y-4 border-l border-slate-200 pl-4 hidden md:block">
                 <div>
-                  <h4 className="text-xs font-bold text-foreground">Question Navigator</h4>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Jump directly to any item:</p>
+                  <h4 className="text-xs font-bold text-slate-900">Question Navigator</h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Jump directly to any item:</p>
                 </div>
 
                 <div className="grid grid-cols-4 gap-2">
@@ -700,10 +700,10 @@ export default function StudentAssessmentsPage() {
                         onClick={() => setCurrentQuestionIndex(idx)}
                         className={`h-8 rounded-lg text-xs font-mono font-bold flex items-center justify-center transition-all cursor-pointer ${
                           isCurrent
-                            ? 'bg-primary text-primary-foreground ring-2 ring-primary/40'
+                            ? 'bg-blue-600 text-white ring-2 ring-blue-500/40'
                             : isAnswered
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                       >
                         {idx + 1}
@@ -712,13 +712,13 @@ export default function StudentAssessmentsPage() {
                   })}
                 </div>
 
-                <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
+                <div className="pt-3 border-t border-slate-200 space-y-1.5 text-[11px] text-slate-600">
                   <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 rounded bg-emerald-500/20 border border-emerald-500/40" />
+                    <span className="w-3 h-3 rounded bg-emerald-200 border border-emerald-400" />
                     <span>Answered ({Object.keys(selectedAnswers).length})</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 rounded bg-muted" />
+                    <span className="w-3 h-3 rounded bg-slate-200" />
                     <span>Remaining ({activeQuizSession.questions.length - Object.keys(selectedAnswers).length})</span>
                   </div>
                 </div>
@@ -745,37 +745,37 @@ export default function StudentAssessmentsPage() {
       ========================================================================= */}
       {activeWarning && !isTerminatedLockout && (
         <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border-2 border-amber-500 shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white text-slate-900 rounded-2xl border-2 border-amber-500 shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200">
                 <AlertTriangle className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 block">
                   Proctoring Anomaly Detected
                 </span>
-                <h3 className="text-lg font-extrabold text-foreground">
+                <h3 className="text-lg font-extrabold text-slate-900">
                   Security Warning: Strike {activeWarning.violationNumber} of 3
                 </h3>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 space-y-1.5 leading-relaxed">
-              <div className="font-bold flex items-center gap-1.5">
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5 leading-relaxed">
+              <div className="font-bold flex items-center gap-1.5 text-amber-800">
                 <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>Violation: {activeWarning.message || 'Suspicious activity detected'}</span>
               </div>
-              <p className="text-[11px] opacity-90">
+              <p className="text-[11px] text-amber-900 opacity-90">
                 You switched browser tabs, lost window focus, or attempted an unauthorized shortcut/copy command.
               </p>
             </div>
 
-            <div className="text-xs text-muted-foreground space-y-2">
-              <p className="font-bold text-foreground">
+            <div className="text-xs text-slate-600 space-y-2">
+              <p className="font-bold text-slate-900">
                 ⚠️ Strike Policy Notice:
               </p>
               <p className="text-[11px] leading-relaxed">
-                You have <strong className="text-rose-600 dark:text-rose-400 font-mono text-xs">{activeWarning.strikesRemaining}</strong> warning(s) remaining.
+                You have <strong className="text-rose-600 font-mono text-xs">{activeWarning.strikesRemaining}</strong> warning(s) remaining.
                 If you exceed 3 strikes (i.e. on your 4th violation), this assessment will be <strong className="text-rose-600 font-bold">IMMEDIATELY TERMINATED</strong>, your attempt will be auto-submitted as <strong className="text-rose-600 font-bold">DISQUALIFIED (Zero Score)</strong>, and an anti-cheat incident log will be delivered to your course instructor.
               </p>
             </div>
@@ -799,35 +799,35 @@ export default function StudentAssessmentsPage() {
       ========================================================================= */}
       {isTerminatedLockout && (
         <div className="fixed inset-0 z-[70] bg-black/90 backdrop-blur-lg flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border-2 border-rose-600 shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 text-center">
-            <div className="w-16 h-16 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
+          <div className="bg-white text-slate-900 rounded-2xl border-2 border-rose-600 shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 text-center">
+            <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center border border-rose-200">
               <Ban className="w-10 h-10 stroke-[2.5]" />
             </div>
 
             <div className="space-y-1">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-rose-600 block">
                 Academic Integrity Violation
               </span>
-              <h3 className="text-xl font-extrabold text-foreground">
+              <h3 className="text-xl font-extrabold text-slate-900">
                 Assessment Terminated & Locked
               </h3>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-slate-600">
                 Your online assessment session has been terminated due to anti-cheat policy violations.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-left space-y-2 text-xs">
-              <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-bold">
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-left space-y-2 text-xs">
+              <div className="flex items-center justify-between text-rose-700 font-bold">
                 <span className="flex items-center gap-1.5">
                   <Lock className="w-4 h-4 shrink-0" />
                   <span>Status: Disqualified</span>
                 </span>
                 <span className="font-mono">{violationCount} Strikes Recorded</span>
               </div>
-              <p className="text-muted-foreground text-[11px] leading-relaxed">
-                <strong className="text-foreground">Reason:</strong> {terminationReason || 'Exceeded the allowable security violation threshold (more than 3 strikes).'}
+              <p className="text-slate-700 text-[11px] leading-relaxed">
+                <strong className="text-slate-900">Reason:</strong> {terminationReason || 'Exceeded the allowable security violation threshold (more than 3 strikes).'}
               </p>
-              <div className="pt-1 text-[11px] text-muted-foreground border-t border-rose-500/20">
+              <div className="pt-1 text-[11px] text-slate-600 border-t border-rose-200">
                 A digital forensic log with exact timestamps, event types, and browser metrics has been submitted to your course teacher for review.
               </div>
             </div>
@@ -855,37 +855,37 @@ export default function StudentAssessmentsPage() {
       ========================================================================= */}
       {resultModalData && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-2xl w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
-            <div className="text-center space-y-2 border-b border-border pb-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+            <div className="text-center space-y-2 border-b border-slate-200 pb-4">
+              <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center border border-emerald-200">
                 <Award className="w-6 h-6" />
               </div>
-              <h3 className="text-xl font-extrabold tracking-tight">Quiz Evaluation Completed</h3>
-              <p className="text-xs text-muted-foreground">
+              <h3 className="text-xl font-extrabold tracking-tight text-slate-900">Quiz Evaluation Completed</h3>
+              <p className="text-xs text-slate-600">
                 Your online test responses have been evaluated and committed to the university record.
               </p>
             </div>
 
             {/* Scorecard */}
-            <div className="p-4 rounded-xl bg-muted/40 border border-border grid grid-cols-3 gap-3 text-center">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-3 gap-3 text-center">
               <div>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Marks Obtained</span>
-                <span className="text-lg font-mono font-extrabold text-foreground">
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">Marks Obtained</span>
+                <span className="text-lg font-mono font-extrabold text-slate-900">
                   {resultModalData.scoreObtained} / {resultModalData.totalMarks}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Percentage</span>
-                <span className="text-lg font-mono font-extrabold text-primary">
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">Percentage</span>
+                <span className="text-lg font-mono font-extrabold text-blue-600">
                   {resultModalData.percentage}%
                 </span>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Result Status</span>
+                <span className="text-[10px] uppercase font-bold text-slate-500 block">Result Status</span>
                 <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full inline-block mt-1 ${
                   Number(resultModalData.percentage) >= 50
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                    : 'bg-rose-100 text-rose-800 border border-rose-200'
                 }`}>
                   {Number(resultModalData.percentage) >= 50 ? 'PASSED' : 'UNSATISFACTORY'}
                 </span>
@@ -895,7 +895,7 @@ export default function StudentAssessmentsPage() {
             {/* Detailed Question Answers (if available) */}
             {resultModalData.answers && (
               <div className="overflow-y-auto flex-1 space-y-3 pr-1 text-xs">
-                <span className="font-bold text-muted-foreground uppercase text-[10px] block">
+                <span className="font-bold text-slate-600 uppercase text-[10px] block">
                   Question Breakdown & Verified Keys:
                 </span>
                 {resultModalData.answers.map((ans, i) => (
@@ -903,27 +903,27 @@ export default function StudentAssessmentsPage() {
                     key={ans.answerId || i}
                     className={`p-3 rounded-xl border space-y-1.5 ${
                       ans.isCorrect
-                        ? 'bg-emerald-500/5 border-emerald-500/30'
-                        : 'bg-rose-500/5 border-rose-500/30'
+                        ? 'bg-emerald-50 border-emerald-200 text-slate-900'
+                        : 'bg-rose-50 border-rose-200 text-slate-900'
                     }`}
                   >
                     <div className="flex items-center justify-between font-bold">
                       <span>Q{i + 1}: {ans.questionText}</span>
-                      <span className={ans.isCorrect ? 'text-emerald-600' : 'text-rose-600'}>
+                      <span className={ans.isCorrect ? 'text-emerald-700' : 'text-rose-700'}>
                         {ans.isCorrect ? '+1.0 Mark' : '0.0 Marks'}
                       </span>
                     </div>
 
-                    <div className="text-muted-foreground">
-                      Your Answer: <span className="font-bold text-foreground">{ans.selectedOption || 'Not answered'}</span>
+                    <div className="text-slate-600">
+                      Your Answer: <span className="font-bold text-slate-900">{ans.selectedOption || 'Not answered'}</span>
                     </div>
                     {!ans.isCorrect && ans.correctAnswer && (
-                      <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <div className="text-emerald-700 font-semibold">
                         Correct Answer: <span>{ans.correctAnswer}</span>
                       </div>
                     )}
                     {ans.explanation && (
-                      <div className="text-[11px] text-muted-foreground italic bg-muted/40 p-2 rounded-lg">
+                      <div className="text-[11px] text-slate-700 italic bg-white/80 p-2 rounded-lg border border-slate-200">
                         {ans.explanation}
                       </div>
                     )}
@@ -932,11 +932,11 @@ export default function StudentAssessmentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end pt-3 border-t border-border">
+            <div className="flex items-center justify-end pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setResultModalData(null)}
-                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer transition-colors"
+                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Close & Return
               </button>
@@ -950,16 +950,16 @@ export default function StudentAssessmentsPage() {
       ========================================================================= */}
       {submissionModalOpen && activeAssignment && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card text-foreground rounded-2xl border border-border shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
-                <h3 className="font-extrabold text-base">Submit Assignment</h3>
-                <p className="text-xs text-muted-foreground">{activeAssignment.title}</p>
+                <h3 className="font-extrabold text-base text-slate-900">Submit Assignment</h3>
+                <p className="text-xs text-slate-600">{activeAssignment.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSubmissionModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -967,33 +967,33 @@ export default function StudentAssessmentsPage() {
 
             <div className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-foreground mb-1">Written Solution / Submission Text</label>
+                <label className="block font-bold text-slate-900 mb-1">Written Solution / Submission Text</label>
                 <textarea
                   rows={4}
                   placeholder="Paste your analysis, query code, or assignment response here..."
                   value={submissionText}
                   onChange={(e) => setSubmissionText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-none font-mono"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-foreground mb-1">Document Attachment URL / Link</label>
+                <label className="block font-bold text-slate-900 mb-1">Document Attachment URL / Link</label>
                 <input
                   type="url"
                   placeholder="e.g. https://storage.unismart.edu/assignments/submission.pdf"
                   value={attachmentUrl}
                   onChange={(e) => setAttachmentUrl(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setSubmissionModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1002,7 +1002,7 @@ export default function StudentAssessmentsPage() {
                 type="button"
                 onClick={() => submitAssignmentMutation.mutate()}
                 disabled={submitAssignmentMutation.isPending || (!submissionText.trim() && !attachmentUrl.trim())}
-                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all disabled:opacity-50"
               >
                 {submitAssignmentMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

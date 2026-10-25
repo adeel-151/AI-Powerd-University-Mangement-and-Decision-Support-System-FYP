@@ -606,18 +606,18 @@ export default function DeptComplaintsPage() {
       {/* Review & Resolve Modal */}
       {activeTicketId && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-card border border-border rounded-2xl shadow-xl overflow-hidden my-8">
+          <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden my-8 text-slate-900">
             {/* Modal Header */}
-            <div className="p-5 border-b border-border flex items-center justify-between">
+            <div className="p-5 border-b border-slate-200 bg-white flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
                   Grievance Investigation & Resolution
                 </span>
-                <h3 className="text-lg font-bold text-foreground">Ticket #{activeTicketId}</h3>
+                <h3 className="text-lg font-bold text-slate-900">Ticket #{activeTicketId}</h3>
               </div>
               <button
                 onClick={() => setActiveTicketId(null)}
-                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -625,40 +625,40 @@ export default function DeptComplaintsPage() {
 
             {isLoadingDetail ? (
               <div className="p-12 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 text-primary animate-spin" />
-                <p className="text-xs text-muted-foreground">Loading ticket lifecycle data...</p>
+                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+                <p className="text-xs text-slate-500">Loading ticket lifecycle data...</p>
               </div>
             ) : activeTicketDetail ? (
-              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-white">
                 {/* Student Info Card */}
-                <div className="p-4 rounded-xl bg-muted/40 border border-border grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
+                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
                       Student Name
                     </span>
-                    <span className="font-bold text-foreground">{activeTicketDetail.studentName}</span>
+                    <span className="font-bold text-slate-900">{activeTicketDetail.studentName}</span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
+                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
                       Roll Number
                     </span>
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-mono font-bold text-slate-900">
                       {activeTicketDetail.studentRollNumber}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
+                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
                       Department
                     </span>
-                    <span className="font-semibold text-foreground">
+                    <span className="font-semibold text-slate-900">
                       {activeTicketDetail.departmentName || deptName}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
+                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
                       Current Priority
                     </span>
-                    <span className="font-bold capitalize text-primary">
+                    <span className="font-bold capitalize text-blue-600">
                       {activeTicketDetail.priority}
                     </span>
                   </div>
@@ -666,32 +666,32 @@ export default function DeptComplaintsPage() {
 
                 {/* Complaint Title & Description */}
                 <div className="space-y-1.5">
-                  <h4 className="text-base font-bold text-foreground">{activeTicketDetail.title}</h4>
-                  <div className="p-4 rounded-xl bg-background border border-border text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                  <h4 className="text-base font-bold text-slate-900">{activeTicketDetail.title}</h4>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
                     {activeTicketDetail.description}
                   </div>
                 </div>
 
                 {/* AI Triage Insights Banner */}
-                <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 space-y-2">
+                <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 space-y-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-purple-400" />
-                    <span className="text-xs font-bold text-purple-400 uppercase tracking-wide">
+                    <Sparkles className="w-4 h-4 text-purple-600" />
+                    <span className="text-xs font-bold text-purple-700 uppercase tracking-wide">
                       UniSmart AI Sentiment & Urgency Assessment
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
                     <div>
-                      <span className="text-muted-foreground block text-[11px]">
+                      <span className="text-slate-500 block text-[11px]">
                         Predicted Academic Category:
                       </span>
-                      <span className="font-bold text-foreground capitalize">
+                      <span className="font-bold text-slate-900 capitalize">
                         {activeTicketDetail.aiPredictedCategory || activeTicketDetail.category}
                       </span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground block text-[11px]">Urgency Score:</span>
-                      <span className="font-bold text-purple-400 font-mono">
+                      <span className="text-slate-500 block text-[11px]">Urgency Score:</span>
+                      <span className="font-bold text-purple-700 font-mono">
                         {(Number(activeTicketDetail.aiUrgencyScore ?? 0.5) * 100).toFixed(0)}% / 100%
                       </span>
                     </div>
@@ -702,31 +702,31 @@ export default function DeptComplaintsPage() {
                 {Array.isArray(activeTicketDetail.statusHistory) &&
                   activeTicketDetail.statusHistory.length > 0 && (
                     <div className="space-y-2">
-                      <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         Ticket Lifecycle History
                       </h5>
                       <div className="space-y-2">
                         {activeTicketDetail.statusHistory.map((hist, idx) => (
                           <div
                             key={hist.id || idx}
-                            className="p-3 rounded-xl bg-muted/30 border border-border text-xs flex items-start gap-2.5"
+                            className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-start gap-2.5"
                           >
-                            <Clock className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                             <div className="flex-1">
                               <div className="flex items-center justify-between">
-                                <span className="font-semibold text-foreground">
+                                <span className="font-semibold text-slate-900">
                                   {hist.oldStatus} &rarr;{' '}
-                                  <span className="text-primary font-bold">{hist.newStatus}</span>
+                                  <span className="text-blue-600 font-bold">{hist.newStatus}</span>
                                 </span>
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-[10px] text-slate-500">
                                   {new Date(hist.createdAt).toLocaleString()}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
+                              <p className="text-[11px] text-slate-500 mt-0.5">
                                 By: {hist.changedByName || 'Administrator'}
                               </p>
                               {hist.comment && (
-                                <p className="text-xs text-foreground/80 mt-1 italic bg-background/50 p-2 rounded-lg border border-border/50">
+                                <p className="text-xs text-slate-800 mt-1 italic bg-white p-2 rounded-lg border border-slate-200">
                                   "{hist.comment}"
                                 </p>
                               )}
@@ -738,15 +738,15 @@ export default function DeptComplaintsPage() {
                   )}
 
                 {/* Resolution Form */}
-                <form onSubmit={handleSaveResolution} className="space-y-4 pt-3 border-t border-border">
+                <form onSubmit={handleSaveResolution} className="space-y-4 pt-3 border-t border-slate-200">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground">
+                    <label className="block text-xs font-bold text-slate-900">
                       Set New Grievance Status
                     </label>
                     <select
                       value={resolutionStatus}
                       onChange={(e) => setResolutionStatus(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                     >
                       <option value="in_progress">In Progress (Under Investigation)</option>
                       <option value="resolved">Resolved (Investigation Concluded &amp; Resolved)</option>
@@ -756,7 +756,7 @@ export default function DeptComplaintsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground">
+                    <label className="block text-xs font-bold text-slate-900">
                       Administrative Resolution Notes / Response to Student
                     </label>
                     <textarea
@@ -764,9 +764,9 @@ export default function DeptComplaintsPage() {
                       value={resolutionNotes}
                       onChange={(e) => setResolutionNotes(e.target.value)}
                       placeholder="Enter formal findings, actions taken, or instructions for the student..."
-                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                     />
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[10px] text-slate-500">
                       These remarks are permanently recorded into the audit trail and visible to the student.
                     </p>
                   </div>
@@ -776,14 +776,14 @@ export default function DeptComplaintsPage() {
                     <button
                       type="button"
                       onClick={() => setActiveTicketId(null)}
-                      className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+                      className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={updateStatusMutation.isPending}
-                      className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {updateStatusMutation.isPending ? (
                         <>

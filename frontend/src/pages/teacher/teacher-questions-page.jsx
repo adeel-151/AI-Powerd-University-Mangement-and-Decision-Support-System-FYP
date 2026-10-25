@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { printElementById } from '../../lib/print-document';
+import { BrandLogo } from '../../components/common/brand-logo';
 import {
   FileQuestion,
   Sparkles,
@@ -192,10 +194,10 @@ export default function TeacherQuestionsPage() {
         </div>
 
         <button
-          onClick={() => window.print()}
-          className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer self-start sm:self-auto"
+          onClick={() => printElementById('printable-exam-question-paper', 'Official_Examination_Paper')}
+          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer self-start sm:self-auto shadow-xs"
         >
-          <Printer className="w-3.5 h-3.5 text-muted-foreground" />
+          <Printer className="w-3.5 h-3.5" />
           <span>Print Question Paper</span>
         </button>
       </div>
@@ -537,6 +539,82 @@ export default function TeacherQuestionsPage() {
           )}
         </div>
       )}
+
+      {/* Hidden Printable Official Examination Paper Canvas for printElementById */}
+      <div className="hidden">
+        <div
+          id="printable-exam-question-paper"
+          className="bg-white text-slate-900 p-8 space-y-6 font-serif select-text"
+        >
+          {/* Header */}
+          <div className="text-center pb-4 border-b-2 border-slate-900 space-y-1">
+            <div className="flex justify-center mb-1">
+              <BrandLogo theme="light" className="h-10 w-auto" />
+            </div>
+            <h2 className="text-lg font-black uppercase tracking-wider text-slate-900">
+              Department of Computer Science & Information Technology
+            </h2>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-slate-700">
+              Official Examination Question Paper
+            </h3>
+            <div className="grid grid-cols-2 text-xs font-sans text-slate-800 pt-3 border-t border-slate-300 gap-y-1 text-left">
+              <div><strong>Course:</strong> {courses.find((c) => String(c.id) === String(selectedCourseId))?.courseCode || 'CS-301'} - {courses.find((c) => String(c.id) === String(selectedCourseId))?.title || 'Computer Science'}</div>
+              <div><strong>Time Allowed:</strong> 90 Minutes</div>
+              <div><strong>Total Marks:</strong> 50 Marks</div>
+              <div><strong>Term:</strong> Fall 2026 Examination</div>
+              <div className="col-span-2 pt-2 border-t border-dashed border-slate-300">
+                <strong>Student Roll No:</strong> ______________________ &nbsp;&nbsp;&nbsp;&nbsp; <strong>Student Name:</strong> ______________________
+              </div>
+            </div>
+          </div>
+
+          {/* Instructions */}
+          <div className="text-[11px] font-sans bg-slate-50 border border-slate-200 p-3 rounded-lg space-y-1">
+            <div className="font-bold text-slate-900 uppercase">Instructions for Candidates:</div>
+            <ul className="list-disc pl-5 space-y-0.5 text-slate-600">
+              <li>Read each question carefully before attempting.</li>
+              <li>Calculators are permitted where specified. Mobile phones are strictly prohibited.</li>
+              <li>Answer all questions in the provided answer sheets or mark directly on MCQs.</li>
+            </ul>
+          </div>
+
+          {/* Questions list */}
+          <div className="space-y-4 font-sans text-xs">
+            {((generatedQuestions && generatedQuestions.length > 0 ? generatedQuestions : questions) || []).slice(0, 15).map((q, idx) => (
+              <div key={q.id || idx} className="space-y-1.5 pb-3 border-b border-slate-200">
+                <div className="flex items-start justify-between font-bold text-slate-900">
+                  <span>Q{idx + 1}. {q.questionText}</span>
+                  <span className="font-mono text-[10px] text-slate-500 uppercase shrink-0 ml-2">
+                    [{q.bloomTaxonomyLevel || 'Analyze'}] ({q.marks || 5} Marks)
+                  </span>
+                </div>
+                {q.options && q.options.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 pl-4 pt-1 text-slate-700 text-[11px]">
+                    {q.options.map((opt, optIdx) => (
+                      <div key={optIdx} className="flex items-center gap-1.5">
+                        <span className="font-bold font-mono">({String.fromCharCode(65 + optIdx)})</span>
+                        <span>{opt}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Signatures */}
+          <div className="pt-8 flex justify-between text-xs font-sans text-slate-600 border-t border-slate-300">
+            <div className="text-center">
+              <div className="w-36 border-b border-slate-400 mb-1"></div>
+              <span>Examiner Signature</span>
+            </div>
+            <div className="text-center">
+              <div className="w-36 border-b border-slate-400 mb-1"></div>
+              <span>Head of Department</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

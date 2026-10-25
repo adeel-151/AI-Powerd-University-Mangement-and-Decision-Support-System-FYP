@@ -346,17 +346,17 @@ export default function DeptCoursesPage() {
       {/* Add / Edit Course Modal - Pure White Dialogue */}
       {(isAddModalOpen || editingCourse) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-card border border-border p-6 sm:p-7 shadow-2xl space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-border">
+          <div className="relative w-full max-w-lg rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 shadow-2xl space-y-6 text-slate-900">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600">
+                <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-100">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold text-foreground">
+                  <h3 className="text-base font-semibold text-slate-900">
                     {editingCourse ? 'Edit Department Course' : 'Add Department Course'}
                   </h3>
-                  <p className="text-xs text-muted-foreground">{deptName}</p>
+                  <p className="text-xs text-slate-500">{deptName}</p>
                 </div>
               </div>
               <button
@@ -364,7 +364,7 @@ export default function DeptCoursesPage() {
                   setIsAddModalOpen(false);
                   setEditingCourse(null);
                 }}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -373,7 +373,7 @@ export default function DeptCoursesPage() {
             <form onSubmit={handleFormSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">Course Code</label>
+                  <label className="text-xs font-medium text-slate-900">Course Code</label>
                   <input
                     type="text"
                     required
@@ -381,12 +381,12 @@ export default function DeptCoursesPage() {
                     placeholder="e.g. CS-310"
                     value={courseForm.courseCode}
                     onChange={(e) => setCourseForm({ ...courseForm, courseCode: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-mono uppercase"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 font-mono uppercase"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">Credit Hours</label>
+                  <label className="text-xs font-medium text-slate-900">Credit Hours</label>
                   <input
                     type="number"
                     min="1"
@@ -394,75 +394,75 @@ export default function DeptCoursesPage() {
                     required
                     value={courseForm.creditHours}
                     onChange={(e) => setCourseForm({ ...courseForm, creditHours: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Course Title</label>
+                <label className="text-xs font-medium text-slate-900">Course Title</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Artificial Intelligence & Expert Systems"
                   value={courseForm.title}
                   onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">Lecture Hours / Week</label>
+                  <label className="text-xs font-medium text-slate-900">Lecture Hours / Week</label>
                   <input
                     type="number"
                     min="0"
                     max="6"
                     value={courseForm.lectureHours}
                     onChange={(e) => setCourseForm({ ...courseForm, lectureHours: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">Lab Hours / Week</label>
+                  <label className="text-xs font-medium text-slate-900">Lab Hours / Week</label>
                   <input
                     type="number"
                     min="0"
                     max="6"
                     value={courseForm.labHours}
                     onChange={(e) => setCourseForm({ ...courseForm, labHours: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Course Description & Syllabus Scope</label>
+                <label className="text-xs font-medium text-slate-900">Course Description & Syllabus Scope</label>
                 <textarea
                   rows="3"
                   placeholder="Detailed course scope, foundational topics, and laboratory work..."
                   value={courseForm.description}
                   onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => {
                     setIsAddModalOpen(false);
                     setEditingCourse(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {createMutation.isPending || updateMutation.isPending
                     ? 'Saving...'

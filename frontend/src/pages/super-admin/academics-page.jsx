@@ -442,17 +442,17 @@ export default function AcademicsPage() {
       {/* Add Course Modal */}
       {isAddCourseModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative border border-slate-200 text-slate-900">
             <button
               onClick={() => setIsAddCourseModalOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div className="space-y-1">
-              <h3 className="text-xl font-bold tracking-tight">Add Accredited Course</h3>
-              <p className="text-xs text-muted-foreground">
+              <h3 className="text-xl font-bold tracking-tight text-slate-900">Add Accredited Course</h3>
+              <p className="text-xs text-slate-500">
                 Registers new curriculum course into university catalog with credit allocation.
               </p>
             </div>
@@ -460,22 +460,22 @@ export default function AcademicsPage() {
             <form onSubmit={handleCreateCourse} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Course Code</label>
+                  <label className="text-xs font-semibold text-slate-700">Course Code</label>
                   <input
                     type="text"
                     required
                     value={courseForm.courseCode}
                     onChange={(e) => setCourseForm({ ...courseForm, courseCode: e.target.value.toUpperCase() })}
                     placeholder="e.g. CS-305"
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 uppercase"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono outline-none focus:border-slate-800 uppercase"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Department</label>
+                  <label className="text-xs font-semibold text-slate-700">Department</label>
                   <select
                     value={courseForm.departmentId}
                     onChange={(e) => setCourseForm({ ...courseForm, departmentId: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800 cursor-pointer"
                   >
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -487,20 +487,20 @@ export default function AcademicsPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">Course Title</label>
+                <label className="text-xs font-semibold text-slate-700">Course Title</label>
                 <input
                   type="text"
                   required
                   value={courseForm.title}
                   onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
                   placeholder="e.g. Distributed Cloud Computing"
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Credit Hours</label>
+                  <label className="text-xs font-semibold text-slate-700">Credit Hours</label>
                   <input
                     type="number"
                     min="1"
@@ -508,11 +508,11 @@ export default function AcademicsPage() {
                     required
                     value={courseForm.creditHours}
                     onChange={(e) => setCourseForm({ ...courseForm, creditHours: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono outline-none focus:border-slate-800"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Lecture Hours</label>
+                  <label className="text-xs font-semibold text-slate-700">Lecture Hours</label>
                   <input
                     type="number"
                     min="0"
@@ -520,11 +520,11 @@ export default function AcademicsPage() {
                     required
                     value={courseForm.lectureHours}
                     onChange={(e) => setCourseForm({ ...courseForm, lectureHours: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono outline-none focus:border-slate-800"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Lab Hours</label>
+                  <label className="text-xs font-semibold text-slate-700">Lab Hours</label>
                   <input
                     type="number"
                     min="0"
@@ -532,19 +532,19 @@ export default function AcademicsPage() {
                     required
                     value={courseForm.labHours}
                     onChange={(e) => setCourseForm({ ...courseForm, labHours: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono outline-none focus:border-slate-800"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">Course Description & Syllabus</label>
+                <label className="text-xs font-semibold text-slate-700">Course Description & Syllabus</label>
                 <textarea
                   rows="3"
                   value={courseForm.description}
                   onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
                   placeholder="Outline course learning outcomes and syllabus topics..."
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800"
                 />
               </div>
 
@@ -552,13 +552,13 @@ export default function AcademicsPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddCourseModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:bg-muted transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-md transition-all cursor-pointer"
                 >
                   Save & Publish Course
                 </button>
@@ -571,28 +571,28 @@ export default function AcademicsPage() {
       {/* Add Section Modal */}
       {isAddSectionModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative border border-slate-200 text-slate-900">
             <button
               onClick={() => setIsAddSectionModalOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div className="space-y-1">
-              <h3 className="text-xl font-bold tracking-tight">Create Classroom Section</h3>
-              <p className="text-xs text-muted-foreground">
+              <h3 className="text-xl font-bold tracking-tight text-slate-900">Create Classroom Section</h3>
+              <p className="text-xs text-slate-500">
                 Assigns course section name, instructor allocation, and maximum student seating capacity.
               </p>
             </div>
 
             <form onSubmit={handleCreateSection} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">Target Course</label>
+                <label className="text-xs font-semibold text-slate-700">Target Course</label>
                 <select
                   value={sectionForm.courseId}
                   onChange={(e) => setSectionForm({ ...sectionForm, courseId: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none cursor-pointer"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800 cursor-pointer"
                 >
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -604,18 +604,18 @@ export default function AcademicsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Section Identifier</label>
+                  <label className="text-xs font-semibold text-slate-700">Section Identifier</label>
                   <input
                     type="text"
                     required
                     value={sectionForm.sectionName}
                     onChange={(e) => setSectionForm({ ...sectionForm, sectionName: e.target.value.toUpperCase() })}
                     placeholder="e.g. A, B, or CS-5A"
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none uppercase"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono outline-none focus:border-slate-800 uppercase"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground">Max Capacity</label>
+                  <label className="text-xs font-semibold text-slate-700">Max Capacity</label>
                   <input
                     type="number"
                     min="10"
@@ -623,17 +623,17 @@ export default function AcademicsPage() {
                     required
                     value={sectionForm.maxCapacity}
                     onChange={(e) => setSectionForm({ ...sectionForm, maxCapacity: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-mono outline-none focus:border-slate-800"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">Assigned Professor</label>
+                <label className="text-xs font-semibold text-slate-700">Assigned Professor</label>
                 <select
                   value={sectionForm.teacherId}
                   onChange={(e) => setSectionForm({ ...sectionForm, teacherId: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none cursor-pointer"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800 cursor-pointer"
                 >
                   {teachers.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -647,13 +647,13 @@ export default function AcademicsPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddSectionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:bg-muted transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-md transition-all cursor-pointer"
                 >
                   Create Section
                 </button>

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../store/auth.store';
+import { printElementById } from '../../lib/print-document';
 import {
   Sparkles,
   AlertTriangle,
@@ -314,10 +315,10 @@ export default function AiAnalyticsPage() {
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
+            onClick={() => printElementById('printable-executive-ai-report', `UniSmart_AI_Executive_Retention_Report_${new Date().toISOString().slice(0, 10)}`)}
+            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
           >
-            <Printer className="w-4 h-4 text-muted-foreground" />
+            <Printer className="w-4 h-4 text-blue-600" />
             <span>Print Report</span>
           </button>
 
@@ -1084,52 +1085,52 @@ export default function AiAnalyticsPage() {
       {/* Modal 1: Send Warning Notice */}
       {warningModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900">
             <button
               onClick={() => setWarningModalItem(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500">
+              <div className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
                 <Bell className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-foreground">
+                <h3 className="font-bold text-lg text-slate-900">
                   Dispatch Statutory Low-Attendance Notice
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   Delivered as an official in-app alert to student portal and recorded in audit log.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 my-4 text-xs space-y-1">
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 my-4 text-xs space-y-1">
               <p>
-                <span className="text-muted-foreground">Student:</span>{' '}
-                <strong className="text-foreground">{warningModalItem.studentName}</strong> (
-                <span className="font-mono">{warningModalItem.rollNumber}</span>)
+                <span className="text-slate-500">Student:</span>{' '}
+                <strong className="text-slate-900">{warningModalItem.studentName}</strong> (
+                <span className="font-mono text-slate-700">{warningModalItem.rollNumber}</span>)
               </p>
               <p>
-                <span className="text-muted-foreground">Course Section:</span>{' '}
-                <strong className="text-foreground">
+                <span className="text-slate-500">Course Section:</span>{' '}
+                <strong className="text-slate-900">
                   [{warningModalItem.courseCode}] {warningModalItem.courseTitle} (Sec {warningModalItem.sectionName})
                 </strong>
               </p>
               <p>
-                <span className="text-muted-foreground">Recorded Attendance:</span>{' '}
-                <strong className="text-rose-500 font-bold font-mono">
+                <span className="text-slate-500">Recorded Attendance:</span>{' '}
+                <strong className="text-rose-600 font-bold font-mono">
                   {Number(warningModalItem.attendanceRate || 0).toFixed(1)}%
                 </strong>{' '}
-                <span className="text-muted-foreground">(Statutory minimum is 75%)</span>
+                <span className="text-slate-500">(Statutory minimum is 75%)</span>
               </p>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
+                <label className="block text-xs font-semibold mb-1 text-slate-900">
                   Notice Message (Leave blank for default HEC warning notice)
                 </label>
                 <textarea
@@ -1137,7 +1138,7 @@ export default function AiAnalyticsPage() {
                   placeholder={`Dear ${warningModalItem.studentName}, your recorded attendance stands at ${Number(warningModalItem.attendanceRate || 0).toFixed(1)}%, which is below the mandatory 75% examination threshold...`}
                   value={customWarningMsg}
                   onChange={(e) => setCustomWarningMsg(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
                 />
               </div>
 
@@ -1145,7 +1146,7 @@ export default function AiAnalyticsPage() {
                 <button
                   type="button"
                   onClick={() => setWarningModalItem(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1174,36 +1175,36 @@ export default function AiAnalyticsPage() {
       {/* Modal 2: Academic Counseling Flag */}
       {counselingModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900">
             <button
               onClick={() => setCounselingModalItem(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500">
-                <Flag className="w-5 h-5 fill-rose-500" />
+              <div className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
+                <Flag className="w-5 h-5 fill-rose-600" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-foreground">
+                <h3 className="font-bold text-lg text-slate-900">
                   Flag for Dean / HOD Counseling
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   Highlights student in executive watchlist for academic intervention.
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground my-3">
-              Student: <strong className="text-foreground">{counselingModalItem.studentName}</strong> (
-              <span className="font-mono">{counselingModalItem.rollNumber}</span>)
+            <p className="text-xs text-slate-600 my-3">
+              Student: <strong className="text-slate-900">{counselingModalItem.studentName}</strong> (
+              <span className="font-mono text-slate-700">{counselingModalItem.rollNumber}</span>)
             </p>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-foreground">
+                <label className="block text-xs font-semibold mb-1 text-slate-900">
                   Counseling Instructions / Directives
                 </label>
                 <textarea
@@ -1211,7 +1212,7 @@ export default function AiAnalyticsPage() {
                   placeholder="e.g. Mandatory meeting with Academic Advisor scheduled for Tuesday. Guardian notified."
                   value={counselingNotes}
                   onChange={(e) => setCounselingNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
                 />
               </div>
 
@@ -1226,7 +1227,7 @@ export default function AiAnalyticsPage() {
                         notes: 'Flag cleared after counseling session.',
                       })
                     }
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     Clear Flag
                   </button>
@@ -1236,7 +1237,7 @@ export default function AiAnalyticsPage() {
                   <button
                     type="button"
                     onClick={() => setCounselingModalItem(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1267,37 +1268,37 @@ export default function AiAnalyticsPage() {
       {/* Modal 3: Detailed Multi-Factor Risk Assessment Breakdown */}
       {detailModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setDetailModalItem(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
+              <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-200">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-foreground">
+                <h3 className="font-bold text-lg text-slate-900">
                   AI Risk Assessment Diagnostics
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   Multi-factor composite scoring breakdown.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-muted/60 border border-border my-4 text-xs space-y-1">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 my-4 text-xs space-y-1">
               <p>
-                <span className="text-muted-foreground">Student:</span>{' '}
-                <strong className="text-foreground">{detailModalItem.studentName}</strong> (
-                <span className="font-mono">{detailModalItem.rollNumber}</span>)
+                <span className="text-slate-500">Student:</span>{' '}
+                <strong className="text-slate-900">{detailModalItem.studentName}</strong> (
+                <span className="font-mono text-slate-700">{detailModalItem.rollNumber}</span>)
               </p>
               <p>
-                <span className="text-muted-foreground">Course:</span>{' '}
-                <strong className="text-foreground">
+                <span className="text-slate-500">Course:</span>{' '}
+                <strong className="text-slate-900">
                   [{detailModalItem.courseCode}] {detailModalItem.courseTitle}
                 </strong>
               </p>
@@ -1305,23 +1306,23 @@ export default function AiAnalyticsPage() {
 
             {/* Metrics Triad */}
             <div className="grid grid-cols-3 gap-2 text-center text-xs mb-4">
-              <div className="p-2.5 rounded-xl bg-background/60 border border-border">
-                <span className="text-[10px] text-muted-foreground">Attendance</span>
-                <p className={`font-mono font-bold text-sm ${Number(detailModalItem.attendanceRate) < 75 ? 'text-rose-500' : 'text-emerald-500'}`}>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] text-slate-500">Attendance</span>
+                <p className={`font-mono font-bold text-sm ${Number(detailModalItem.attendanceRate) < 75 ? 'text-rose-600' : 'text-emerald-600'}`}>
                   {Number(detailModalItem.attendanceRate || 0).toFixed(1)}%
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-background/60 border border-border">
-                <span className="text-[10px] text-muted-foreground">Assessment Avg</span>
-                <p className="font-mono font-bold text-sm text-foreground">
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] text-slate-500">Assessment Avg</span>
+                <p className="font-mono font-bold text-sm text-slate-900">
                   {Number(detailModalItem.assessmentAverage || 0).toFixed(1)}%
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-background/60 border border-border">
-                <span className="text-[10px] text-muted-foreground">Cumulative CGPA</span>
-                <p className="font-mono font-bold text-sm text-purple-400">
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] text-slate-500">Cumulative CGPA</span>
+                <p className="font-mono font-bold text-sm text-purple-700">
                   {detailModalItem.currentCgpa ? Number(detailModalItem.currentCgpa).toFixed(2) : '3.00'}
                 </p>
               </div>
@@ -1330,44 +1331,44 @@ export default function AiAnalyticsPage() {
             {/* Identified Contributing Factors */}
             <div className="space-y-3 text-xs">
               <div>
-                <h4 className="font-bold text-foreground mb-1">Identified Risk Factors:</h4>
+                <h4 className="font-bold text-slate-900 mb-1">Identified Risk Factors:</h4>
                 <div className="space-y-1.5">
                   {detailModalItem.riskFactors?.reasons?.map((reason, i) => (
-                    <div key={i} className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-start gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <div key={i} className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600" />
                       <span>{reason}</span>
                     </div>
-                  )) || <p className="text-muted-foreground">No critical deficits detected.</p>}
+                  )) || <p className="text-slate-500">No critical deficits detected.</p>}
                 </div>
               </div>
 
               <div>
-                <h4 className="font-bold text-foreground mb-1">Recommended Interventions:</h4>
+                <h4 className="font-bold text-slate-900 mb-1">Recommended Interventions:</h4>
                 <div className="space-y-1.5">
                   {detailModalItem.riskFactors?.actions?.map((act, i) => (
-                    <div key={i} className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <div key={i} className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600" />
                       <span>{act}</span>
                     </div>
-                  )) || <p className="text-muted-foreground">Maintain regular monitoring.</p>}
+                  )) || <p className="text-slate-500">Maintain regular monitoring.</p>}
                 </div>
               </div>
 
               {detailModalItem.riskFactors?.counseling_notes && (
-                <div className="p-2.5 rounded-lg bg-muted/80 border border-border">
-                  <span className="text-[10px] text-muted-foreground font-semibold block mb-0.5">
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-semibold block mb-0.5">
                     Dean / HOD Counseling Directive:
                   </span>
-                  <p className="font-medium text-foreground">{detailModalItem.riskFactors.counseling_notes}</p>
+                  <p className="font-medium text-slate-900">{detailModalItem.riskFactors.counseling_notes}</p>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-border mt-4">
+            <div className="flex justify-end pt-4 border-t border-slate-200 mt-4">
               <button
                 type="button"
                 onClick={() => setDetailModalItem(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer transition-colors"
               >
                 Close
               </button>
@@ -1375,6 +1376,74 @@ export default function AiAnalyticsPage() {
           </div>
         </div>
       )}
+
+      {/* Official Printable Executive AI Retention Report */}
+      <div id="printable-executive-ai-report" className="hidden print:block bg-white text-slate-900 p-8 space-y-6">
+        <div className="text-center pb-4 border-b-2 border-slate-900">
+          <h1 className="text-xl font-black uppercase tracking-wider text-slate-950">
+            UniSmart University of Science & Technology
+          </h1>
+          <p className="text-xs uppercase tracking-widest text-slate-600 font-bold mt-1">
+            Office of Academic Quality & Decision Support Systems
+          </p>
+          <div className="mt-2 inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-wider rounded">
+            Executive Academic Retention & Risk Intelligence Report
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-4 p-4 border border-slate-200 rounded-xl bg-slate-50 text-xs text-slate-800">
+          <div>
+            <span className="text-slate-500 block uppercase text-[10px] font-bold">Total Monitored</span>
+            <strong className="text-base font-bold font-mono text-slate-900">{totalMonitored}</strong>
+          </div>
+          <div>
+            <span className="text-slate-500 block uppercase text-[10px] font-bold">High Risk</span>
+            <strong className="text-base font-bold font-mono text-rose-600">{highRiskCount}</strong>
+          </div>
+          <div>
+            <span className="text-slate-500 block uppercase text-[10px] font-bold">Moderate Risk</span>
+            <strong className="text-base font-bold font-mono text-amber-600">{moderateRiskCount}</strong>
+          </div>
+          <div>
+            <span className="text-slate-500 block uppercase text-[10px] font-bold">Report Generated</span>
+            <strong className="text-xs font-mono text-slate-900">{new Date().toLocaleString()}</strong>
+          </div>
+        </div>
+
+        <table className="w-full text-left text-xs border border-slate-300">
+          <thead className="bg-slate-100 text-slate-800 uppercase text-[10px] font-bold border-b border-slate-300">
+            <tr>
+              <th className="p-2 border-r border-slate-300">#</th>
+              <th className="p-2 border-r border-slate-300">Student Name</th>
+              <th className="p-2 border-r border-slate-300">Roll No</th>
+              <th className="p-2 border-r border-slate-300">Course</th>
+              <th className="p-2 border-r border-slate-300">Risk Band</th>
+              <th className="p-2 border-r border-slate-300">Attendance</th>
+              <th className="p-2 border-r border-slate-300">Assessment</th>
+              <th className="p-2">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {riskAssessments.slice(0, 40).map((r, i) => (
+              <tr key={r.id || i} className="hover:bg-slate-50">
+                <td className="p-2 font-mono border-r border-slate-200">{i + 1}</td>
+                <td className="p-2 font-bold border-r border-slate-200">{r.studentName}</td>
+                <td className="p-2 font-mono border-r border-slate-200">{r.rollNumber}</td>
+                <td className="p-2 border-r border-slate-200">{r.courseCode}</td>
+                <td className="p-2 font-bold uppercase border-r border-slate-200">{r.riskBand}</td>
+                <td className="p-2 font-mono border-r border-slate-200">{Number(r.attendanceRate || 0).toFixed(1)}%</td>
+                <td className="p-2 font-mono border-r border-slate-200">{Number(r.assessmentAverage || 0).toFixed(1)}%</td>
+                <td className="p-2">{r.isFlagged ? 'Flagged for Counseling' : 'Monitored'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="pt-6 border-t border-slate-300 flex justify-between text-[11px] text-slate-500">
+          <span>UniSmart AI Diagnostic Engine • Statutory 75% HEC Minimum Enforced</span>
+          <span>Dean of Academic Affairs / Controller of Examinations</span>
+        </div>
+      </div>
     </div>
   );
 }

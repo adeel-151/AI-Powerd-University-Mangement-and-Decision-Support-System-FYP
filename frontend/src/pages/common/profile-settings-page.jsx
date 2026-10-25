@@ -1476,33 +1476,33 @@ export default function ProfileSettingsPage() {
       {/* Review Modal for Admin */}
       {reviewModalData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-slate-900 dark:text-slate-100">
-            <h4 className="font-extrabold text-base text-foreground">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-slate-900">
+            <h4 className="font-extrabold text-base text-slate-900">
               Review Official Change Request #{reviewModalData.id}
             </h4>
 
-            <div className="p-3 rounded-xl bg-muted/40 border border-border text-xs space-y-1">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1 text-slate-700">
               <div><strong>Applicant:</strong> {reviewModalData.userName} ({reviewModalData.userRole})</div>
               <div><strong>Request:</strong> {reviewModalData.requestType}</div>
-              <div><strong>Proposed Value:</strong> <span className="font-bold text-primary">{reviewModalData.requestedValue}</span></div>
+              <div><strong>Proposed Value:</strong> <span className="font-bold text-slate-900">{reviewModalData.requestedValue}</span></div>
               <div><strong>Reason:</strong> {reviewModalData.reason}</div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Reviewer Administrative Comments</label>
+              <label className="text-xs font-semibold text-slate-700">Reviewer Administrative Comments</label>
               <textarea
                 rows={3}
                 value={reviewComments}
                 onChange={(e) => setReviewComments(e.target.value)}
                 placeholder="e.g. Verified against official matric certificate copy..."
-                className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 onClick={() => setReviewModalData(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-muted text-foreground text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -1515,7 +1515,7 @@ export default function ProfileSettingsPage() {
                   })
                 }
                 disabled={reviewChangeRequestMutation.isPending}
-                className="px-3.5 py-1.5 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 text-xs font-semibold hover:bg-rose-500/20 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 cursor-pointer"
               >
                 Reject Request
               </button>
@@ -1528,7 +1528,7 @@ export default function ProfileSettingsPage() {
                   })
                 }
                 disabled={reviewChangeRequestMutation.isPending}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-semibold hover:bg-emerald-600 cursor-pointer shadow-md shadow-emerald-500/20"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer shadow-md"
               >
                 Approve & Apply
               </button>
