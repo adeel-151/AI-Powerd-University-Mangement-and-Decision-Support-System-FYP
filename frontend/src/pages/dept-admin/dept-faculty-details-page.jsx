@@ -1022,30 +1022,31 @@ export default function DeptFacultyDetailsPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 1: EDIT FACULTY PROFILE MODAL                                       */}
+      {/* ========================================================================= */}
+      {/* MODAL 1: EDIT FACULTY PROFILE MODAL (SOLID WHITE BG & BLACK TEXT)         */}
       {/* ========================================================================= */}
       {isEditModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
           onClick={() => setIsEditModalOpen(false)}
         >
           <div
-            className="bg-card border border-border rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl relative text-foreground"
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl relative text-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-border pb-3.5">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3.5">
               <div>
-                <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                   <Edit3 className="w-4 h-4 text-primary" />
                   <span>Edit Faculty Profile</span>
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5 font-medium">
                   Update personal, academic rank, or service status for {teacher.fullName}.
                 </p>
               </div>
               <button
                 onClick={() => setIsEditModalOpen(false)}
-                className="p-1.5 rounded-full hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1055,24 +1056,24 @@ export default function DeptFacultyDetailsPage() {
               {/* Names */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">First Name</label>
+                  <label className="text-xs font-bold text-slate-700">First Name</label>
                   <input
                     type="text"
                     required
                     value={editForm.firstName}
                     onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">Last Name</label>
+                  <label className="text-xs font-bold text-slate-700">Last Name</label>
                   <input
                     type="text"
                     required
                     value={editForm.lastName}
                     onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
                 </div>
               </div>
@@ -1080,22 +1081,22 @@ export default function DeptFacultyDetailsPage() {
               {/* Phone & Designation */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">Phone Number</label>
+                  <label className="text-xs font-bold text-slate-700">Phone Number</label>
                   <input
                     type="text"
                     placeholder="+92 300 1234567"
                     value={editForm.phoneNumber}
                     onChange={(e) => setEditForm({ ...editForm, phoneNumber: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-mono font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs font-mono font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">Academic Rank</label>
+                  <label className="text-xs font-bold text-slate-700">Academic Rank</label>
                   <select
                     value={editForm.designation}
                     onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   >
                     {DESIGNATION_OPTIONS.map((d) => (
                       <option key={d} value={d}>
@@ -1109,46 +1110,46 @@ export default function DeptFacultyDetailsPage() {
               {/* Qualification & Joining Date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">Highest Degree</label>
+                  <label className="text-xs font-bold text-slate-700">Highest Degree</label>
                   <input
                     type="text"
                     placeholder="e.g. Ph.D. in Computer Science"
                     value={editForm.qualification}
                     onChange={(e) => setEditForm({ ...editForm, qualification: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">Joining Date</label>
+                  <label className="text-xs font-bold text-slate-700">Joining Date</label>
                   <input
                     type="date"
                     value={editForm.joiningDate}
                     onChange={(e) => setEditForm({ ...editForm, joiningDate: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
                 </div>
               </div>
 
               {/* Specialization */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">Area of Specialization</label>
+                <label className="text-xs font-bold text-slate-700">Area of Specialization</label>
                 <input
                   type="text"
                   placeholder="e.g. Machine Learning, Distributed Systems"
                   value={editForm.specialization}
                   onChange={(e) => setEditForm({ ...editForm, specialization: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
               </div>
 
               {/* Status */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">Employment Status</label>
+                <label className="text-xs font-bold text-slate-700">Employment Status</label>
                 <select
                   value={editForm.status}
                   onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 >
                   {STATUS_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1158,18 +1159,18 @@ export default function DeptFacultyDetailsPage() {
                 </select>
               </div>
 
-              <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={updateMutation.isPending}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-white shadow-md shadow-primary/20 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {updateMutation.isPending ? 'Saving Updates...' : 'Save Profile Changes'}
                 </button>
@@ -1180,30 +1181,30 @@ export default function DeptFacultyDetailsPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 2: PASSWORD RESET MODAL                                             */}
+      {/* MODAL 2: PASSWORD RESET MODAL (SOLID WHITE BG & BLACK TEXT)               */}
       {/* ========================================================================= */}
       {isPasswordModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
           onClick={() => setIsPasswordModalOpen(false)}
         >
           <div
-            className="bg-card border border-border rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl relative text-foreground"
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl relative text-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-border pb-3.5">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3.5">
               <div>
-                <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                   <Key className="w-4 h-4 text-amber-500" />
                   <span>Reset Faculty Password</span>
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Target Account: <span className="font-bold text-foreground">{teacher.email}</span>
+                <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                  Target Account: <span className="font-bold text-slate-900">{teacher.email}</span>
                 </p>
               </div>
               <button
                 onClick={() => setIsPasswordModalOpen(false)}
-                className="p-1.5 rounded-full hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1211,28 +1212,28 @@ export default function DeptFacultyDetailsPage() {
 
             {/* Generated Password Result Banner */}
             {generatedPassword ? (
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-600">
+              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>New Password Created Successfully!</span>
                 </div>
-                <div className="p-3 rounded-lg bg-card border border-border flex items-center justify-between font-mono font-bold text-sm text-foreground">
+                <div className="p-3 rounded-lg bg-white border border-slate-200 flex items-center justify-between font-mono font-bold text-sm text-slate-900 shadow-xs">
                   <span>{generatedPassword}</span>
                   <button
                     onClick={handleCopyPassword}
-                    className="p-1.5 rounded-md hover:bg-muted text-primary cursor-pointer transition-colors"
+                    className="p-1.5 rounded-md hover:bg-slate-100 text-primary cursor-pointer transition-colors"
                     title="Copy Password"
                   >
-                    {copiedPassword ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+                    {copiedPassword ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
                   Please securely share this temporary password with Prof. {teacher.fullName}. They can change it upon next login.
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsPasswordModalOpen(false)}
-                  className="w-full py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground cursor-pointer shadow-xs"
+                  className="w-full py-2 rounded-xl text-xs font-bold bg-primary text-white cursor-pointer shadow-xs hover:opacity-95"
                 >
                   Done
                 </button>
@@ -1240,7 +1241,7 @@ export default function DeptFacultyDetailsPage() {
             ) : (
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-foreground block">Password Generation Mode</label>
+                  <label className="text-xs font-bold text-slate-700 block">Password Generation Mode</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -1248,7 +1249,7 @@ export default function DeptFacultyDetailsPage() {
                       className={`p-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
                         passwordMode === 'auto'
                           ? 'bg-primary/10 border-primary text-primary font-black'
-                          : 'bg-card border-border text-foreground hover:border-primary/40'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                       }`}
                     >
                       Auto-Generate Secure
@@ -1259,7 +1260,7 @@ export default function DeptFacultyDetailsPage() {
                       className={`p-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
                         passwordMode === 'custom'
                           ? 'bg-primary/10 border-primary text-primary font-black'
-                          : 'bg-card border-border text-foreground hover:border-primary/40'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                       }`}
                     >
                       Set Custom Password
@@ -1269,22 +1270,22 @@ export default function DeptFacultyDetailsPage() {
 
                 {passwordMode === 'custom' && (
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">New Password (Min 8 characters)</label>
+                    <label className="text-xs font-bold text-slate-700">New Password (Min 8 characters)</label>
                     <input
                       type="text"
                       placeholder="Enter new secure password..."
                       value={customPassword}
                       onChange={(e) => setCustomPassword(e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs font-mono font-semibold rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                      className="w-full px-3.5 py-2 text-xs font-mono font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                     />
                   </div>
                 )}
 
-                <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
+                <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
                   <button
                     type="button"
                     onClick={() => setIsPasswordModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
