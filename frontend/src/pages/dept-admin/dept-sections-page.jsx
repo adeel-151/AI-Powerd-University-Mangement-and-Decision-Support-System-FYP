@@ -497,13 +497,13 @@ export default function DeptSectionsPage() {
                     setSelectedSemester(String(sem));
                     setPage(1);
                   }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                     isSelected
                       ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
                       : 'bg-card border border-border text-foreground hover:border-primary/40 hover:bg-muted/40'
                   }`}
                 >
-                  <span>Sem {sem}</span>
+                  <span className="whitespace-nowrap">Sem&nbsp;{sem}</span>
                   <div className="flex items-center gap-1">
                     <span
                       className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
@@ -811,10 +811,10 @@ export default function DeptSectionsPage() {
 
               <button
                 onClick={() => openCreateModalForSemester(selectedSemester)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground flex items-center gap-1.5 shadow-md shadow-primary/20 hover:opacity-95 cursor-pointer self-start sm:self-auto"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground flex items-center gap-1.5 shadow-md shadow-primary/20 hover:opacity-95 cursor-pointer self-start sm:self-auto whitespace-nowrap shrink-0"
               >
-                <Plus className="w-4 h-4" />
-                <span>Add Section to Sem {selectedSemester}</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span className="whitespace-nowrap">Add Section to Sem&nbsp;{selectedSemester}</span>
               </button>
             </div>
           )}
@@ -823,14 +823,14 @@ export default function DeptSectionsPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/20 text-muted-foreground font-bold">
-                  <th className="py-3.5 px-4">Semester</th>
-                  <th className="py-3.5 px-4">Section</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap w-24">Semester</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Section</th>
                   <th className="py-3.5 px-4">Course Details</th>
                   <th className="py-3.5 px-4">Assigned Instructor</th>
-                  <th className="py-3.5 px-4">Academic Session</th>
-                  <th className="py-3.5 px-4 text-center">Enrollment / Capacity</th>
-                  <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Academic Session</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Enrollment / Capacity</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Status</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -841,9 +841,9 @@ export default function DeptSectionsPage() {
 
                   return (
                     <tr key={sec.id} className="hover:bg-muted/30 transition-colors group">
-                      <td className="py-3.5 px-4 font-bold text-foreground">
-                        <span className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-black text-xs border border-primary/20">
-                          Sem {sec.semester || 1}
+                      <td className="py-3.5 px-4 font-bold text-foreground whitespace-nowrap w-24">
+                        <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-black text-xs border border-primary/20">
+                          Sem&nbsp;{sec.semester || 1}
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
