@@ -675,13 +675,13 @@ export default function DeptAdminDashboard() {
                       return null;
                     }}
                   />
-                  {/* Legend positioned at Top-Left to never collide with ReferenceLine on the right */}
+                  {/* Legend positioned at Bottom-Center to guarantee zero collision with ReferenceLine at top */}
                   <Legend
-                    verticalAlign="top"
-                    align="left"
-                    wrapperStyle={{ fontSize: 11, paddingBottom: 10, paddingLeft: 10 }}
+                    verticalAlign="bottom"
+                    align="center"
+                    wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
                   />
-                  {/* ReferenceLine positioned at x=15 with insideTopRight label to prevent any top clipping */}
+                  {/* ReferenceLine positioned at x=15 with insideTopRight label inside canvas */}
                   <ReferenceLine
                     x={15}
                     stroke="#f43f5e"
@@ -693,7 +693,7 @@ export default function DeptAdminDashboard() {
                       fill: '#f43f5e',
                       fontSize: 10,
                       fontWeight: 'bold',
-                      dy: -18,
+                      dy: 8,
                     }}
                   />
                   <Bar
@@ -844,18 +844,18 @@ export default function DeptAdminDashboard() {
               </div>
             ) : aiSentinelView === 'gauge' ? (
               /* View 1: Futuristic Semicircular Retention Speedometer Gauge */
-              <div className="space-y-3">
-                <div className="relative w-full h-36 flex items-center justify-center">
+              <div className="space-y-2">
+                <div className="relative w-full h-40 flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                       <Pie
                         data={riskDistributionData}
                         cx="50%"
-                        cy="85%"
+                        cy="78%"
                         startAngle={180}
                         endAngle={0}
-                        innerRadius={58}
-                        outerRadius={88}
+                        innerRadius={68}
+                        outerRadius={96}
                         paddingAngle={4}
                         dataKey="value"
                       >
@@ -885,20 +885,20 @@ export default function DeptAdminDashboard() {
                     </PieChart>
                   </ResponsiveContainer>
 
-                  {/* Centered Retention Health Score */}
-                  <div className="absolute inset-x-0 bottom-2 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-2xl font-black text-foreground tracking-tight">
+                  {/* Centered Retention Health Score - Perfectly sized to never overlap the arc slices */}
+                  <div className="absolute inset-x-0 bottom-5 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-3xl font-black text-foreground tracking-tight leading-none">
                       {riskHealthIndex}%
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mt-1 flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                      Retention Health Score
+                      Retention Score
                     </span>
                   </div>
                 </div>
 
                 {/* 3 High-Impact Tier Breakdown Cards */}
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1">
                   <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                     <div className="flex items-center justify-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
