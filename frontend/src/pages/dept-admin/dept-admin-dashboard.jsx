@@ -890,38 +890,59 @@ export default function DeptAdminDashboard() {
                     </PieChart>
                   </ResponsiveContainer>
 
-                  {/* Centered Retention Health Score - Perfectly sized with zero arc overlap */}
-                  <div className="absolute inset-x-0 bottom-3 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-3xl font-black text-foreground tracking-tight leading-none">
+                  {/* Centered Retention Health Score - Positioned inside gauge cutout with zero overlap */}
+                  <div className="absolute inset-x-0 bottom-6 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-2xl font-black text-foreground tracking-tight leading-none">
                       {riskHealthIndex}%
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mt-0.5">
+                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mt-1">
                       Retention Score
                     </span>
                   </div>
                 </div>
 
-                {/* Compact Single-Line Tier Status Cards (Zero Footer Overlap) */}
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="py-1 px-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 font-bold">
-                    <span className="text-emerald-700 dark:text-emerald-300 block text-[10px]">Safe ({riskDistributionData[0].percent}%)</span>
-                    <span className="text-foreground text-xs font-black">{riskDistributionData[0].value}</span>
+                {/* Compact Single-Line Tier Status Cards (Zero Collisions) */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="py-1.5 px-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
+                      Safe
+                    </span>
+                    <div className="text-xs font-black text-foreground mt-0.5 flex items-center justify-center gap-1">
+                      <span>{riskDistributionData[0].value}</span>
+                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        ({riskDistributionData[0].percent}%)
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="py-1 px-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 font-bold">
-                    <span className="text-amber-700 dark:text-amber-300 block text-[10px]">Warning ({riskDistributionData[1].percent}%)</span>
-                    <span className="text-foreground text-xs font-black">{riskDistributionData[1].value}</span>
+                  <div className="py-1.5 px-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block">
+                      Warning
+                    </span>
+                    <div className="text-xs font-black text-foreground mt-0.5 flex items-center justify-center gap-1">
+                      <span>{riskDistributionData[1].value}</span>
+                      <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                        ({riskDistributionData[1].percent}%)
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="py-1 px-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 font-bold">
-                    <span className="text-rose-700 dark:text-rose-300 block text-[10px]">Hazard ({riskDistributionData[2].percent}%)</span>
-                    <span className="text-foreground text-xs font-black">{riskDistributionData[2].value}</span>
+                  <div className="py-1.5 px-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                    <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
+                      Hazard
+                    </span>
+                    <div className="text-xs font-black text-foreground mt-0.5 flex items-center justify-center gap-1">
+                      <span>{riskDistributionData[2].value}</span>
+                      <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                        ({riskDistributionData[2].percent}%)
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
             ) : (
               /* View 2: AI Root-Cause Hazard Drivers BarChart */
-              <div className="w-full h-52">
+              <div className="w-full h-48 py-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={riskHazardFactorsData}
@@ -949,13 +970,17 @@ export default function DeptAdminDashboard() {
             )}
           </div>
 
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
-            <span className="font-bold text-foreground">
-              {riskTelemetry?.flaggedCount ?? 0} Students flagged for mandatory counseling
-            </span>
+          {/* Bottom Alert Strip & Navigation Link - Zero Horizontal Collisions */}
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+              <span className="font-bold text-foreground truncate">
+                {riskTelemetry?.flaggedCount ?? 0} Counseling Alerts
+              </span>
+            </div>
             <button
               onClick={() => navigate('/dept-admin/ai-analytics')}
-              className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-primary hover:text-primary/80 transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
             >
               <span>Copilot Hub</span>
               <ArrowRight className="w-3 h-3" />
