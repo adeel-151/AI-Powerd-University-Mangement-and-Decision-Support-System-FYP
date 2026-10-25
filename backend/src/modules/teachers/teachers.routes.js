@@ -8,6 +8,7 @@ const {
   bulkImportTeacherSchema,
   bulkTeacherStatusSchema,
   allocateSectionSchema,
+  resetTeacherPasswordSchema,
 } = require('./teachers.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -96,6 +97,14 @@ router.put(
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
   validateRequest(updateTeacherSchema),
   TeachersController.updateTeacher
+);
+
+// Reset teacher account password (Admins)
+router.post(
+  '/:id/reset-password',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest(resetTeacherPasswordSchema),
+  TeachersController.resetPassword
 );
 
 module.exports = router;

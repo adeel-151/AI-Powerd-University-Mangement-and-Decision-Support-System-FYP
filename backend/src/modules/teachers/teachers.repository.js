@@ -273,6 +273,49 @@ class TeachersRepository {
     return result.rows[0] || null;
   }
 
+  static async updateLinkedUser(userId, fields, client) {
+    const setClauses = [];
+    const params = [userId];
+    let index = 2;
+
+    if (fields.firstName !== undefined) {
+      setClauses.push(`first_name = $${index++}`);
+      params.push(fields.firstName);
+    }
+    if (fields.lastName !== undefined) {
+      setClauses.push(`last_name = $${index++}`);
+      params.push(fields.lastName);
+    }
+    if (fields.phoneNumber !== undefined) {
+      setClauses.push(`phone_number = $${index++}`);
+      params.push(fields.phoneNumber);
+    }
+
+    if (setClauses.length === 0) return null;
+
+    const sql = `
+      UPDATE users
+      SET ${setClauses.join(', ')}, updated_at = NOW()
+      WHERE id = $1
+      RETURNING id, first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber"
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, params);
+    return result.rows[0] || null;
+  }
+
+  static async updateUserPassword(userId, passwordHash, client) {
+    const sql = `
+      UPDATE users
+      SET password_hash = $2, updated_at = NOW()
+      WHERE id = $1
+      RETURNING id, email
+    `;
+    const executeQuery = client ? client.query.bind(client) : query;
+    const result = await executeQuery(sql, [userId, passwordHash]);
+    return result.rows[0] || null;
+  }
+
   static async getAssignedSections(teacherId, sessionId) {
     let sql = `
       SELECT 

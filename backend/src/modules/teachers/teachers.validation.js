@@ -23,6 +23,9 @@ const createTeacherSchema = Joi.object({
 });
 
 const updateTeacherSchema = Joi.object({
+  firstName: Joi.string().trim().max(100),
+  lastName: Joi.string().trim().max(100),
+  phoneNumber: Joi.string().trim().max(30).allow('', null),
   departmentId: Joi.number().integer().positive(),
   designation: Joi.string().trim().max(100),
   qualification: Joi.string().trim().max(200).allow('', null),
@@ -72,6 +75,11 @@ const allocateSectionSchema = Joi.object({
   }),
 });
 
+const resetTeacherPasswordSchema = Joi.object({
+  newPassword: Joi.string().min(8).max(128).allow('', null),
+  autoGenerate: Joi.boolean().default(false),
+});
+
 module.exports = {
   createTeacherSchema,
   updateTeacherSchema,
@@ -80,5 +88,6 @@ module.exports = {
   bulkImportTeacherSchema,
   bulkTeacherStatusSchema,
   allocateSectionSchema,
+  resetTeacherPasswordSchema,
 };
 

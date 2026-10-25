@@ -35,6 +35,7 @@ import DeptAdminDashboard from '../pages/dept-admin/dept-admin-dashboard';
 import DeptCoursesPage from '../pages/dept-admin/dept-courses-page';
 import DeptSectionsPage from '../pages/dept-admin/dept-sections-page';
 import DeptFacultyPage from '../pages/dept-admin/dept-faculty-page';
+import DeptFacultyDetailsPage from '../pages/dept-admin/dept-faculty-details-page';
 import DeptStudentsPage from '../pages/dept-admin/dept-students-page';
 import DeptTimetablePage from '../pages/dept-admin/dept-timetable-page';
 import DeptComplaintsPage from '../pages/dept-admin/dept-complaints-page';
@@ -86,6 +87,7 @@ export default function AppRoutes() {
         <Route path="courses" element={<DeptCoursesPage />} />
         <Route path="sections" element={<DeptSectionsPage />} />
         <Route path="faculty" element={<DeptFacultyPage />} />
+        <Route path="faculty/:id" element={<DeptFacultyDetailsPage />} />
         <Route path="students" element={<DeptStudentsPage />} />
         <Route path="timetable" element={<DeptTimetablePage />} />
         <Route path="exams" element={<DeptExamsPage />} />

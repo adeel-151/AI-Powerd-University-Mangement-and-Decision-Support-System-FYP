@@ -2,7 +2,7 @@ const TeachersRepository = require('./teachers.repository');
 const DepartmentsRepository = require('../university/departments/departments.repository');
 const UsersRepository = require('../users/users.repository');
 const AuditService = require('../../services/audit.service');
-const { NotFoundError, ConflictError, AuthorizationError, ValidationError } = require('../../errors/app-error');
+const { NotFoundError, ConflictError, AuthorizationError, ValidationError, BadRequestError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 const { withTransaction } = require('../../database/transaction');
 const { hashPassword } = require('../../utils/password');
@@ -117,7 +117,17 @@ class TeachersService {
       }
     }
 
-    const updated = await TeachersRepository.update(id, data);
+    // 1. Update linked User record if user fields are present
+    if (data.firstName !== undefined || data.lastName !== undefined || data.phoneNumber !== undefined) {
+      await TeachersRepository.updateLinkedUser(existing.userId, {
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phoneNumber: data.phoneNumber,
+      });
+    }
+
+    // 2. Update Teacher record
+    await TeachersRepository.update(id, data);
 
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,
@@ -130,6 +140,49 @@ class TeachersService {
     });
 
     return TeachersRepository.findById(id);
+  }
+
+  static async resetTeacherPassword(id, { newPassword, autoGenerate } = {}, currentUser, req) {
+    const teacher = await TeachersRepository.findById(id);
+    if (!teacher) {
+      throw new NotFoundError(`Teacher profile with ID ${id} not found.`);
+    }
+
+    // Generate or use provided password
+    let passwordToSet = newPassword;
+    if (autoGenerate || !passwordToSet || !passwordToSet.trim()) {
+      const randomSuffix = Math.random().toString(36).slice(-6);
+      passwordToSet = `UniSmart@${randomSuffix}!`;
+    }
+
+    if (passwordToSet.length < 8) {
+      throw new BadRequestError('Password must be at least 8 characters long.');
+    }
+
+    const passwordHash = await hashPassword(passwordToSet);
+    await TeachersRepository.updateUserPassword(teacher.userId, passwordHash);
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'TEACHER_PASSWORD_RESET',
+      resource: 'teachers',
+      resourceId: id,
+      details: {
+        teacherId: id,
+        userId: teacher.userId,
+        email: teacher.email,
+        resetBy: currentUser ? currentUser.id : 'system',
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return {
+      message: `Password reset successfully for Prof. ${teacher.fullName}.`,
+      temporaryPassword: passwordToSet,
+      email: teacher.email,
+      employeeId: teacher.employeeId,
+    };
   }
 
   static async getAssignedSections(teacherId, sessionId, currentUser) {

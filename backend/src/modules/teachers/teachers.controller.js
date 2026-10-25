@@ -62,6 +62,11 @@ class TeachersController {
     const sections = await TeachersService.getUnassignedSections(req.user);
     return ApiResponse.success(res, sections, 'Unassigned course sections retrieved successfully');
   });
+
+  static resetPassword = asyncHandler(async (req, res) => {
+    const result = await TeachersService.resetTeacherPassword(req.params.id, req.body, req.user, req);
+    return ApiResponse.success(res, result, result.message);
+  });
 }
 
 module.exports = TeachersController;
