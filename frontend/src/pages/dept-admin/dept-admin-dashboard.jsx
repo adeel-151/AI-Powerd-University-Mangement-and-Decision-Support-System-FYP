@@ -970,22 +970,7 @@ export default function DeptAdminDashboard() {
             )}
           </div>
 
-          {/* Bottom Alert Strip & Navigation Link - Zero Horizontal Collisions */}
-          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 animate-pulse" />
-              <span className="font-bold text-foreground truncate">
-                {riskTelemetry?.flaggedCount ?? 0} Counseling Alerts
-              </span>
-            </div>
-            <button
-              onClick={() => navigate('/dept-admin/ai-analytics')}
-              className="text-xs font-bold text-primary hover:text-primary/80 transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
-            >
-              <span>Copilot Hub</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          </div>
+          
         </div>
       </div>
 
