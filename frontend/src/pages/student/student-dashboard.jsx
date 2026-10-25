@@ -214,6 +214,29 @@ export default function StudentDashboard() {
 
   const complaints = Array.isArray(complaintsData) ? complaintsData : [];
 
+  // 8. Fetch Live Student Fee Invoices & Financial Status
+  const { data: feesData, refetch: refetchFees } = useQuery({
+    queryKey: ['my-fees-data'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/fees/my-fees');
+        return res?.data?.data || res?.data || null;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 30000,
+  });
+
+  const activeInvoice = useMemo(() => {
+    if (!feesData?.invoices || !Array.isArray(feesData.invoices)) return null;
+    return (
+      feesData.invoices.find((i) => i.status === 'unpaid' || i.status === 'partial') ||
+      feesData.invoices[0] ||
+      null
+    );
+  }, [feesData]);
+
   // --- Derived Metrics ---
 
   // Overall Attendance Rate
@@ -298,6 +321,7 @@ export default function StudentDashboard() {
     refetchTimetable();
     refetchAssignments();
     refetchComplaints();
+    refetchFees();
     toast.success('Student telemetry and schedules synced with live database');
   };
 
@@ -476,34 +500,80 @@ export default function StudentDashboard() {
                 <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 text-cyan-500 flex items-center justify-center group-hover:scale-105 transition-transform">
                   <FileDown className="w-6 h-6" />
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
-                  3-Part Bank Voucher
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                    activeInvoice && Number(activeInvoice.balanceAmount) === 0
+                      ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                      : activeInvoice?.status === 'partial'
+                      ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
+                      : 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20'
+                  }`}
+                >
+                  {activeInvoice
+                    ? activeInvoice.status === 'paid'
+                      ? 'Settled / Paid'
+                      : activeInvoice.status === 'partial'
+                      ? 'Partially Paid'
+                      : 'Payment Due'
+                    : '3-Part Bank Voucher'}
                 </span>
               </div>
 
               <div>
-                <h3 className="font-extrabold text-base text-foreground group-hover:text-cyan-500 transition-colors">
-                  Semester Fee Challan
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Official 3-copy voucher (Bank, University, Student) for Allied Bank, HBL, or online fee verification.
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-extrabold text-base text-foreground group-hover:text-cyan-500 transition-colors">
+                    Semester Fee Challan
+                  </h3>
+                  {activeInvoice && (
+                    <span className="font-mono text-[11px] font-bold text-muted-foreground">
+                      {activeInvoice.invoiceNumber}
+                    </span>
+                  )}
+                </div>
+
+                {activeInvoice ? (
+                  <div className="mt-2 p-2.5 rounded-xl bg-muted/40 border border-border/60 space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground text-[11px]">Outstanding Dues:</span>
+                      <span className="font-mono font-extrabold text-foreground">
+                        PKR {Number(activeInvoice.balanceAmount).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Due Date:</span>
+                      <span className="font-medium text-foreground">
+                        {activeInvoice.dueDate
+                          ? new Date(activeInvoice.dueDate).toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : '15-Nov-2026'}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    Official 3-copy voucher (Bank, University, Student) with 1Bill Consumer Number for instant banking settlement.
+                  </p>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 onClick={() => setIsChallanModalOpen(true)}
-                className="py-2.5 px-2 rounded-xl bg-card border border-cyan-500/40 hover:bg-cyan-500/10 text-foreground text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+                className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 text-white text-xs font-bold shadow-md shadow-cyan-600/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+                title="Open real-time 3-copy fee challan and print / save as PDF"
               >
-                <Printer className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
-                <span className="truncate">Print Challan</span>
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Print Challan (PDF)</span>
               </button>
               <button
                 onClick={() => navigate('/student/fees')}
-                className="py-2.5 px-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+                className="py-2.5 px-2 rounded-xl bg-card border border-border hover:bg-muted text-foreground text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
               >
-                <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                <CreditCard className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                 <span className="truncate">Fees Portal</span>
               </button>
             </div>
@@ -987,6 +1057,7 @@ export default function StudentDashboard() {
         isOpen={isChallanModalOpen}
         onClose={() => setIsChallanModalOpen(false)}
         student={studentModalPayload}
+        invoice={activeInvoice}
       />
     </div>
   );

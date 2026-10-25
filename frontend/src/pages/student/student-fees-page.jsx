@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
@@ -39,12 +39,6 @@ export default function StudentFeesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedInvoiceForChallan, setSelectedInvoiceForChallan] = useState(null);
   const [isChallanModalOpen, setIsChallanModalOpen] = useState(false);
-
-  // Online Payment Modal State
-  const [paymentModalInvoice, setPaymentModalInvoice] = useState(null);
-  const [paymentAmount, setPaymentAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('online_banking');
-  const [transactionRef, setTransactionRef] = useState('');
 
   // Payment Receipts Ledger Modal State
   const [viewReceiptsInvoice, setViewReceiptsInvoice] = useState(null);
@@ -102,36 +96,9 @@ export default function StudentFeesPage() {
 
   const invoices = feesData?.invoices || [];
 
-  // 2. Submit Online Payment Mutation
-  const payMutation = useMutation({
-    mutationFn: async (payload) => {
-      return api.post('/fees/pay', payload);
-    },
-    onSuccess: (res) => {
-      const remaining = res?.data?.data?.invoice?.balanceAmount ?? 0;
-      toast.success(
-        `Payment recorded successfully! Remaining balance: PKR ${Number(remaining).toLocaleString()}`
-      );
-      queryClient.invalidateQueries({ queryKey: ['my-fees-data'] });
-      setPaymentModalInvoice(null);
-      setPaymentAmount('');
-      setTransactionRef('');
-    },
-    onError: (err) => {
-      const msg = err.response?.data?.message || err.message || 'Payment processing failed';
-      toast.error(msg);
-    },
-  });
-
   const handleOpenChallan = (invoice) => {
     setSelectedInvoiceForChallan(invoice);
     setIsChallanModalOpen(true);
-  };
-
-  const handleOpenPayment = (invoice) => {
-    setPaymentModalInvoice(invoice);
-    setPaymentAmount(String(invoice.balanceAmount));
-    setTransactionRef(`TXN-1LINK-${Math.floor(100000 + Math.random() * 900000)}`);
   };
 
   const handleCopy = (text) => {
@@ -139,31 +106,6 @@ export default function StudentFeesPage() {
     setCopiedInvoiceNo(text);
     toast.success('Challan / Invoice number copied to clipboard!');
     setTimeout(() => setCopiedInvoiceNo(null), 2000);
-  };
-
-  const handlePaymentSubmit = (e) => {
-    e.preventDefault();
-    if (!paymentModalInvoice) return;
-    const amount = Number(paymentAmount);
-    if (!amount || amount <= 0) {
-      toast.warning('Please enter a valid payment amount greater than zero.');
-      return;
-    }
-    if (amount > Number(paymentModalInvoice.balanceAmount)) {
-      toast.warning(
-        `Payment amount cannot exceed outstanding balance of PKR ${Number(
-          paymentModalInvoice.balanceAmount
-        ).toLocaleString()}`
-      );
-      return;
-    }
-
-    payMutation.mutate({
-      invoiceId: paymentModalInvoice.id,
-      amount,
-      paymentMethod,
-      transactionReference: transactionRef.trim() || undefined,
-    });
   };
 
   // Filter Invoices
@@ -523,31 +465,22 @@ export default function StudentFeesPage() {
                       {/* Actions */}
                       <td className="p-3.5 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          {/* Print 3-Copy Challan Button */}
+                          {/* Print / Save PDF Challan Button */}
                           <button
                             onClick={() => handleOpenChallan(inv)}
-                            className="px-2.5 py-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                            title="Generate and Print Official 3-Copy Bank Challan"
+                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:opacity-95 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                            title="Generate and Print Official 3-Copy Bank Challan / Save as PDF"
                           >
                             <Printer className="w-3.5 h-3.5" />
-                            <span>3-Copy Challan</span>
+                            <span>Print Challan (PDF)</span>
                           </button>
 
-                          {/* Pay Online Button */}
-                          {Number(inv.balanceAmount) > 0 ? (
-                            <button
-                              onClick={() => handleOpenPayment(inv)}
-                              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:opacity-95 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                              title="Settle online via Bank Transfer, Raast, or Card"
-                            >
-                              <Wallet className="w-3.5 h-3.5" />
-                              <span>Pay Online</span>
-                            </button>
-                          ) : (
+                          {/* Receipts History Button */}
+                          {Array.isArray(inv.payments) && inv.payments.length > 0 && (
                             <button
                               onClick={() => setViewReceiptsInvoice(inv)}
                               className="px-2.5 py-1.5 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                              title="View Payment Receipts"
+                              title="View Verified Payment Receipts"
                             >
                               <History className="w-3.5 h-3.5 text-muted-foreground" />
                               <span>Receipts</span>
@@ -560,156 +493,6 @@ export default function StudentFeesPage() {
                 })}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {/* 6. Online Payment Simulation Modal */}
-      {paymentModalInvoice && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-card border border-border rounded-3xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-border flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-teal-500/10 text-teal-500 border border-teal-500/20">
-                  <Wallet className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                    1Link / Raast Instant Settlement
-                  </span>
-                  <h3 className="text-base font-bold text-foreground">
-                    Pay Fee Voucher: {paymentModalInvoice.invoiceNumber}
-                  </h3>
-                </div>
-              </div>
-              <button
-                onClick={() => setPaymentModalInvoice(null)}
-                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <form onSubmit={handlePaymentSubmit} className="p-6 space-y-4">
-              {/* Voucher Quick Meta */}
-              <div className="p-3.5 rounded-xl bg-muted/40 border border-border grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
-                    Session
-                  </span>
-                  <span className="font-bold text-foreground">
-                    {paymentModalInvoice.sessionName}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
-                    Outstanding Balance
-                  </span>
-                  <span className="font-mono font-extrabold text-amber-500">
-                    PKR {Number(paymentModalInvoice.balanceAmount).toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              {/* Payment Method Selector */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-foreground">
-                  Select Payment Gateway
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'online_banking', label: '1Bill / Online Banking', note: 'HBL, Allied, Meezan' },
-                    { id: 'raast', label: 'Raast Instant QR', note: 'Zero Fee Transfer' },
-                    { id: 'debit_card', label: 'Visa / Mastercard', note: 'Debit & Credit Cards' },
-                    { id: 'easypaisa', label: 'EasyPaisa / JazzCash', note: 'Mobile Wallets' },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setPaymentMethod(m.id)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        paymentMethod === m.id
-                          ? 'border-primary bg-primary/10 shadow-xs'
-                          : 'border-border bg-background hover:bg-muted/40'
-                      }`}
-                    >
-                      <div className="text-xs font-bold text-foreground">{m.label}</div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">{m.note}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Amount to Pay */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-foreground">
-                  Payment Amount (PKR)
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-                    PKR
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1"
-                    max={paymentModalInvoice.balanceAmount}
-                    required
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    className="w-full pl-12 pr-4 py-2 text-xs rounded-xl bg-background border border-border font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  />
-                </div>
-                <p className="text-[10px] text-muted-foreground">
-                  You can pay the full balance or enter a partial installment amount.
-                </p>
-              </div>
-
-              {/* Transaction Reference / Deposit Slip # */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-foreground">
-                  Transaction / Bank Deposit Reference
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={transactionRef}
-                  onChange={(e) => setTransactionRef(e.target.value)}
-                  placeholder="e.g. ABL-TXN-90241 or EasyPaisa TID 8941042"
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-background border border-border font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setPaymentModalInvoice(null)}
-                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={payMutation.isPending}
-                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
-                >
-                  {payMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Reconciling Payment...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Confirm &amp; Settle Voucher</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
