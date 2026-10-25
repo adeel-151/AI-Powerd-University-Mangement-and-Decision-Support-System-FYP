@@ -9,6 +9,12 @@ class CoursesController {
     return ApiResponse.paginated(res, courses, pagination, StatusCodes.OK);
   });
 
+  static getCurriculumSummary = asyncHandler(async (req, res) => {
+    const departmentId = req.query.departmentId || req.user?.departmentId;
+    const summary = await CoursesService.getCurriculumSummary(departmentId);
+    return ApiResponse.success(res, summary, StatusCodes.OK);
+  });
+
   static getCourseById = asyncHandler(async (req, res) => {
     const course = await CoursesService.getCourseById(req.params.id);
     return ApiResponse.success(res, course, StatusCodes.OK);

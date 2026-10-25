@@ -29,6 +29,12 @@ router.get(
   CoursesController.getCourses
 );
 
+router.get(
+  '/curriculum-summary',
+  cacheResponse({ ttlSeconds: 120, tag: 'courses' }),
+  CoursesController.getCurriculumSummary
+);
+
 router.get('/:id', cacheResponse({ ttlSeconds: 180, tag: 'courses' }), CoursesController.getCourseById);
 
 router.post(
@@ -37,6 +43,14 @@ router.post(
   validateRequest({ body: createCourseSchema }),
   invalidateCourses,
   CoursesController.createCourse
+);
+
+router.put(
+  '/:id',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest({ body: updateCourseSchema }),
+  invalidateCourses,
+  CoursesController.updateCourse
 );
 
 router.patch(

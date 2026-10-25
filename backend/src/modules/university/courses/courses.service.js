@@ -8,11 +8,23 @@ const AuditService = require('../../../services/audit.service');
 class CoursesService {
   static async listCourses(queryParams) {
     const { page, limit, offset } = getPaginationParams(queryParams);
-    const { departmentId, search } = queryParams;
+    const { departmentId, semester, courseType, search } = queryParams;
 
     const [courses, totalCount] = await Promise.all([
-      CoursesRepository.listAll({ limit, offset, departmentId, search }),
-      CoursesRepository.countAll({ departmentId, search }),
+      CoursesRepository.listAll({
+        limit,
+        offset,
+        departmentId: departmentId ? Number(departmentId) : undefined,
+        semester: semester ? Number(semester) : undefined,
+        courseType,
+        search,
+      }),
+      CoursesRepository.countAll({
+        departmentId: departmentId ? Number(departmentId) : undefined,
+        semester: semester ? Number(semester) : undefined,
+        courseType,
+        search,
+      }),
     ]);
 
     const pagination = buildPaginationMeta(page, limit, totalCount);
@@ -21,6 +33,10 @@ class CoursesService {
       courses,
       pagination,
     };
+  }
+
+  static async getCurriculumSummary(departmentId) {
+    return CoursesRepository.getCurriculumSummary(departmentId);
   }
 
   static async getCourseById(id) {

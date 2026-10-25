@@ -1,7 +1,7 @@
 const { query } = require('../../../database/pool');
 
 class CoursesRepository {
-  static async listAll({ limit, offset, departmentId, search } = {}) {
+  static async listAll({ limit, offset, departmentId, semester, courseType, search } = {}) {
     let sql = `
       SELECT 
         c.id,
@@ -10,6 +10,8 @@ class CoursesRepository {
         c.credit_hours AS "creditHours",
         c.lecture_hours AS "lectureHours",
         c.lab_hours AS "labHours",
+        c.semester,
+        c.course_type AS "courseType",
         c.department_id AS "departmentId",
         d.name AS "departmentName",
         d.code AS "departmentCode",
@@ -30,20 +32,30 @@ class CoursesRepository {
       params.push(departmentId);
     }
 
+    if (semester) {
+      sql += ` AND c.semester = $${paramIndex++}`;
+      params.push(semester);
+    }
+
+    if (courseType) {
+      sql += ` AND c.course_type = $${paramIndex++}`;
+      params.push(courseType);
+    }
+
     if (search) {
       sql += ` AND (c.course_code ILIKE $${paramIndex} OR c.title ILIKE $${paramIndex})`;
       params.push(`%${search}%`);
       paramIndex++;
     }
 
-    sql += ` GROUP BY c.id, d.id ORDER BY c.course_code ASC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
+    sql += ` GROUP BY c.id, d.id ORDER BY c.semester ASC, c.course_code ASC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
     params.push(limit, offset);
 
     const result = await query(sql, params);
     return result.rows;
   }
 
-  static async countAll({ departmentId, search } = {}) {
+  static async countAll({ departmentId, semester, courseType, search } = {}) {
     let sql = `
       SELECT COUNT(c.id)::int AS total
       FROM courses c
@@ -55,6 +67,16 @@ class CoursesRepository {
     if (departmentId) {
       sql += ` AND c.department_id = $${paramIndex++}`;
       params.push(departmentId);
+    }
+
+    if (semester) {
+      sql += ` AND c.semester = $${paramIndex++}`;
+      params.push(semester);
+    }
+
+    if (courseType) {
+      sql += ` AND c.course_type = $${paramIndex++}`;
+      params.push(courseType);
     }
 
     if (search) {
@@ -76,6 +98,8 @@ class CoursesRepository {
         c.credit_hours AS "creditHours",
         c.lecture_hours AS "lectureHours",
         c.lab_hours AS "labHours",
+        c.semester,
+        c.course_type AS "courseType",
         c.department_id AS "departmentId",
         d.name AS "departmentName",
         d.code AS "departmentCode",
@@ -113,11 +137,11 @@ class CoursesRepository {
     return result.rows[0] || null;
   }
 
-  static async create({ departmentId, courseCode, title, creditHours, lectureHours, labHours, description, syllabus }, client = null) {
+  static async create({ departmentId, courseCode, title, creditHours, lectureHours, labHours, semester, courseType, description, syllabus }, client = null) {
     const sql = `
-      INSERT INTO courses (department_id, course_code, title, credit_hours, lecture_hours, lab_hours, description, syllabus)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING id, department_id AS "departmentId", course_code AS "courseCode", title, credit_hours AS "creditHours", lecture_hours AS "lectureHours", lab_hours AS "labHours", description, syllabus, created_at AS "createdAt"
+      INSERT INTO courses (department_id, course_code, title, credit_hours, lecture_hours, lab_hours, semester, course_type, description, syllabus)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      RETURNING id, department_id AS "departmentId", course_code AS "courseCode", title, credit_hours AS "creditHours", lecture_hours AS "lectureHours", lab_hours AS "labHours", semester, course_type AS "courseType", description, syllabus, created_at AS "createdAt"
     `;
     const params = [
       departmentId,
@@ -126,6 +150,8 @@ class CoursesRepository {
       creditHours || 3,
       lectureHours || 3,
       labHours || 0,
+      semester || 1,
+      courseType || 'Core',
       description || null,
       syllabus || null,
     ];
@@ -162,6 +188,14 @@ class CoursesRepository {
       setClauses.push(`lab_hours = $${index++}`);
       params.push(fields.labHours);
     }
+    if (fields.semester !== undefined) {
+      setClauses.push(`semester = $${index++}`);
+      params.push(fields.semester);
+    }
+    if (fields.courseType !== undefined) {
+      setClauses.push(`course_type = $${index++}`);
+      params.push(fields.courseType);
+    }
     if (fields.description !== undefined) {
       setClauses.push(`description = $${index++}`);
       params.push(fields.description);
@@ -177,10 +211,29 @@ class CoursesRepository {
       UPDATE courses
       SET ${setClauses.join(', ')}
       WHERE id = $1
-      RETURNING id, department_id AS "departmentId", course_code AS "courseCode", title, credit_hours AS "creditHours", lecture_hours AS "lectureHours", lab_hours AS "labHours", updated_at AS "updatedAt"
+      RETURNING id, department_id AS "departmentId", course_code AS "courseCode", title, credit_hours AS "creditHours", lecture_hours AS "lectureHours", lab_hours AS "labHours", semester, course_type AS "courseType", updated_at AS "updatedAt"
     `;
     const result = await query(sql, params);
     return result.rows[0] || null;
+  }
+
+  static async getCurriculumSummary(departmentId) {
+    const sql = `
+      SELECT 
+        c.semester,
+        COUNT(c.id)::int AS "courseCount",
+        COALESCE(SUM(c.credit_hours), 0)::int AS "totalCredits",
+        COALESCE(SUM(c.lecture_hours), 0)::int AS "totalLectureHours",
+        COALESCE(SUM(c.lab_hours), 0)::int AS "totalLabHours",
+        COUNT(DISTINCT s.id)::int AS "sectionCount"
+      FROM courses c
+      LEFT JOIN sections s ON s.course_id = c.id
+      WHERE ($1::bigint IS NULL OR c.department_id = $1)
+      GROUP BY c.semester
+      ORDER BY c.semester ASC
+    `;
+    const result = await query(sql, [departmentId ? Number(departmentId) : null]);
+    return result.rows;
   }
 
   static async delete(id) {
