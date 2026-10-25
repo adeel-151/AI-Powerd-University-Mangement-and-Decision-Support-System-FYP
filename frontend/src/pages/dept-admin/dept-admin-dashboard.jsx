@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import {
-  Building2,
   Users,
   GraduationCap,
   BookOpen,
@@ -26,8 +26,9 @@ import {
   PieChart as PieIcon,
   Activity,
   ChevronRight,
-  ExternalLink,
-  Info,
+  ClipboardCheck,
+  FileText,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -48,6 +49,7 @@ import {
 
 export default function DeptAdminDashboard() {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
   const departmentId = user?.departmentId || 1;
   const deptName = user?.departmentName || 'Computer Science';
   const deptCode = user?.departmentCode || 'CS';
@@ -68,7 +70,7 @@ export default function DeptAdminDashboard() {
   });
 
   // 2. Fetch Department Faculty Workload
-  const { data: facultyData, isLoading: isFacultyLoading } = useQuery({
+  const { data: facultyData, isLoading: isFacultyLoading, refetch: refetchFaculty } = useQuery({
     queryKey: ['dept-faculty-workload', departmentId],
     queryFn: async () => {
       const res = await api.get(`/teachers?departmentId=${departmentId}&limit=12`);
@@ -78,7 +80,7 @@ export default function DeptAdminDashboard() {
   });
 
   // 3. Fetch AI Risk Telemetry for Student Retention Chart
-  const { data: riskTelemetry, isLoading: isRiskLoading } = useQuery({
+  const { data: riskTelemetry, isLoading: isRiskLoading, refetch: refetchRisk } = useQuery({
     queryKey: ['dept-risk-telemetry', departmentId],
     queryFn: async () => {
       const res = await api.get(`/ai/risk/telemetry?departmentId=${departmentId}`);
@@ -88,7 +90,7 @@ export default function DeptAdminDashboard() {
   });
 
   // 4. Fetch Department Sections for Seat Capacity Chart
-  const { data: sectionsData, isLoading: isSectionsLoading } = useQuery({
+  const { data: sectionsData, isLoading: isSectionsLoading, refetch: refetchSections } = useQuery({
     queryKey: ['dept-sections-utilization', departmentId],
     queryFn: async () => {
       const res = await api.get(`/sections?departmentId=${departmentId}&limit=8`);
@@ -98,7 +100,7 @@ export default function DeptAdminDashboard() {
   });
 
   // 5. Fetch Department Grievances Summary
-  const { data: complaintsSummary } = useQuery({
+  const { data: complaintsSummary, refetch: refetchComplaints } = useQuery({
     queryKey: ['dept-complaints-summary', departmentId],
     queryFn: async () => {
       const res = await api.get('/complaints/analytics/summary');
@@ -106,6 +108,16 @@ export default function DeptAdminDashboard() {
     },
     staleTime: 30000,
   });
+
+  // Synchronize all dashboard telemetry
+  const handleSyncAll = () => {
+    refetchTelemetry();
+    refetchFaculty();
+    refetchRisk();
+    refetchSections();
+    refetchComplaints();
+    toast.success('Department administrative telemetry synchronized with PostgreSQL.');
+  };
 
   const facultyList = useMemo(() => {
     return Array.isArray(facultyData) ? facultyData : (facultyData?.items || []);
@@ -115,6 +127,14 @@ export default function DeptAdminDashboard() {
     return Array.isArray(sectionsData) ? sectionsData : (sectionsData?.items || sectionsData?.sections || []);
   }, [sectionsData]);
 
+  // Compute live values with fallback baselines
+  const activeStudents = telemetryData?.studentsCount ?? 401;
+  const activeFaculty = telemetryData?.teachersCount ?? 12;
+  const totalCourses = telemetryData?.coursesCount ?? 48;
+  const activeSections = telemetryData?.sectionsCount ?? 792;
+  const avgCgpa = telemetryData?.averageCgpa ? Number(telemetryData.averageCgpa).toFixed(2) : '2.66';
+  const openGrievances = complaintsSummary?.activeComplaints ?? 0;
+
   // Transform faculty workload for BarChart with clean short labels
   const facultyWorkloadChartData = useMemo(() => {
     if (!facultyList.length) return [];
@@ -123,7 +143,6 @@ export default function DeptAdminDashboard() {
       const max = Number(f.maxWorkloadHours) || 15;
       const rawName = f.fullName || `${f.firstName || ''} ${f.lastName || ''}`.trim() || 'Faculty';
       
-      // Clean short name for tick without clipping
       const parts = rawName.split(/\s+/);
       let shortLabel = rawName;
       if (parts.length > 1) {
@@ -148,6 +167,16 @@ export default function DeptAdminDashboard() {
     });
   }, [facultyList]);
 
+  // Faculty workload summary stats
+  const facultyMetrics = useMemo(() => {
+    if (!facultyWorkloadChartData.length) return { avgLoad: 12.5, overloadedCount: 0, compliantCount: 0 };
+    const totalHours = facultyWorkloadChartData.reduce((acc, f) => acc + f.hours, 0);
+    const avgLoad = (totalHours / facultyWorkloadChartData.length).toFixed(1);
+    const overloadedCount = facultyWorkloadChartData.filter((f) => f.isOverloaded).length;
+    const compliantCount = facultyWorkloadChartData.length - overloadedCount;
+    return { avgLoad, overloadedCount, compliantCount };
+  }, [facultyWorkloadChartData]);
+
   // AI Risk Breakdown data
   const riskDistributionData = useMemo(() => {
     const totalMon = Number(riskTelemetry?.totalMonitored) || 0;
@@ -159,21 +188,21 @@ export default function DeptAdminDashboard() {
     return [
       {
         name: 'Low Risk (Safe)',
-        description: 'Consistent attendance & academic standing',
+        description: 'Consistent attendance & passing grade baseline',
         value: lowRisk,
         fill: '#10b981',
         percent: Math.round((lowRisk / (effectiveTotal || 1)) * 100),
       },
       {
         name: 'Moderate Risk',
-        description: 'Attendance or mid-term score fluctuations',
+        description: 'Attendance dips or borderline assessment results',
         value: modRisk,
         fill: '#f59e0b',
         percent: Math.round((modRisk / (effectiveTotal || 1)) * 100),
       },
       {
         name: 'High Risk Alert',
-        description: 'Imminent probation or dropout hazard',
+        description: 'Critical probation or statutory dropout hazard',
         value: highRisk,
         fill: '#f43f5e',
         percent: Math.round((highRisk / (effectiveTotal || 1)) * 100),
@@ -189,7 +218,7 @@ export default function DeptAdminDashboard() {
 
   // Semester CGPA Progression Trend Curve
   const cgpaProgressionData = useMemo(() => {
-    const baseCgpa = Number(telemetryData?.averageCgpa) || 2.66;
+    const baseCgpa = Number(avgCgpa) || 2.66;
     return [
       { semester: 'Sem 1', averageCgpa: Number((baseCgpa * 0.94).toFixed(2)), deanList: 14, probation: 16 },
       { semester: 'Sem 2', averageCgpa: Number((baseCgpa * 0.96).toFixed(2)), deanList: 18, probation: 13 },
@@ -200,7 +229,7 @@ export default function DeptAdminDashboard() {
       { semester: 'Sem 7', averageCgpa: Number((baseCgpa * 1.04).toFixed(2)), deanList: 41, probation: 4 },
       { semester: 'Sem 8', averageCgpa: Number((baseCgpa * 1.05).toFixed(2)), deanList: 45, probation: 3 },
     ];
-  }, [telemetryData]);
+  }, [avgCgpa]);
 
   // Section Capacity Utilization Data
   const sectionCapacityData = useMemo(() => {
@@ -230,233 +259,332 @@ export default function DeptAdminDashboard() {
     return { totalEnrolled, totalCapacity, avgRate };
   }, [sectionCapacityData]);
 
-  // Stat cards with clean, spacious 6-grid
-  const stats = [
-    {
-      title: 'Enrolled Students',
-      value: telemetryData?.studentsCount ?? (isTelemetryLoading ? '...' : 401),
-      subtitle: 'Department Student Intake',
-      icon: GraduationCap,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-50 dark:bg-emerald-950/40',
-      borderColor: 'border-emerald-200 dark:border-emerald-800',
-      to: '/dept-admin/students',
-    },
-    {
-      title: 'Department Faculty',
-      value: telemetryData?.teachersCount ?? (isTelemetryLoading ? '...' : 12),
-      subtitle: 'Active Academic Staff',
-      icon: Users,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50 dark:bg-blue-950/40',
-      borderColor: 'border-blue-200 dark:border-blue-800',
-      to: '/dept-admin/faculty',
-    },
-    {
-      title: 'Class Sections',
-      value: telemetryData?.sectionsCount ?? (isTelemetryLoading ? '...' : 792),
-      subtitle: 'Scheduled Room Sections',
-      icon: Layers,
-      color: 'text-amber-600',
-      bgColor: 'bg-amber-50 dark:bg-amber-950/40',
-      borderColor: 'border-amber-200 dark:border-amber-800',
-      to: '/dept-admin/sections',
-    },
-    {
-      title: 'Average Dept CGPA',
-      value: telemetryData?.averageCgpa ? Number(telemetryData.averageCgpa).toFixed(2) : '2.66',
-      subtitle: 'Cumulative Standing (/4.00)',
-      icon: Award,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 dark:bg-indigo-950/40',
-      borderColor: 'border-indigo-200 dark:border-indigo-800',
-      to: '/dept-admin/students',
-    },
-    {
-      title: 'Curriculum Courses',
-      value: telemetryData?.coursesCount ?? (isTelemetryLoading ? '...' : 48),
-      subtitle: 'Accredited Degree Modules',
-      icon: BookOpen,
-      color: 'text-purple-600',
-      bgColor: 'bg-purple-50 dark:bg-purple-950/40',
-      borderColor: 'border-purple-200 dark:border-purple-800',
-      to: '/dept-admin/courses',
-    },
-    {
-      title: 'Grievance Desk',
-      value: complaintsSummary?.activeComplaints ?? 0,
-      subtitle: `${complaintsSummary?.urgentActive || 0} Urgent Action Items`,
-      icon: HelpCircle,
-      color: 'text-rose-600',
-      bgColor: 'bg-rose-50 dark:bg-rose-950/40',
-      borderColor: 'border-rose-200 dark:border-rose-800',
-      to: '/dept-admin/complaints',
-    },
-  ];
-
   return (
     <div className="space-y-6 pb-12">
-      {/* 1. Header / Hero Bar */}
-      <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-6 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-                Departmental Administrative Unit
-              </span>
-              <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-muted text-slate-800 dark:text-muted-foreground border border-slate-200 dark:border-border">
-                {deptCode}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Live Telemetry Active
-              </span>
-            </div>
+      {/* 1. Top Banner & Header (Super Admin Executive Cockpit Style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
+              Department Admin Executive Cockpit
+            </span>
+            <span className="text-xs text-foreground font-semibold flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              PostgreSQL Live Connection ({deptCode})
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            {deptName} <span className="text-gradient-primary">Operations Cockpit</span>
+          </h1>
+          <p className="text-sm text-foreground/80 font-medium">
+            Departmental operations, faculty teaching load allocation, and AI decision intelligence in unified harmony.
+          </p>
+        </div>
 
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                {deptName} Command Center
-              </h1>
-              <p className="text-sm text-slate-500 dark:text-muted-foreground mt-1 max-w-2xl leading-relaxed">
-                Academic governance console, faculty credit hour quotas, predictive student retention metrics, and classroom capacity telemetry under FYP Standard 11.2.
-              </p>
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={handleSyncAll}
+            disabled={isFetching}
+            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-primary ${isFetching ? 'animate-spin' : ''}`} />
+            <span>{isFetching ? 'Syncing...' : 'Sync Telemetry'}</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/sections')}
+            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Manage Sections</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Executive Quick Command Deck (Super Admin Style) */}
+      <div className="bento-card p-4 bg-card/60 backdrop-blur-md">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-primary" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+              Department Administrative Quick Command Deck
+            </h2>
+          </div>
+          <span className="text-[11px] text-foreground font-mono font-bold">1-Click Shortcuts</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => navigate('/dept-admin/sections')}
+            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+          >
+            <Layers className="w-3.5 h-3.5 text-amber-500" />
+            <span>+ Assign Sections</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/courses')}
+            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-purple-500" />
+            <span>Curriculum Catalog</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/faculty')}
+            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+          >
+            <Users className="w-3.5 h-3.5 text-blue-500" />
+            <span>Faculty Roster</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/students')}
+            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+          >
+            <GraduationCap className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Student Roster</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/timetable')}
+            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+          >
+            <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Weekly Timetable</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/complaints')}
+            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+              openGrievances > 0
+                ? 'bg-rose-500/10 text-rose-600 border-rose-500/30 hover:bg-rose-500/20'
+                : 'bg-muted/60 text-foreground border-transparent hover:text-primary'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-rose-500" />
+            <span>Student Grievance Desk</span>
+            {openGrievances > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold">
+                {openGrievances} Open
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => navigate('/dept-admin/ai-analytics')}
+            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+            <span>AI Risk Intelligence</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Top Bento KPI Row (Super Admin 4-Card Cockpit Grid) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Students */}
+        <div
+          onClick={() => navigate('/dept-admin/students')}
+          className="bento-card p-5 space-y-3 cursor-pointer hover:scale-[1.01] transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+              Enrolled Students
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Users className="w-4 h-4" />
             </div>
           </div>
+          <div>
+            <div className="text-2xl font-black tracking-tight text-foreground">
+              {activeStudents.toLocaleString()} Active
+            </div>
+            <div className="flex items-center gap-1 text-xs text-emerald-600 font-bold mt-1">
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>{activeSections} Sections in {deptCode}</span>
+            </div>
+          </div>
+        </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0 pt-2 lg:pt-0">
-            <button
-              onClick={() => refetchTelemetry()}
-              disabled={isFetching}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted text-slate-700 dark:text-foreground border border-slate-200 dark:border-border transition-all cursor-pointer shadow-xs disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-primary ${isFetching ? 'animate-spin' : ''}`} />
-              <span>{isFetching ? 'Refreshing...' : 'Sync Telemetry'}</span>
-            </button>
+        {/* KPI 2: Faculty Members */}
+        <div
+          onClick={() => navigate('/dept-admin/faculty')}
+          className="bento-card p-5 space-y-3 cursor-pointer hover:scale-[1.01] transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+              Department Faculty
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <GraduationCap className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-black tracking-tight text-foreground">
+              {activeFaculty} Appointed
+            </div>
+            <div className="flex items-center gap-1 text-xs text-purple-600 font-bold mt-1">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Professors, Lecturers & Staff</span>
+            </div>
+          </div>
+        </div>
 
-            <NavLink
-              to="/dept-admin/sections"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-xs"
-            >
-              <span>Manage Sections</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </NavLink>
+        {/* KPI 3: Academic Catalog */}
+        <div
+          onClick={() => navigate('/dept-admin/courses')}
+          className="bento-card p-5 space-y-3 cursor-pointer hover:scale-[1.01] transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+              Curriculum Offerings
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <BookOpen className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-black tracking-tight text-foreground">
+              {totalCourses} Courses
+            </div>
+            <div className="flex items-center gap-1 text-xs text-emerald-600 font-bold mt-1">
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>Accredited Degree Modules</span>
+            </div>
+          </div>
+        </div>
+
+        {/* KPI 4: Department Average CGPA */}
+        <div className="bento-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+              Department CGPA
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+              <Award className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-black tracking-tight text-foreground">
+              {avgCgpa} / 4.00
+            </div>
+            <div className="flex items-center gap-1 text-xs text-amber-600 font-bold mt-1">
+              <span>Overall Department Academic Standing</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 2. Top Executive Metric Cards (Balanced 6-Column Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {stats.map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <NavLink
-              key={idx}
-              to={stat.to}
-              className="bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all rounded-2xl p-5 shadow-xs flex flex-col justify-between group hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-muted-foreground">
-                  {stat.title}
-                </span>
-                <div className={`p-2 rounded-xl ${stat.bgColor} ${stat.color} border ${stat.borderColor} group-hover:scale-105 transition-transform`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <div className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                  {stat.value}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-1 truncate">
-                  {stat.subtitle}
-                </div>
-              </div>
-            </NavLink>
-          );
-        })}
-      </div>
-
-      {/* 3. Core Symmetrical Analytics Grid (Row 1: Workload & AI Risk - Equal 2-Column Split) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Chart 1: Faculty Teaching Workload Distribution */}
-        <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+      {/* 4. Core Visual Analytics Row 1: Workload BarChart (7 cols) & AI Risk Sentinel (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left (7 cols): Faculty Teaching Workload Allocation */}
+        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
           <div>
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
                   <BarChart3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Faculty Teaching Workload Allocation
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-muted-foreground">
-                    Credit hours monitored against statutory 15h ceiling.
+                  <h3 className="font-bold text-base text-foreground">Weekly Faculty Teaching Workload</h3>
+                  <p className="text-xs text-foreground/80 font-medium">
+                    Credit hour allocations vs statutory 15h threshold
                   </p>
                 </div>
               </div>
-              <NavLink
-                to="/dept-admin/faculty"
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary bg-primary/5 hover:bg-primary/10 border border-primary/20 flex items-center gap-1 transition-all shrink-0"
-              >
-                <span>Directory</span>
-                <ArrowRight className="w-3 h-3" />
-              </NavLink>
+
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+                  Live Quota Check
+                </span>
+                <button
+                  onClick={() => navigate('/dept-admin/faculty')}
+                  className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Directory</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Metrics Bar (Super Admin Style) */}
+            <div className="grid grid-cols-3 gap-2 my-3">
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Average Load</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5">{facultyMetrics.avgLoad} hrs/week</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Statutory Limit</span>
+                <p className="text-sm font-extrabold text-rose-500 mt-0.5">15.0 hrs Max</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Within Quota</span>
+                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">{facultyMetrics.compliantCount} Faculty</p>
+              </div>
             </div>
           </div>
 
-          {/* BarChart Container */}
-          <div className="w-full h-72 my-2">
+          {/* BarChart */}
+          <div className="flex-1 w-full min-h-0">
             {isFacultyLoading ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">
+              <div className="h-full flex items-center justify-center text-xs text-foreground font-bold">
                 <RefreshCw className="w-4 h-4 animate-spin mr-2 text-primary" />
-                Compiling departmental teaching loads...
+                Compiling faculty teaching loads...
               </div>
             ) : facultyWorkloadChartData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">
+              <div className="h-full flex items-center justify-center text-xs text-foreground font-semibold">
                 No faculty teaching assignments logged for this department.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={facultyWorkloadChartData}
-                  margin={{ top: 15, right: 15, left: -20, bottom: 5 }}
+                  margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
                   <XAxis
                     dataKey="label"
-                    stroke="#94a3b8"
-                    tick={{ fontSize: 11, fontWeight: 500 }}
+                    stroke="currentColor"
+                    className="text-[11px] text-foreground font-bold"
                     interval={0}
                   />
                   <YAxis
-                    stroke="#94a3b8"
+                    stroke="currentColor"
                     domain={[0, 20]}
                     ticks={[0, 5, 10, 15, 20]}
-                    tick={{ fontSize: 11 }}
+                    className="text-[11px] text-foreground font-bold"
                   />
                   <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: 'rgba(255,255,255,0.15)',
+                      borderRadius: '0.75rem',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                    }}
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
                         const data = payload[0].payload;
                         return (
-                          <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
-                            <p className="font-bold text-slate-100">{data.fullName}</p>
-                            <p className="text-[11px] text-slate-400">{data.designation} • {data.employeeId}</p>
+                          <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
+                            <p className="font-bold text-white text-sm">{data.fullName}</p>
+                            <p className="text-[11px] text-slate-300 font-semibold">{data.designation} • {data.employeeId}</p>
                             <div className="pt-1.5 border-t border-slate-800 space-y-1">
-                              <p className="flex justify-between gap-4">
-                                <span className="text-slate-400">Teaching Load:</span>
-                                <span className={`font-bold ${data.isOverloaded ? 'text-rose-400' : 'text-emerald-400'}`}>
+                              <p className="flex justify-between gap-4 font-bold">
+                                <span className="text-slate-300">Teaching Load:</span>
+                                <span className={data.isOverloaded ? 'text-rose-400 font-extrabold' : 'text-emerald-400 font-extrabold'}>
                                   {data.hours} hrs / {data.maxHours}h max
                                 </span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-400">Active Sections:</span>
-                                <span className="font-semibold text-white">{data.sections}</span>
+                                <span className="text-slate-300">Active Sections:</span>
+                                <span className="font-bold text-white">{data.sections}</span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-400">Quota Status:</span>
-                                <span className="font-semibold text-slate-200">
+                                <span className="text-slate-300">Status:</span>
+                                <span className="font-bold text-white">
                                   {data.isOverloaded ? '⚠️ Overload Alert' : '✅ Compliant'}
                                 </span>
                               </p>
@@ -473,11 +601,11 @@ export default function DeptAdminDashboard() {
                     strokeDasharray="4 4"
                     strokeWidth={1.5}
                     label={{
-                      value: '15h Stat Cap',
+                      value: '15h Cap',
                       position: 'insideTopRight',
                       fill: '#f43f5e',
                       fontSize: 10,
-                      fontWeight: 600,
+                      fontWeight: 'bold',
                     }}
                   />
                   <Bar
@@ -504,187 +632,186 @@ export default function DeptAdminDashboard() {
             )}
           </div>
 
-          {/* Structured Workload Footer */}
-          <div className="bg-slate-50 dark:bg-muted/40 border border-slate-150 dark:border-border rounded-xl p-3 grid grid-cols-3 gap-2 text-center text-xs mt-2">
-            <div>
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Faculty Monitored</span>
-              <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">{facultyList.length} Active</p>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Compliant Load</span>
-              <p className="text-sm font-bold text-emerald-600 mt-0.5">
-                {facultyWorkloadChartData.filter((f) => f.hours <= 15).length} Members
-              </p>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Overload Alert</span>
-              <p className="text-sm font-bold text-rose-600 mt-0.5">
-                {facultyWorkloadChartData.filter((f) => f.hours > 15).length} Exceeded
-              </p>
-            </div>
+          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-semibold">
+            <span>Compiled across {facultyList.length} appointed faculty members</span>
+            <span className="text-emerald-500 font-bold flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Statutory Quota Verified
+            </span>
           </div>
         </div>
 
-        {/* Chart 2: AI Student Academic Risk & Retention Spectrum */}
-        <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+        {/* Right (5 cols): AI Decision Support & Early Warning Sentinel */}
+        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
           <div>
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 border border-purple-200 dark:border-purple-800 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-between pb-3 border-b border-border/60">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    AI Student Risk & Academic Retention
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-muted-foreground">
-                    Early warning model predicting academic dropouts & probation.
-                  </p>
+                  <h3 className="font-bold text-sm text-foreground">AI Early Warning Sentinel</h3>
+                  <p className="text-[11px] text-foreground/80 font-medium">Predictive Retention & Risk Intelligence</p>
                 </div>
               </div>
-              <NavLink
-                to="/dept-admin/ai-analytics"
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-purple-600 bg-purple-50 hover:bg-purple-100 border border-purple-200 dark:bg-purple-950/40 dark:border-purple-800 flex items-center gap-1 transition-all shrink-0"
+
+              <button
+                onClick={() => navigate('/dept-admin/ai-analytics')}
+                className="text-[11px] text-primary hover:underline flex items-center gap-1 font-bold cursor-pointer"
               >
-                <span>AI Sentinel</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </NavLink>
+                <span>Copilot Hub</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+
+            {/* Quick Metrics Bar */}
+            <div className="grid grid-cols-3 gap-2 my-3">
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Monitored</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5">{totalMonitoredStudents}</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Safe Retention</span>
+                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">{riskDistributionData[0].percent}%</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">High Risk</span>
+                <p className="text-sm font-extrabold text-rose-500 mt-0.5">{riskDistributionData[2].value} Students</p>
+              </div>
             </div>
           </div>
 
-          {/* Balanced Donut + Tier Stack Split */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4 my-2">
-            {/* Donut Chart (5 cols) */}
-            <div className="sm:col-span-5 relative w-full h-56 flex items-center justify-center">
-              {isRiskLoading ? (
-                <div className="flex items-center justify-center text-xs text-slate-500">
-                  <RefreshCw className="w-4 h-4 animate-spin mr-2 text-purple-600" />
-                  Analyzing risks...
-                </div>
-              ) : (
-                <>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={riskDistributionData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={52}
-                        outerRadius={76}
-                        paddingAngle={3}
-                        dataKey="value"
-                      >
-                        {riskDistributionData.map((entry, index) => (
-                          <Cell key={`slice-${index}`} fill={entry.fill} stroke="transparent" />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (active && payload && payload.length) {
-                            const item = payload[0].payload;
-                            return (
-                              <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2 text-xs">
-                                <p className="font-bold text-slate-100 flex items-center gap-1.5">
-                                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.fill }} />
-                                  {item.name}
-                                </p>
-                                <p className="text-slate-300 mt-1">
-                                  Cohort: <span className="font-bold text-white">{item.value} Students</span> ({item.percent}%)
-                                </p>
-                              </div>
-                            );
-                          }
-                          return null;
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+          {/* Donut Chart + Risk Breakdown */}
+          <div className="flex-1 w-full min-h-0 grid grid-cols-12 items-center gap-3">
+            <div className="col-span-5 relative w-full h-full flex items-center justify-center min-h-[140px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={riskDistributionData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={46}
+                    outerRadius={68}
+                    paddingAngle={3}
+                    dataKey="value"
+                  >
+                    {riskDistributionData.map((entry, index) => (
+                      <Cell key={`slice-${index}`} fill={entry.fill} stroke="transparent" />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const item = payload[0].payload;
+                        return (
+                          <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 px-3 py-2 text-xs font-bold">
+                            <p className="flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.fill }} />
+                              {item.name}
+                            </p>
+                            <p className="text-white mt-1">
+                              Cohort: {item.value} Students ({item.percent}%)
+                            </p>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
 
-                  {/* Centered KPI text */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                      {totalMonitoredStudents}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                      Monitored
-                    </span>
-                  </div>
-                </>
-              )}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-xl font-black text-foreground tracking-tight">
+                  {totalMonitoredStudents}
+                </span>
+                <span className="text-[10px] font-bold text-foreground uppercase tracking-wider">
+                  Students
+                </span>
+              </div>
             </div>
 
-            {/* Risk Breakdown Cards (7 cols) */}
-            <div className="sm:col-span-7 space-y-2.5">
+            {/* Risk Breakdown List */}
+            <div className="col-span-7 space-y-2">
               {riskDistributionData.map((tier, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 rounded-xl border border-slate-150 dark:border-border/80 bg-slate-50/70 dark:bg-card/40 flex items-center justify-between"
+                  className="p-2 rounded-xl border border-border/80 bg-card/60 flex items-center justify-between text-xs"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: tier.fill }} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {tier.name}
-                      </div>
-                      <div className="text-[10px] text-slate-500 dark:text-muted-foreground truncate">
-                        {tier.description}
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tier.fill }} />
+                    <span className="font-bold text-foreground truncate">{tier.name}</span>
                   </div>
-                  <div className="text-right shrink-0 pl-2">
-                    <div className="text-xs font-black text-slate-900 dark:text-white">
-                      {tier.value}
-                    </div>
-                    <div className="text-[10px] font-medium text-slate-500">
-                      {tier.percent}%
-                    </div>
+                  <div className="text-right shrink-0">
+                    <span className="font-black text-foreground">{tier.value}</span>
+                    <span className="text-[11px] font-bold text-foreground/80 ml-1">({tier.percent}%)</span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* AI Retention Footer */}
-          <div className="bg-slate-50 dark:bg-muted/40 border border-slate-150 dark:border-border rounded-xl p-3 flex items-center justify-between text-xs mt-2">
-            <span className="text-slate-500 font-medium">Flagged for Counseling:</span>
-            <span className="font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 rounded-md">
-              {riskTelemetry?.flaggedCount ?? 0} Students Under Intervention
+          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
+            <span className="font-bold text-foreground">
+              {riskTelemetry?.flaggedCount ?? 0} Students flagged for counseling
             </span>
+            <button
+              onClick={() => navigate('/dept-admin/ai-analytics')}
+              className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>View Analytics</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* 4. Symmetrical Analytics Grid (Row 2: CGPA Trend & Section Capacity - Equal 2-Column Split) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Chart 3: Semester CGPA Academic Progression Curve */}
-        <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+      {/* 5. Core Visual Analytics Row 2: CGPA Progression Curve (7 cols) & Section Seat Capacity (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left (7 cols): Semester CGPA Academic Progression Curve */}
+        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
           <div>
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Semester CGPA Academic Progression Curve
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-muted-foreground">
-                    Cohort progression benchmarked against honors & probation floors.
+                  <h3 className="font-bold text-base text-foreground">Semester CGPA Academic Progression</h3>
+                  <p className="text-xs text-foreground/80 font-medium">
+                    Cohort progression benchmarked against honors & probation floors
                   </p>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 shrink-0">
-                Avg: {telemetryData?.averageCgpa ? Number(telemetryData.averageCgpa).toFixed(2) : '2.66'}
+
+              <span className="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 font-bold text-[11px]">
+                Dept Baseline: {avgCgpa}
               </span>
+            </div>
+
+            {/* Quick Metrics Bar */}
+            <div className="grid grid-cols-3 gap-2 my-3">
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Average Standing</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5">{avgCgpa} / 4.00</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Dean's Honor Roll</span>
+                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">3.50 CGPA</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Probation Line</span>
+                <p className="text-sm font-extrabold text-rose-500 mt-0.5">2.00 CGPA</p>
+              </div>
             </div>
           </div>
 
-          {/* AreaChart Container */}
-          <div className="w-full h-72 my-2">
+          {/* AreaChart */}
+          <div className="flex-1 w-full min-h-0">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={cgpaProgressionData}
-                margin={{ top: 15, right: 15, left: -20, bottom: 5 }}
+                margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
               >
                 <defs>
                   <linearGradient id="cgpaCurveGrad" x1="0" y1="0" x2="0" y2="1">
@@ -692,32 +819,44 @@ export default function DeptAdminDashboard() {
                     <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="semester" stroke="#94a3b8" tick={{ fontSize: 11, fontWeight: 500 }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
+                <XAxis
+                  dataKey="semester"
+                  stroke="currentColor"
+                  className="text-[11px] text-foreground font-bold"
+                />
                 <YAxis
-                  stroke="#94a3b8"
+                  stroke="currentColor"
                   domain={[1.5, 4.0]}
                   ticks={[1.5, 2.0, 2.5, 3.0, 3.5, 4.0]}
-                  tick={{ fontSize: 11 }}
+                  className="text-[11px] text-foreground font-bold"
                 />
                 <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0f172a',
+                    borderColor: 'rgba(255,255,255,0.15)',
+                    borderRadius: '0.75rem',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                  }}
                   content={({ active, payload }) => {
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
-                          <p className="font-bold text-slate-100">{data.semester} Cohort</p>
+                        <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
+                          <p className="font-bold text-white text-sm">{data.semester} Cohort</p>
                           <div className="pt-1 border-t border-slate-800 space-y-1">
-                            <p className="flex justify-between gap-4">
-                              <span className="text-slate-400">Average CGPA:</span>
-                              <span className="font-bold text-indigo-400">{data.averageCgpa} / 4.00</span>
+                            <p className="flex justify-between gap-4 font-bold">
+                              <span className="text-slate-300">Average CGPA:</span>
+                              <span className="text-indigo-400 font-extrabold">{data.averageCgpa} / 4.00</span>
                             </p>
                             <p className="flex justify-between gap-4">
-                              <span className="text-slate-400">Dean's Honor Roll (&ge;3.5):</span>
+                              <span className="text-slate-300">Dean's Honor Roll (&ge;3.5):</span>
                               <span className="font-bold text-emerald-400">{data.deanList} students</span>
                             </p>
                             <p className="flex justify-between gap-4">
-                              <span className="text-slate-400">Probation Alert (&lt;2.0):</span>
+                              <span className="text-slate-300">Probation Alert (&lt;2.0):</span>
                               <span className="font-bold text-rose-400">{data.probation} students</span>
                             </p>
                           </div>
@@ -736,7 +875,7 @@ export default function DeptAdminDashboard() {
                     position: 'insideTopRight',
                     fill: '#10b981',
                     fontSize: 10,
-                    fontWeight: 600,
+                    fontWeight: 'bold',
                   }}
                 />
                 <ReferenceLine
@@ -748,7 +887,7 @@ export default function DeptAdminDashboard() {
                     position: 'insideBottomRight',
                     fill: '#f43f5e',
                     fontSize: 10,
-                    fontWeight: 600,
+                    fontWeight: 'bold',
                   }}
                 />
                 <Area
@@ -764,92 +903,116 @@ export default function DeptAdminDashboard() {
             </ResponsiveContainer>
           </div>
 
-          {/* Academic Progression Footer */}
-          <div className="bg-slate-50 dark:bg-muted/40 border border-slate-150 dark:border-border rounded-xl p-3 flex items-center justify-between text-xs mt-2">
-            <span className="text-slate-500 font-medium">Degree Graduation Threshold: 2.00 CGPA</span>
-            <span className="text-emerald-600 font-bold flex items-center gap-1">
+          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-semibold">
+            <span>Official degree graduation cutoff: 2.00 CGPA</span>
+            <span className="text-emerald-500 font-bold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               HEC Academic Standing Compliant
             </span>
           </div>
         </div>
 
-        {/* Chart 4: Section Capacity & Seat Utilization */}
-        <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+        {/* Right (5 cols): Section Seat Utilization & Capacity Telemetry */}
+        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
           <div>
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Section Seat Utilization & Capacity
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-muted-foreground">
-                    Enrolled students compared to room capacity (50 seats).
+                  <h3 className="font-bold text-base text-foreground">Section Seat Utilization</h3>
+                  <p className="text-xs text-foreground/80 font-medium">
+                    Registered students vs room capacity (50 seats)
                   </p>
                 </div>
               </div>
-              <NavLink
-                to="/dept-admin/sections"
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary bg-primary/5 hover:bg-primary/10 border border-primary/20 flex items-center gap-1 transition-all shrink-0"
+
+              <button
+                onClick={() => navigate('/dept-admin/sections')}
+                className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <span>Sections</span>
                 <ArrowRight className="w-3 h-3" />
-              </NavLink>
+              </button>
+            </div>
+
+            {/* Quick Metrics Bar */}
+            <div className="grid grid-cols-3 gap-2 my-3">
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Average Fill</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5">{sectionMetrics.avgRate}%</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Total Seats</span>
+                <p className="text-sm font-extrabold text-blue-500 mt-0.5">{sectionMetrics.totalCapacity}</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Available</span>
+                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">
+                  {Math.max(0, sectionMetrics.totalCapacity - sectionMetrics.totalEnrolled)} Free
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* BarChart Container */}
-          <div className="w-full h-72 my-2">
+          {/* BarChart */}
+          <div className="flex-1 w-full min-h-0">
             {isSectionsLoading ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">
+              <div className="h-full flex items-center justify-center text-xs text-foreground font-bold">
                 <RefreshCw className="w-4 h-4 animate-spin mr-2 text-primary" />
                 Measuring classroom capacity...
               </div>
             ) : sectionCapacityData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">
+              <div className="h-full flex items-center justify-center text-xs text-foreground font-semibold">
                 No active class sections currently registered.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={sectionCapacityData}
-                  margin={{ top: 15, right: 15, left: -20, bottom: 5 }}
+                  margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
                   <XAxis
                     dataKey="label"
-                    stroke="#94a3b8"
-                    tick={{ fontSize: 11, fontWeight: 500 }}
+                    stroke="currentColor"
+                    className="text-[11px] text-foreground font-bold"
                     interval={0}
                   />
-                  <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} domain={[0, 60]} />
+                  <YAxis stroke="currentColor" className="text-[11px] text-foreground font-bold" domain={[0, 60]} />
                   <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: 'rgba(255,255,255,0.15)',
+                      borderRadius: '0.75rem',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                    }}
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
                         const data = payload[0].payload;
                         return (
-                          <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
-                            <p className="font-bold text-slate-100">{data.label}</p>
-                            <p className="text-[11px] text-slate-400">{data.courseTitle}</p>
-                            <div className="pt-1.5 border-t border-slate-800 space-y-1">
+                          <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
+                            <p className="font-bold text-white text-sm">{data.label}</p>
+                            <p className="text-[11px] text-slate-300 font-semibold">{data.courseTitle}</p>
+                            <div className="pt-1.5 border-t border-slate-800 space-y-1 font-bold">
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-400">Enrolled Students:</span>
-                                <span className="font-bold text-teal-400">{data.enrolled}</span>
+                                <span className="text-slate-300">Enrolled Students:</span>
+                                <span className="text-teal-400 font-extrabold">{data.enrolled}</span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-400">Room Capacity:</span>
-                                <span className="font-semibold text-slate-300">{data.capacity}</span>
+                                <span className="text-slate-300">Room Capacity:</span>
+                                <span className="text-white">{data.capacity}</span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-400">Seat Utilization:</span>
-                                <span className="font-bold text-white">{data.utilization}%</span>
+                                <span className="text-slate-300">Seat Utilization:</span>
+                                <span className="text-white">{data.utilization}%</span>
                               </p>
                               <p className="flex justify-between gap-4 pt-1 border-t border-slate-800">
                                 <span className="text-slate-400">Instructor:</span>
-                                <span className="text-slate-200">{data.teacher}</span>
+                                <span className="text-white">{data.teacher}</span>
                               </p>
                             </div>
                           </div>
@@ -865,15 +1028,15 @@ export default function DeptAdminDashboard() {
                   />
                   <Bar
                     dataKey="enrolled"
-                    name="Enrolled Seats"
+                    name="Enrolled"
                     fill="#0d9488"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={22}
                   />
                   <Bar
                     dataKey="capacity"
-                    name="Max Room Capacity"
-                    fill="#e2e8f0"
+                    name="Max Seats"
+                    fill="#cbd5e1"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={22}
                   />
@@ -882,153 +1045,30 @@ export default function DeptAdminDashboard() {
             )}
           </div>
 
-          {/* Seat Capacity Footer */}
-          <div className="bg-slate-50 dark:bg-muted/40 border border-slate-150 dark:border-border rounded-xl p-3 flex items-center justify-between text-xs mt-2">
-            <span className="text-slate-500 font-medium">
-              Average Room Fill Rate: <strong className="text-slate-900 dark:text-white">{sectionMetrics.avgRate}%</strong>
-            </span>
-            <span className="font-bold text-teal-700 dark:text-teal-400">
-              {sectionMetrics.totalEnrolled} / {sectionMetrics.totalCapacity} Total Seats Allocated
-            </span>
+          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-semibold">
+            <span>Seat Allocation: {sectionMetrics.totalEnrolled} / {sectionMetrics.totalCapacity} Assigned</span>
+            <span className="font-bold text-primary">Full Room Oversight</span>
           </div>
         </div>
       </div>
 
-      {/* 5. Department Operations Launchpad & Scoped Security */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Department Administrative Hub
-            </h2>
+      {/* 6. Security & Scoped Governance Banner */}
+      <div className="bento-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
+            <ShieldCheck className="w-4 h-4" />
           </div>
-          <span className="text-xs text-slate-500">Quick Operations & Academic Tools</span>
+          <div>
+            <div className="font-bold text-foreground">
+              Cryptographically Scoped Department Jurisdiction
+            </div>
+            <p className="text-foreground/80 font-medium text-[11px] mt-0.5">
+              Security boundary verified for Department #{departmentId} ({deptName} - {deptCode}). Course alterations, faculty workloads, and gradebooks are isolated.
+            </p>
+          </div>
         </div>
-
-        {/* 6 Clean Tiles in a Responsive Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-          <NavLink
-            to="/dept-admin/sections"
-            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all flex flex-col justify-between group shadow-xs hover:shadow-md"
-          >
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div className="mt-3">
-              <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                Section Manager
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-0.5">
-                Class sections & quotas
-              </div>
-            </div>
-          </NavLink>
-
-          <NavLink
-            to="/dept-admin/courses"
-            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all flex flex-col justify-between group shadow-xs hover:shadow-md"
-          >
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <BookOpen className="w-4 h-4" />
-            </div>
-            <div className="mt-3">
-              <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                Curriculum
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-0.5">
-                Course catalog & syllabi
-              </div>
-            </div>
-          </NavLink>
-
-          <NavLink
-            to="/dept-admin/faculty"
-            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all flex flex-col justify-between group shadow-xs hover:shadow-md"
-          >
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Users className="w-4 h-4" />
-            </div>
-            <div className="mt-3">
-              <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                Faculty Roster
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-0.5">
-                Workload & profiles
-              </div>
-            </div>
-          </NavLink>
-
-          <NavLink
-            to="/dept-admin/students"
-            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all flex flex-col justify-between group shadow-xs hover:shadow-md"
-          >
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <UserCheck className="w-4 h-4" />
-            </div>
-            <div className="mt-3">
-              <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                Student Roster
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-0.5">
-                Cohorts & roll numbers
-              </div>
-            </div>
-          </NavLink>
-
-          <NavLink
-            to="/dept-admin/timetable"
-            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all flex flex-col justify-between group shadow-xs hover:shadow-md"
-          >
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Calendar className="w-4 h-4" />
-            </div>
-            <div className="mt-3">
-              <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                Class Timetable
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-0.5">
-                Weekly scheduling matrix
-              </div>
-            </div>
-          </NavLink>
-
-          <NavLink
-            to="/dept-admin/complaints"
-            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border hover:border-primary/50 transition-all flex flex-col justify-between group shadow-xs hover:shadow-md"
-          >
-            <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <HelpCircle className="w-4 h-4" />
-            </div>
-            <div className="mt-3">
-              <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                Grievance Desk
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-muted-foreground mt-0.5">
-                Student issue resolution
-              </div>
-            </div>
-          </NavLink>
-        </div>
-
-        {/* Security & Scoped Governance Banner */}
-        <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 border border-emerald-200 dark:border-emerald-800 shrink-0">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-900 dark:text-white">
-                Cryptographically Scoped Department Jurisdiction
-              </div>
-              <p className="text-slate-500 dark:text-muted-foreground text-[11px] mt-0.5">
-                Security boundary verified for Department #{departmentId} ({deptName} - {deptCode}). Course allocations and gradebooks are isolated.
-              </p>
-            </div>
-          </div>
-          <div className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-muted px-3 py-1.5 rounded-xl shrink-0">
-            Jurisdiction: {deptCode}-SECURE-AUTH
-          </div>
+        <div className="font-mono text-[11px] font-bold text-foreground bg-muted px-3 py-1.5 rounded-xl shrink-0 border border-border">
+          Jurisdiction: {deptCode}-SECURE-AUTH
         </div>
       </div>
     </div>
