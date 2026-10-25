@@ -15,6 +15,7 @@ const createSectionSchema = Joi.object({
   }),
   maxCapacity: Joi.number().integer().min(1).default(50),
   status: Joi.string().valid(...sectionStatuses).default('open'),
+  semester: Joi.number().integer().min(1).max(12).optional(),
 });
 
 const updateSectionSchema = Joi.object({
@@ -22,6 +23,7 @@ const updateSectionSchema = Joi.object({
   sectionName: Joi.string().trim().max(20).optional(),
   maxCapacity: Joi.number().integer().min(1).optional(),
   status: Joi.string().valid(...sectionStatuses).optional(),
+  semester: Joi.number().integer().min(1).max(12).optional(),
 }).min(1);
 
 const listSectionsQuerySchema = Joi.object({
@@ -32,6 +34,7 @@ const listSectionsQuerySchema = Joi.object({
   sessionId: Joi.number().integer().positive().optional(),
   teacherId: Joi.number().integer().positive().optional(),
   status: Joi.string().valid(...sectionStatuses).optional(),
+  semester: Joi.number().integer().min(1).max(12).optional(),
   search: Joi.string().trim().max(50).optional(),
 });
 

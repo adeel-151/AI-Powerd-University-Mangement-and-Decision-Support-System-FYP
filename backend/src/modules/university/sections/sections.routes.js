@@ -20,6 +20,11 @@ router.get(
   SectionsController.getSections
 );
 
+router.get(
+  '/semester-summary',
+  SectionsController.getSemesterSummary
+);
+
 router.get('/:id', SectionsController.getSectionById);
 
 router.post(
@@ -27,6 +32,13 @@ router.post(
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
   validateRequest({ body: createSectionSchema }),
   SectionsController.createSection
+);
+
+router.put(
+  '/:id',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest({ body: updateSectionSchema }),
+  SectionsController.updateSection
 );
 
 router.patch(

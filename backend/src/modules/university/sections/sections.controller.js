@@ -9,6 +9,13 @@ class SectionsController {
     return ApiResponse.paginated(res, sections, pagination, StatusCodes.OK);
   });
 
+  static getSemesterSummary = asyncHandler(async (req, res) => {
+    const departmentId = req.query.departmentId || req.user?.departmentId;
+    const sessionId = req.query.sessionId;
+    const summary = await SectionsService.getSectionSummaryBySemester(departmentId, sessionId);
+    return ApiResponse.success(res, summary, StatusCodes.OK);
+  });
+
   static getSectionById = asyncHandler(async (req, res) => {
     const section = await SectionsService.getSectionById(req.params.id);
     return ApiResponse.success(res, section, StatusCodes.OK);

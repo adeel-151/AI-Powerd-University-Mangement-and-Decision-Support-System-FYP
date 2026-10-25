@@ -1,7 +1,7 @@
 const { query } = require('../../../database/pool');
 
 class SectionsRepository {
-  static async listAll({ limit, offset, departmentId, courseId, sessionId, teacherId, status, search } = {}) {
+  static async listAll({ limit, offset, departmentId, courseId, sessionId, teacherId, status, semester, search } = {}) {
     let sql = `
       SELECT 
         s.id,
@@ -31,21 +31,7 @@ class SectionsRepository {
           (SELECT p.code FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
           d.code
         ) AS "programCode",
-        COALESCE(
-          (SELECT MODE() WITHIN GROUP (ORDER BY st.current_semester) FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id),
-          (CASE 
-            WHEN c.course_code ~ '[1-8][0-9]{2}' THEN 
-              CASE 
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 1 THEN 1
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 2 THEN 3
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 3 THEN 5
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int >= 4 THEN 7
-                ELSE 1
-              END
-            ELSE 1 
-          END),
-          1
-        )::int AS "semester",
+        COALESCE(s.semester, c.semester, 1)::int AS "semester",
         COALESCE(
           (SELECT SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-') FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id LIMIT 1),
           SUBSTRING(ses.code FROM '^[0-9]{4}'),
@@ -87,20 +73,25 @@ class SectionsRepository {
       sql += ` AND s.status = $${paramIndex++}`;
       params.push(status);
     }
+    if (semester) {
+      sql += ` AND (s.semester = $${paramIndex} OR c.semester = $${paramIndex})`;
+      params.push(Number(semester));
+      paramIndex++;
+    }
     if (search) {
       sql += ` AND (s.section_name ILIKE $${paramIndex} OR c.course_code ILIKE $${paramIndex} OR c.title ILIKE $${paramIndex})`;
       params.push(`%${search}%`);
       paramIndex++;
     }
 
-    sql += ` GROUP BY s.id, c.id, d.id, ses.id, t.id, u.id ORDER BY s.created_at DESC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
+    sql += ` GROUP BY s.id, c.id, d.id, ses.id, t.id, u.id ORDER BY s.semester ASC, c.course_code ASC, s.section_name ASC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
     params.push(limit, offset);
 
     const result = await query(sql, params);
     return result.rows;
   }
 
-  static async countAll({ departmentId, courseId, sessionId, teacherId, status, search } = {}) {
+  static async countAll({ departmentId, courseId, sessionId, teacherId, status, semester, search } = {}) {
     let sql = `
       SELECT COUNT(s.id)::int AS total
       FROM sections s
@@ -129,6 +120,11 @@ class SectionsRepository {
     if (status) {
       sql += ` AND s.status = $${paramIndex++}`;
       params.push(status);
+    }
+    if (semester) {
+      sql += ` AND (s.semester = $${paramIndex} OR c.semester = $${paramIndex})`;
+      params.push(Number(semester));
+      paramIndex++;
     }
     if (search) {
       sql += ` AND (s.section_name ILIKE $${paramIndex} OR c.course_code ILIKE $${paramIndex} OR c.title ILIKE $${paramIndex})`;
@@ -175,21 +171,7 @@ class SectionsRepository {
           (SELECT p.code FROM programs p WHERE p.department_id = d.id ORDER BY p.id ASC LIMIT 1),
           d.code
         ) AS "programCode",
-        COALESCE(
-          (SELECT MODE() WITHIN GROUP (ORDER BY st.current_semester) FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id),
-          (CASE 
-            WHEN c.course_code ~ '[1-8][0-9]{2}' THEN 
-              CASE 
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 1 THEN 1
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 2 THEN 3
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int = 3 THEN 5
-                WHEN SUBSTRING(c.course_code FROM '([1-8])[0-9]{2}')::int >= 4 THEN 7
-                ELSE 1
-              END
-            ELSE 1 
-          END),
-          1
-        )::int AS "semester",
+        COALESCE(s.semester, c.semester, 1)::int AS "semester",
         COALESCE(
           (SELECT SUBSTRING(st.roll_number FROM 'US-([0-9]{4})-') FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.section_id = s.id LIMIT 1),
           SUBSTRING(ses.code FROM '^[0-9]{4}'),
@@ -240,11 +222,17 @@ class SectionsRepository {
     return result.rows[0] || null;
   }
 
-  static async create({ courseId, sessionId, teacherId, sectionName, maxCapacity, status }) {
+  static async create({ courseId, sessionId, teacherId, sectionName, maxCapacity, status, semester }) {
+    let targetSemester = semester;
+    if (!targetSemester) {
+      const cRes = await query('SELECT semester FROM courses WHERE id = $1', [courseId]);
+      targetSemester = cRes.rows[0]?.semester || 1;
+    }
+
     const sql = `
-      INSERT INTO sections (course_id, session_id, teacher_id, section_name, max_capacity, status)
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING id, course_id AS "courseId", session_id AS "sessionId", teacher_id AS "teacherId", section_name AS "sectionName", max_capacity AS "maxCapacity", status, created_at AS "createdAt"
+      INSERT INTO sections (course_id, session_id, teacher_id, section_name, max_capacity, status, semester)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id, course_id AS "courseId", session_id AS "sessionId", teacher_id AS "teacherId", section_name AS "sectionName", max_capacity AS "maxCapacity", status, semester, created_at AS "createdAt"
     `;
     const result = await query(sql, [
       courseId,
@@ -253,6 +241,7 @@ class SectionsRepository {
       sectionName,
       maxCapacity || 50,
       status || 'open',
+      targetSemester,
     ]);
     return result.rows[0];
   }
@@ -278,6 +267,10 @@ class SectionsRepository {
       setClauses.push(`status = $${index++}`);
       params.push(fields.status);
     }
+    if (fields.semester !== undefined) {
+      setClauses.push(`semester = $${index++}`);
+      params.push(fields.semester);
+    }
 
     if (setClauses.length === 0) return null;
 
@@ -285,10 +278,44 @@ class SectionsRepository {
       UPDATE sections
       SET ${setClauses.join(', ')}
       WHERE id = $1
-      RETURNING id, course_id AS "courseId", session_id AS "sessionId", teacher_id AS "teacherId", section_name AS "sectionName", max_capacity AS "maxCapacity", status, updated_at AS "updatedAt"
+      RETURNING id, course_id AS "courseId", session_id AS "sessionId", teacher_id AS "teacherId", section_name AS "sectionName", max_capacity AS "maxCapacity", status, semester, updated_at AS "updatedAt"
     `;
     const result = await query(sql, params);
     return result.rows[0] || null;
+  }
+
+  static async getSectionSummaryBySemester(departmentId, sessionId) {
+    let sql = `
+      SELECT 
+        s.semester,
+        COUNT(s.id)::int AS "sectionCount",
+        COUNT(DISTINCT s.teacher_id)::int AS "assignedTeachersCount",
+        COALESCE(SUM(s.max_capacity), 0)::int AS "totalCapacity",
+        COUNT(e.id)::int AS "totalEnrolled",
+        CASE 
+          WHEN SUM(s.max_capacity) > 0 THEN ROUND((COUNT(e.id)::numeric / SUM(s.max_capacity)::numeric) * 100, 1)
+          ELSE 0
+        END AS "utilizationRate"
+      FROM sections s
+      JOIN courses c ON c.id = s.course_id
+      LEFT JOIN enrollments e ON e.section_id = s.id AND e.status = 'enrolled'
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (departmentId) {
+      sql += ` AND c.department_id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      sql += ` AND s.session_id = $${paramIndex++}`;
+      params.push(sessionId);
+    }
+
+    sql += ` GROUP BY s.semester ORDER BY s.semester ASC`;
+    const result = await query(sql, params);
+    return result.rows;
   }
 
   static async delete(id) {
