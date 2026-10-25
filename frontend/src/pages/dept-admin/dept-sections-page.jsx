@@ -823,14 +823,14 @@ export default function DeptSectionsPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/20 text-muted-foreground font-bold">
-                  <th className="py-3.5 px-4 whitespace-nowrap w-24">Semester</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Section</th>
-                  <th className="py-3.5 px-4">Course Details</th>
-                  <th className="py-3.5 px-4">Assigned Instructor</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Academic Session</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Enrollment / Capacity</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Status</th>
-                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
+                  <th className="py-3 px-3">Semester</th>
+                  <th className="py-3 px-3">Section</th>
+                  <th className="py-3 px-3">Course Details</th>
+                  <th className="py-3 px-3">Instructor</th>
+                  <th className="py-3 px-3">Session</th>
+                  <th className="py-3 px-3 text-center">Enrollment</th>
+                  <th className="py-3 px-3 text-center">Status</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -841,31 +841,31 @@ export default function DeptSectionsPage() {
 
                   return (
                     <tr key={sec.id} className="hover:bg-muted/30 transition-colors group">
-                      <td className="py-3.5 px-4 font-bold text-foreground whitespace-nowrap w-24">
-                        <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-black text-xs border border-primary/20">
+                      <td className="py-3 px-3 font-bold text-foreground">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-black text-xs border border-primary/20 whitespace-nowrap">
                           Sem&nbsp;{sec.semester || 1}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <span className="font-mono font-bold text-foreground text-xs">
                           {sec.sectionName}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <div className="font-mono text-primary font-bold text-xs">
                           {sec.courseCode}
                         </div>
-                        <div className="font-bold text-foreground text-xs max-w-xs truncate mt-0.5">
+                        <div className="font-bold text-foreground text-xs max-w-[200px] truncate mt-0.5">
                           {sec.courseTitle}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         {sec.teacherName ? (
                           <div className="flex items-center gap-2">
                             <div className="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 font-bold text-[10px] flex items-center justify-center shrink-0">
                               {sec.teacherName[0]}
                             </div>
-                            <span className="font-bold text-foreground text-xs">
+                            <span className="font-bold text-foreground text-xs truncate max-w-[130px] block">
                               {sec.teacherName}
                             </span>
                           </div>
@@ -876,11 +876,11 @@ export default function DeptSectionsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-muted-foreground font-medium text-xs">
+                      <td className="py-3 px-3 text-muted-foreground font-medium text-xs">
                         {sec.sessionName || 'Active Term'}
                       </td>
-                      <td className="py-3.5 px-4">
-                        <div className="w-36 mx-auto space-y-1">
+                      <td className="py-3 px-3">
+                        <div className="w-28 mx-auto space-y-1">
                           <div className="flex justify-between text-[10px] text-muted-foreground font-mono font-medium">
                             <span>{enrolled} enrolled</span>
                             <span>{capacity} max</span>
@@ -899,7 +899,7 @@ export default function DeptSectionsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3 px-3 text-center">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${
                             sec.status === 'open'
@@ -910,7 +910,7 @@ export default function DeptSectionsPage() {
                           {sec.status || 'open'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-3 text-right">
                         <button
                           onClick={() => {
                             setReassigningSection(sec);

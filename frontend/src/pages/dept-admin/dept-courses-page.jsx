@@ -781,14 +781,14 @@ export default function DeptCoursesPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/20 text-muted-foreground font-bold">
-                  <th className="py-3.5 px-4 whitespace-nowrap w-24">Semester</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Code</th>
-                  <th className="py-3.5 px-4">Course Title & Scope</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Type</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Credit Hours</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Lec / Lab</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Active Sections</th>
-                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
+                  <th className="py-3 px-3">Semester</th>
+                  <th className="py-3 px-3">Code</th>
+                  <th className="py-3 px-3">Course Title</th>
+                  <th className="py-3 px-3 text-center">Type</th>
+                  <th className="py-3 px-3 text-center">Credits</th>
+                  <th className="py-3 px-3 text-center">Lec/Lab</th>
+                  <th className="py-3 px-3 text-center">Sections</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -798,23 +798,23 @@ export default function DeptCoursesPage() {
 
                   return (
                     <tr key={course.id} className="hover:bg-muted/30 transition-colors group">
-                      <td className="py-3.5 px-4 font-bold text-foreground whitespace-nowrap w-24">
-                        <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-black text-xs border border-primary/20">
+                      <td className="py-3 px-3 font-bold text-foreground">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-black text-xs border border-primary/20 whitespace-nowrap">
                           Sem&nbsp;{course.semester || 1}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-primary">
+                      <td className="py-3 px-3 font-mono font-bold text-primary">
                         {course.courseCode}
                       </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-foreground text-xs">{course.title}</div>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-foreground text-xs max-w-[240px] truncate">{course.title}</div>
                         {course.description && (
-                          <div className="text-[11px] text-muted-foreground line-clamp-1 max-w-md mt-0.5 font-medium">
+                          <div className="text-[11px] text-muted-foreground line-clamp-1 max-w-sm mt-0.5 font-medium">
                             {course.description}
                           </div>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3 px-3 text-center">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${typeMeta.classes}`}
                         >
@@ -822,10 +822,10 @@ export default function DeptCoursesPage() {
                           <span>{typeMeta.label}</span>
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-center font-extrabold text-foreground">
+                      <td className="py-3 px-3 text-center font-extrabold text-foreground">
                         {course.creditHours} Cr
                       </td>
-                      <td className="py-3.5 px-4 text-center text-muted-foreground font-mono font-medium">
+                      <td className="py-3 px-3 text-center text-muted-foreground font-mono font-medium">
                         {course.lectureHours}L / {course.labHours}P
                       </td>
                       <td className="py-3.5 px-4 text-center">
