@@ -583,7 +583,7 @@ export default function DeptAdminDashboard() {
                 <BarChart
                   layout="vertical"
                   data={facultyWorkloadChartData}
-                  margin={{ top: 5, right: 35, left: 15, bottom: 0 }}
+                  margin={{ top: 22, right: 35, left: 15, bottom: 0 }}
                 >
                   <defs>
                     <linearGradient id="theoryGrad" x1="0" y1="0" x2="1" y2="0">
@@ -653,22 +653,25 @@ export default function DeptAdminDashboard() {
                       return null;
                     }}
                   />
+                  {/* Legend positioned at Top-Left to never collide with ReferenceLine on the right */}
                   <Legend
                     verticalAlign="top"
-                    align="right"
-                    wrapperStyle={{ fontSize: 11, paddingBottom: 6 }}
+                    align="left"
+                    wrapperStyle={{ fontSize: 11, paddingBottom: 10, paddingLeft: 10 }}
                   />
+                  {/* ReferenceLine positioned at x=15 with insideTopRight label to prevent any top clipping */}
                   <ReferenceLine
                     x={15}
                     stroke="#f43f5e"
                     strokeDasharray="4 4"
                     strokeWidth={2}
                     label={{
-                      value: '15h Statutory Limit',
-                      position: 'top',
+                      value: '15h Statutory Cap',
+                      position: 'insideTopRight',
                       fill: '#f43f5e',
                       fontSize: 10,
                       fontWeight: 'bold',
+                      dy: -18,
                     }}
                   />
                   <Bar
