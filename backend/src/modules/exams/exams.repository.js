@@ -1,7 +1,7 @@
 const { query } = require('../../database/pool');
 
 class ExamsRepository {
-  static async listAll({ limit, offset, sectionId, courseId, sessionId, examType, isPublished, search } = {}) {
+  static async listAll({ limit, offset, sectionId, courseId, sessionId, examType, departmentId, isPublished, search } = {}) {
     let sql = `
       SELECT 
         ex.id,
@@ -74,7 +74,7 @@ class ExamsRepository {
     return result.rows;
   }
 
-  static async countAll({ sectionId, courseId, sessionId, examType, isPublished, search } = {}) {
+  static async countAll({ sectionId, courseId, sessionId, examType, departmentId, isPublished, search } = {}) {
     let sql = `
       SELECT COUNT(ex.id)::int AS total
       FROM exams ex

@@ -9,7 +9,8 @@ const { ROLES } = require('../../constants/roles');
 
 class AssessmentsService {
   static async listAssessments(filters, currentUser) {
-    let { sectionId, teacherId, courseId, assessmentType, status, search, page = 1, limit = 20 } = filters;
+    const { sectionId, courseId, assessmentType, search, page = 1, limit = 20 } = filters;
+    let { teacherId, status } = filters;
     const offset = (page - 1) * limit;
 
     // If teacher, can view own assessments or section assessments

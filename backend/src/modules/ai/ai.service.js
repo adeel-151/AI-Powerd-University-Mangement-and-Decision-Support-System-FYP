@@ -3,7 +3,7 @@ const AiRepository = require('./ai.repository');
 const CoursesRepository = require('../university/courses/courses.repository');
 const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
-const { NotFoundError, ValidationError } = require('../../errors/app-error');
+const { NotFoundError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000/api/v1';
@@ -741,8 +741,6 @@ class AiService {
       message: 'Official warning notice successfully dispatched to student portal.',
     };
   }
-
-  static computeStudentRiskScore = computeStudentRiskScore;
 }
 
 module.exports = AiService;

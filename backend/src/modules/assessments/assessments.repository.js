@@ -700,7 +700,7 @@ class AssessmentsRepository {
 
     // 2. Fetch or initialize Gradebook Weights
     const weightsSql = `SELECT * FROM gradebook_weights WHERE section_id = $1`;
-    let weightsRes = await query(weightsSql, [sectionId]);
+    const weightsRes = await query(weightsSql, [sectionId]);
     let weights = weightsRes.rows[0];
     if (!weights) {
       weights = {

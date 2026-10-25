@@ -504,7 +504,7 @@ class AttendanceRepository {
     const studentMatrix = students.map((stu, index) => {
       const courseStatuses = {};
       let studentPresentCount = 0;
-      let studentTotalLectures = sessions.length;
+      const studentTotalLectures = sessions.length;
 
       sessions.forEach((ses) => {
         const key = `${ses.sessionId}_${stu.studentId}`;
