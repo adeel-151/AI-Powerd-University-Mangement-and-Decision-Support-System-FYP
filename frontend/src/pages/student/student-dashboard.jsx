@@ -491,13 +491,22 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            <button
-              onClick={() => setIsChallanModalOpen(true)}
-              className="w-full py-2.5 px-4 rounded-xl bg-card border border-cyan-500/40 hover:bg-cyan-500/10 text-foreground text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-cyan-500" />
-              <span>Generate Fee Challan</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setIsChallanModalOpen(true)}
+                className="py-2.5 px-2 rounded-xl bg-card border border-cyan-500/40 hover:bg-cyan-500/10 text-foreground text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+              >
+                <Printer className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+                <span className="truncate">Print Challan</span>
+              </button>
+              <button
+                onClick={() => navigate('/student/fees')}
+                className="py-2.5 px-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+              >
+                <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Fees Portal</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -885,7 +894,7 @@ export default function StudentDashboard() {
       {/* ================================================================= */}
       {/* SECTION 7: FAST NAVIGATION FOOTER SHORTCUTS                       */}
       {/* ================================================================= */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
         <button
           onClick={() => navigate('/student/timetable')}
           className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs"
@@ -931,8 +940,19 @@ export default function StudentDashboard() {
         </button>
 
         <button
+          onClick={() => navigate('/student/fees')}
+          className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs"
+        >
+          <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-500 w-fit mb-2 group-hover:scale-105 transition-transform">
+            <CreditCard className="w-4 h-4" />
+          </div>
+          <div className="text-xs font-bold text-foreground">Fees & Financials</div>
+          <div className="text-[10px] text-muted-foreground">Ledger & online payment</div>
+        </button>
+
+        <button
           onClick={() => navigate('/student/complaints')}
-          className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs col-span-2 sm:col-span-1"
+          className="p-3.5 rounded-2xl bg-card border border-border/80 hover:border-primary/40 hover:bg-muted/40 transition-all text-left group cursor-pointer shadow-2xs"
         >
           <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 w-fit mb-2 group-hover:scale-105 transition-transform">
             <HelpCircle className="w-4 h-4" />

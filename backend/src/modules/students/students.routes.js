@@ -119,7 +119,7 @@ router.post(
 
 router.post(
   '/:id/fees/payments',
-  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.STUDENT),
   validateRequest(recordPaymentSchema),
   FeesController.recordPayment
 );

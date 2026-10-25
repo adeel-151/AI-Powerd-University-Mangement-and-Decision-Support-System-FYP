@@ -76,3 +76,4 @@ temp/
 coverage/
 .nyc_output/
 *.tgz
+scratch/

@@ -6,6 +6,14 @@ const { NotFoundError, AuthorizationError, ValidationError } = require('../../er
 const { ROLES } = require('../../constants/roles');
 
 class FeesService {
+  static async getMyFees(currentUser) {
+    const student = await StudentsRepository.findByUserId(currentUser.id);
+    if (!student) {
+      throw new NotFoundError('No student academic profile linked to your user account.');
+    }
+    return this.getStudentFees(student.id, currentUser);
+  }
+
   static async getStudentFees(studentId, currentUser) {
     const student = await StudentsRepository.findById(studentId);
     if (!student) {
@@ -29,6 +37,25 @@ class FeesService {
       FeesRepository.getStudentInvoices(studentId),
     ]);
 
+    const isOverdue = invoices.some(
+      (inv) => Number(inv.balanceAmount) > 0 && new Date(inv.dueDate) < new Date()
+    );
+    const hasDeficit = Number(summary.totalBalance) > 0;
+    const financialClearance = {
+      isCleared: !isOverdue,
+      status: !hasDeficit
+        ? 'Fully Cleared'
+        : isOverdue
+        ? 'Deficit Hold'
+        : 'Grace Period',
+      holdPlaced: isOverdue,
+      remarks: !hasDeficit
+        ? 'All semester dues are fully settled. Account in good standing.'
+        : isOverdue
+        ? 'Outstanding fee payment is overdue. Financial hold active on registration & examination admit cards.'
+        : 'Semester fee voucher issued. Payment due before due date.',
+    };
+
     return {
       student: {
         id: student.id,
@@ -37,7 +64,10 @@ class FeesService {
         programName: student.programName,
         currentSemester: student.currentSemester,
       },
-      summary,
+      summary: {
+        ...summary,
+        financialClearance,
+      },
       invoices,
     };
   }
@@ -94,6 +124,19 @@ class FeesService {
     const invoice = await FeesRepository.findInvoiceById(data.invoiceId);
     if (!invoice) {
       throw new NotFoundError(`Fee invoice with ID ${data.invoiceId} not found.`);
+    }
+
+    // Role check: If caller is a student, verify invoice belongs to their student profile
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      const student = await StudentsRepository.findByUserId(currentUser.id);
+      if (!student || String(student.id) !== String(invoice.studentId)) {
+        throw new AuthorizationError('You are only authorized to make payments towards your own fee invoices.');
+      }
     }
 
     const amount = Number(data.amount);

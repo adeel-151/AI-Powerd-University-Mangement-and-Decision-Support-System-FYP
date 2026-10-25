@@ -2,6 +2,18 @@ const { StatusCodes } = require('http-status-codes');
 const FeesService = require('./fees.service');
 
 class FeesController {
+  static async getMyFees(req, res, next) {
+    try {
+      const data = await FeesService.getMyFees(req.user);
+      res.status(StatusCodes.OK).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async getStudentFees(req, res, next) {
     try {
       const studentId = req.params.studentId || req.params.id;

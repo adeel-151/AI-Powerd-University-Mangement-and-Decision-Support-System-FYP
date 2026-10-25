@@ -15,25 +15,42 @@ import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { BrandLogo } from '../common/brand-logo';
 
-export default function FeeChallanModal({ isOpen, onClose, student }) {
+export default function FeeChallanModal({ isOpen, onClose, student, invoice }) {
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'bank', 'institute', 'student'
   const [hasCopied, setHasCopied] = useState(false);
 
   if (!isOpen) return null;
 
-  const challanNo = 'CHL-2026-F5-09142';
-  const consumerId = '100294829142';
-  const dueDate = '30-OCT-2026';
-  const issueDate = '15-OCT-2026';
+  const challanNo = invoice?.invoiceNumber || 'CHL-2026-F5-09142';
+  const consumerId = invoice?.id ? `100294${String(invoice.id).padStart(6, '0')}` : '100294829142';
+  const dueDate = invoice?.dueDate
+    ? new Date(invoice.dueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()
+    : '30-OCT-2026';
+  const issueDate = invoice?.issueDate
+    ? new Date(invoice.issueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()
+    : '15-OCT-2026';
+  const sessionTitle = invoice?.sessionName || 'Fall 2026 Semester';
 
-  const feeItems = [
-    { desc: 'Tuition Fee (16 Credit Hours)', amount: 68000 },
-    { desc: 'Computing Lab & Software License Fee', amount: 9500 },
-    { desc: 'Library & Digital Repository Fund', amount: 3000 },
-    { desc: 'Examination & Evaluation Charges', amount: 4500 },
-  ];
+  const baseTotal = invoice?.totalAmount ? Number(invoice.totalAmount) : 85000;
+  const scholarship = invoice?.scholarshipAmount ? Number(invoice.scholarshipAmount) : 0;
+  const netPayable = invoice?.payableAmount ? Number(invoice.payableAmount) : (baseTotal - scholarship);
 
-  const totalAmount = feeItems.reduce((sum, item) => sum + item.amount, 0);
+  const feeItems = invoice?.totalAmount
+    ? [
+        { desc: 'Tuition Fee (Per Registered Credits)', amount: Math.round(baseTotal * 0.75) },
+        { desc: 'Computing Lab & Software License Fee', amount: Math.round(baseTotal * 0.12) },
+        { desc: 'Library & Digital Repository Fund', amount: Math.round(baseTotal * 0.05) },
+        { desc: 'Examination & Evaluation Charges', amount: baseTotal - Math.round(baseTotal * 0.75) - Math.round(baseTotal * 0.12) - Math.round(baseTotal * 0.05) },
+        ...(scholarship > 0 ? [{ desc: 'HEC / Merit Scholarship Deduction', amount: -scholarship }] : []),
+      ]
+    : [
+        { desc: 'Tuition Fee (16 Credit Hours)', amount: 68000 },
+        { desc: 'Computing Lab & Software License Fee', amount: 9500 },
+        { desc: 'Library & Digital Repository Fund', amount: 3000 },
+        { desc: 'Examination & Evaluation Charges', amount: 4500 },
+      ];
+
+  const totalAmount = netPayable;
 
   const copyTypes = [
     {

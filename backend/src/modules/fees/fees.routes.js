@@ -14,6 +14,13 @@ const router = express.Router();
 
 router.use(authenticate);
 
+// Authenticated student's own fee records & clearance
+router.get(
+  '/my-fees',
+  authorizeRole(ROLES.STUDENT),
+  FeesController.getMyFees
+);
+
 // Student fees & payment history (Admins + Authorized Student)
 router.get(
   '/students/:studentId',
@@ -29,10 +36,18 @@ router.post(
   FeesController.createInvoice
 );
 
-// Record fee payment (Admins)
+// Record fee payment (Admins & Students)
 router.post(
   '/payments',
-  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.STUDENT),
+  validateRequest(recordPaymentSchema),
+  FeesController.recordPayment
+);
+
+// Student online payment settlement alias
+router.post(
+  '/pay',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.STUDENT),
   validateRequest(recordPaymentSchema),
   FeesController.recordPayment
 );

@@ -32,6 +32,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Layers,
+  CreditCard,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
@@ -151,6 +152,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       { label: 'Attendance Records', path: '/student/attendance', icon: ClipboardCheck },
       { label: 'Assessments & Tasks', path: '/student/assessments', icon: FileCheck },
       { label: 'Grades & Transcript', path: '/student/results', icon: Award },
+      { label: 'Fees & Financials', path: '/student/fees', icon: CreditCard },
       { label: 'Grievance Desk', path: '/student/complaints', icon: HelpCircle },
       { label: 'Profile & Settings', path: '/student/profile', icon: UserCheck },
     ];

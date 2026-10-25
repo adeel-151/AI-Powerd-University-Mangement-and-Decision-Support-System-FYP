@@ -25,7 +25,18 @@ const recordPaymentSchema = Joi.object({
     'any.required': 'Payment amount is required and must be greater than zero',
   }),
   paymentMethod: Joi.string()
-    .valid('bank_challan', 'cash', 'online_banking', 'debit_card', 'cheque', '1link')
+    .valid(
+      'bank_challan',
+      'cash',
+      'online_banking',
+      'debit_card',
+      'cheque',
+      '1link',
+      'easypaisa',
+      'jazzcash',
+      'raast',
+      'bank_transfer'
+    )
     .required()
     .messages({
       'any.required': 'Payment method is required',

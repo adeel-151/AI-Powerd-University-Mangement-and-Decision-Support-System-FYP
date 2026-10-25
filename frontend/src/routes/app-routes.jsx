@@ -26,6 +26,7 @@ import StudentTimetablePage from '../pages/student/student-timetable-page';
 import StudentResultsPage from '../pages/student/student-results-page';
 import StudentAssessmentsPage from '../pages/student/student-assessments-page';
 import StudentComplaintsPage from '../pages/student/student-complaints-page';
+import StudentFeesPage from '../pages/student/student-fees-page';
 import ProfileSettingsPage from '../pages/common/profile-settings-page';
 
 // Dedicated Department Admin Pages (FYP Sec 11.2)
@@ -143,6 +144,7 @@ export default function AppRoutes() {
         <Route path="attendance" element={<StudentAttendancePage />} />
         <Route path="assessments" element={<StudentAssessmentsPage />} />
         <Route path="results" element={<StudentResultsPage />} />
+        <Route path="fees" element={<StudentFeesPage />} />
         <Route path="complaints" element={<StudentComplaintsPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
