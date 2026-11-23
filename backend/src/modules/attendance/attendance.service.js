@@ -2,7 +2,9 @@ const AttendanceRepository = require('./attendance.repository');
 const SectionsRepository = require('../university/sections/sections.repository');
 const TeachersRepository = require('../teachers/teachers.repository');
 const StudentsRepository = require('../students/students.repository');
+const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
+const { query } = require('../../database/pool');
 const { withTransaction } = require('../../database/transaction');
 const { NotFoundError, ConflictError, AuthorizationError, ValidationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
@@ -239,6 +241,39 @@ class AttendanceService {
       ipAddress: req ? req.ip : null,
       userAgent: req ? req.headers['user-agent'] : null,
     });
+
+    // 4. Asynchronous Attendance Threshold Evaluation (< 75% triggers alert & real-time notification)
+    try {
+      const summaryList = await AttendanceRepository.getSectionAttendanceSummary(session.sectionId);
+      const sectionInfo = await SectionsRepository.findById(session.sectionId);
+      const courseLabel = sectionInfo
+        ? `${sectionInfo.courseCode || ''} (${sectionInfo.courseTitle || 'Course'})`
+        : 'Course';
+
+      for (const item of summaryList) {
+        if (item.userId && item.isLowAttendanceWarning && Number(item.totalSessionsHeld) >= 2) {
+          // Check if an alert was already generated in the last 24h
+          const existingWarning = await query(
+            `SELECT id FROM notifications 
+             WHERE user_id = $1 AND type = 'attendance_warning' 
+               AND created_at >= CURRENT_DATE - INTERVAL '1 day'`,
+            [item.userId]
+          );
+
+          if (existingWarning.rows.length === 0) {
+            await NotificationsService.createNotification({
+              userId: item.userId,
+              title: `Attendance Alert: ${item.attendancePercentage}% in ${sectionInfo?.courseCode || 'Section'}`,
+              message: `Your attendance in ${courseLabel} is currently ${item.attendancePercentage}% (${item.absentCount} absences in ${item.totalSessionsHeld} sessions). HEC regulations require at least 75% for final exam eligibility.`,
+              type: 'attendance_warning',
+              link: '/student/attendance',
+            });
+          }
+        }
+      }
+    } catch (notifErr) {
+      // Safe fallback: threshold alert evaluation should not block attendance records return
+    }
 
     return savedRecords;
   }

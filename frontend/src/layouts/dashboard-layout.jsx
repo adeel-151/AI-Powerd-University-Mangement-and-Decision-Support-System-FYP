@@ -41,6 +41,7 @@ import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
 import AiCopilotWidget from '../components/ai/AiCopilotWidget';
 import { BrandLogo, BrandIcon } from '../components/common/brand-logo';
+import { useWebSocket } from '../hooks/use-websocket';
 
 export default function DashboardLayout({ portalType = 'admin' }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
@@ -59,6 +60,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   const { theme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const { isConnected: isWsConnected } = useWebSocket();
 
   // Query announcements for topbar indicator badge
   const { data: announcementsList } = useQuery({
@@ -383,10 +385,23 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             <div className="h-6 w-[1px] bg-border mx-1" />
 
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-500 font-mono">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Live Cluster</span>
-            </div>
+            {isWsConnected ? (
+              <div
+                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-500 font-mono transition-all"
+                title="Real-time WebSocket event bus connected"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Live Sync</span>
+              </div>
+            ) : (
+              <div
+                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-[11px] font-semibold text-amber-500 font-mono transition-all"
+                title="Connecting to WebSocket event bus..."
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                <span>Syncing</span>
+              </div>
+            )}
           </div>
         </header>
 

@@ -243,6 +243,7 @@ class AttendanceRepository {
     const sql = `
       SELECT 
         st.id AS "studentId",
+        st.user_id AS "userId",
         st.roll_number AS "rollNumber",
         u.first_name || ' ' || u.last_name AS "studentName",
         COUNT(att.id)::int AS "totalSessionsHeld",

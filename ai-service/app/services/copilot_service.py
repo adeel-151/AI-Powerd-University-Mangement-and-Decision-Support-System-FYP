@@ -1,101 +1,57 @@
 """
 UniSmart AI - Academic Copilot Service
-Grounding, RAG Knowledge Base, and LLM Synthesis
+Vector-Indexed Grounding, Semantic RAG Knowledge Base, and LLM Synthesis
 """
 import time
 import httpx
 from typing import Dict, Any, List
 from app.core.config import settings
 from app.schemas.copilot import CopilotChatRequest, CopilotChatResponse, KnowledgeSource
-
-# Institutional Knowledge Base Corpus
-KNOWLEDGE_BASE = [
-    {
-        "keywords": ["attendance", "present", "absent", "shortage", "eligibility", "75", "exam"],
-        "doc": "University Academic Regulations Handbook (Section 4.2)",
-        "section": "Attendance Requirements & Examination Eligibility",
-        "content": (
-            "According to statutory academic rules, a minimum of 75% attendance in both lectures and practical labs "
-            "is strictly mandatory to qualify for final examinations. Students with attendance between 65% and 74% "
-            "require formal Dean approval with certified medical justification. Below 65%, students are strictly "
-            "barred and must repeat the course during summer or subsequent semesters."
-        ),
-    },
-    {
-        "keywords": ["gpa", "cgpa", "grade", "grading", "marks", "scale", "f", "probation"],
-        "doc": "Examination & Grading Policy Manual",
-        "section": "Academic Standing, Grading Scale & Academic Probation",
-        "content": (
-            "UniSmart University evaluates academic performance on a 4.00 Cumulative Grade Point Average (CGPA) scale. "
-            "An undergraduate student must maintain a minimum CGPA of 2.00 (2.50 for Graduate programs). Students falling "
-            "below 2.00 are placed on Academic Probation 1. Failure to raise CGPA above 2.00 after two consecutive probations "
-            "leads to academic dismissal or program transfer."
-        ),
-    },
-    {
-        "keywords": ["fee", "challan", "dues", "scholarship", "financial", "installment", "hbl", "bank"],
-        "doc": "Treasurer & Finance Directorate Circular",
-        "section": "Fee Payment Deadlines & Installment Schemes",
-        "content": (
-            "University semester fee challans are downloadable directly from the Student Portal. Payments can be submitted "
-            "at any 1Link enabled branch or online banking. A grace period of 10 calendar days is provided after semester start, "
-            "after which a fine of PKR 200/day applies. Needy and merit scholarship applications open during the first 3 weeks of each semester."
-        ),
-    },
-    {
-        "keywords": ["complaint", "grievance", "harassment", "dispute", "ticket", "appeal", "unfair"],
-        "doc": "Institutional Ombudsman & Grievance Redressal SOP",
-        "section": "Student Rights, Whistleblower Protection & SLA",
-        "content": (
-            "Students may submit complaints via the Student Grievance Portal. Harassment and safety complaints are categorized "
-            "as High-Priority with mandatory inquiry committee constitution within 48 hours. Academic grading appeals must be "
-            "filed within 7 working days of grade notification accompanied by the requisite rechecking fee."
-        ),
-    },
-    {
-        "keywords": ["course", "register", "prerequisite", "drop", "add", "credit", "elective"],
-        "doc": "Registrar Office Course Registration Guidelines",
-        "section": "Add/Drop Window & Maximum Credit Limits",
-        "content": (
-            "Undergraduate students in regular standing may enroll for 15 to 18 credit hours per semester. Students with CGPA >= 3.50 "
-            "may request overload up to 21 credit hours with HOD approval. The Add/Drop period concludes at the end of the second "
-            "academic week. Prerequisites must be successfully cleared with at least a 'D' grade prior to enrolling in advanced modules."
-        ),
-    },
-]
+from app.services.vector_store import vector_store
 
 
 class CopilotService:
     @staticmethod
     async def chat(request: CopilotChatRequest) -> CopilotChatResponse:
         start_time = time.time()
-        query = request.message.strip().lower()
+        query = request.message.strip()
+
+        # 1. Semantic Vector Similarity Search over Institutional Regulations
+        user_role = getattr(request, 'role', 'student') or 'student'
+        search_results = vector_store.search(
+            query=query,
+            top_k=3,
+            role=user_role,
+            min_score=0.06,
+        )
 
         matched_sources: List[KnowledgeSource] = []
-        relevant_context = []
+        context_chunks: List[str] = []
 
-        for entry in KNOWLEDGE_BASE:
-            if any(kw in query for kw in entry["keywords"]):
-                matched_sources.append(KnowledgeSource(doc=entry["doc"], section=entry["section"]))
-                relevant_context.append(f"[{entry['doc']} - {entry['section']}]:\n{entry['content']}")
-
-        # Fallback knowledge match if no direct keyword matched
-        if not relevant_context:
+        for res in search_results:
             matched_sources.append(
                 KnowledgeSource(
-                    doc="UniSmart AI Institutional Knowledge Base",
-                    section="General University Operations & Student Services",
+                    doc=res["doc"],
+                    section=res["section"],
                 )
             )
+            context_chunks.append(
+                f"[{res['doc']} - {res['section']} (Relevance: {res['score']})]:\n{res['content']}"
+            )
 
-        # 1. Attempt LLM invocation if API key is provided
-        if settings.LLM_API_KEY:
+        # 2. Attempt LLM Generation if a real API Key is configured
+        has_real_key = bool(
+            settings.LLM_API_KEY
+            and not settings.LLM_API_KEY.startswith("your-")
+            and len(settings.LLM_API_KEY) > 10
+        )
+        if has_real_key and context_chunks:
             try:
                 system_prompt = (
-                    "You are UniSmart AI Academic Copilot, the official AI advisor for university students, faculty, and administration. "
-                    "Provide grounded, accurate, empathetic, and professional answers based on official university regulations. "
-                    "Always mention relevant policies when available.\n\n"
-                    f"Official University Context:\n" + "\n\n".join(relevant_context)
+                    "You are UniSmart AI Academic Copilot, the official AI advisor for university students, faculty, and administration.\n"
+                    "Provide grounded, accurate, empathetic, and professional answers strictly based on the following official regulations.\n"
+                    "If information is unavailable in the retrieved context, explicitly inform the user to consult the Registrar or Department Coordinator.\n\n"
+                    "Official University Context:\n" + "\n\n".join(context_chunks)
                 )
 
                 async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT_SECONDS) as client:
@@ -106,9 +62,9 @@ class CopilotService:
                             "model": settings.LLM_MODEL,
                             "messages": [
                                 {"role": "system", "content": system_prompt},
-                                {"role": "user", "content": request.message},
+                                {"role": "user", "content": query},
                             ],
-                            "temperature": 0.3,
+                            "temperature": 0.2,  # Low temperature for strict factual grounding
                         },
                     )
                     if resp.status_code == 200:
@@ -123,23 +79,55 @@ class CopilotService:
                             latency_ms=latency_ms,
                         )
             except Exception:
-                pass  # Graceful fallback to grounded heuristic synthesis
+                pass  # Graceful fallback to deterministic grounded synthesis
 
-        # 2. Grounded Intelligent Synthesis
-        if relevant_context:
-            context_body = relevant_context[0].split(':\n')[1] if ':\n' in relevant_context[0] else relevant_context[0]
-            reply = (
-                f"Based on institutional university regulations:\n\n"
-                f"{context_body}\n\n"
-                f"💡 Advice for your academic workflow: Please consult your academic advisor or departmental coordinator "
-                f"if you require formal dispensation under special circumstances."
-            )
+        # 3. Grounded Deterministic RAG Synthesis (Offline & Defense Mode)
+        if search_results:
+            top_hit = search_results[0]
+            other_hits = search_results[1:] if len(search_results) > 1 else []
+
+            reply_paragraphs = [
+                f"### 📋 Institutional Regulation: {top_hit['section']}",
+                f"**Source**: *{top_hit['doc']}*",
+                "",
+                top_hit["content"],
+            ]
+
+            if other_hits:
+                reply_paragraphs.append("")
+                reply_paragraphs.append("### 🔗 Related University Provisions:")
+                for other in other_hits:
+                    reply_paragraphs.append(
+                        f"- **{other['section']}** (*{other['doc']}*): {other['content']}"
+                    )
+
+            reply_paragraphs.extend([
+                "",
+                "> **💡 Academic Advisory**: All policy interpretations are advisory. Please consult your "
+                "assigned Academic Advisor, Department Head, or the Controller of Examinations for formal dispensations."
+            ])
+
+            reply = "\n".join(reply_paragraphs)
         else:
+            # Fallback when no policy matches threshold
+            matched_sources.append(
+                KnowledgeSource(
+                    doc="UniSmart Institutional Helpdesk & Regulations Desk",
+                    section="Student Advisory & Information Services",
+                )
+            )
             reply = (
-                f"Hello! I am your UniSmart AI University Academic Copilot. "
-                f"I can help you with attendance regulations, grading scales, CGPA probation rules, "
-                f"fee payment deadlines, exam admit cards, and grievance redressing. "
-                f"How may I assist your university journey today?"
+                "Hello! I am your **UniSmart Academic Copilot & Decision Assistant**.\n\n"
+                "I am grounded in university academic regulations, HEC grading standards, course prerequisite catalogs, "
+                "attendance requirements (75% statutory rule), online anti-cheat protocols, fee payment schedules, and "
+                "grievance SLAs.\n\n"
+                "I could not identify a specific policy matching your exact wording. Please feel free to rephrase your query "
+                "or ask about:\n"
+                "- **Attendance Rules** (75% minimum requirement & exam eligibility)\n"
+                "- **CGPA & Grading** (Probation thresholds & Dean's Honor List)\n"
+                "- **Timetable Conflicts** (Scheduling constraints & lab allocation)\n"
+                "- **Fee Challans** (Due dates, 1Link banking & financial holds)\n"
+                "- **Student Grievances** (SLA turnaround & harassment inquiry SOPs)"
             )
 
         latency_ms = int((time.time() - start_time) * 1000)

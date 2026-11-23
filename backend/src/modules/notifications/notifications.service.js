@@ -1,5 +1,6 @@
 const NotificationsRepository = require('./notifications.repository');
 const { NotFoundError } = require('../../errors/app-error');
+const { sendToUser } = require('../../websocket');
 
 class NotificationsService {
   static async listUserNotifications(userId, query) {
@@ -46,7 +47,15 @@ class NotificationsService {
   }
 
   static async createNotification(data, client) {
-    return NotificationsRepository.create(data, client);
+    const created = await NotificationsRepository.create(data, client);
+    if (created && created.userId) {
+      try {
+        sendToUser(created.userId, 'notification', created);
+      } catch (err) {
+        // Safe fallback: websocket push failure should never block DB transaction
+      }
+    }
+    return created;
   }
 }
 

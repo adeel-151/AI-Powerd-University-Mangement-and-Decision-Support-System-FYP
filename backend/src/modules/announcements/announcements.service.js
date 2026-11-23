@@ -2,6 +2,7 @@ const AnnouncementsRepository = require('./announcements.repository');
 const AuditService = require('../../services/audit.service');
 const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
+const { broadcast, sendToRole, sendToDepartment } = require('../../websocket');
 
 class AnnouncementsService {
   static async listAnnouncements(query, currentUser) {
@@ -80,7 +81,25 @@ class AnnouncementsService {
       userAgent: req?.headers?.['user-agent'] || (typeof req?.get === 'function' ? req.get('user-agent') : null) || null,
     });
 
-    return AnnouncementsRepository.findById(created.id);
+    const result = await AnnouncementsRepository.findById(created.id);
+
+    try {
+      if (data.targetAudience === 'all') {
+        broadcast('announcement', result);
+      } else if (data.targetAudience === 'students') {
+        sendToRole(ROLES.STUDENT, 'announcement', result);
+      } else if (data.targetAudience === 'teachers') {
+        sendToRole(ROLES.TEACHER, 'announcement', result);
+      } else if (data.targetAudience === 'departments' && data.targetId) {
+        sendToDepartment(data.targetId, 'announcement', result);
+      } else {
+        broadcast('announcement', result);
+      }
+    } catch (wsErr) {
+      // Safe fallback
+    }
+
+    return result;
   }
 
   static async updateAnnouncement(id, data, currentUser, req) {

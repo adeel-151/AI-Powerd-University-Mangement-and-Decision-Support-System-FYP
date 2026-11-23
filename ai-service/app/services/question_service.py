@@ -32,8 +32,13 @@ class QuestionService:
         difficulty = request.difficulty
         count = request.count
 
-        # 1. Attempt LLM generation if key exists
-        if settings.LLM_API_KEY:
+        # 1. Attempt LLM generation if real key exists
+        has_real_key = bool(
+            settings.LLM_API_KEY
+            and not settings.LLM_API_KEY.startswith("your-")
+            and len(settings.LLM_API_KEY) > 10
+        )
+        if has_real_key:
             try:
                 system_prompt = (
                     "You are a Senior University Academic Assessment Expert and Curriculum Specialist. "

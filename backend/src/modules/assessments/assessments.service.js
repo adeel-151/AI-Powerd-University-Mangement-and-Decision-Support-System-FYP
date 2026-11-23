@@ -2,8 +2,9 @@ const AssessmentsRepository = require('./assessments.repository');
 const SectionsRepository = require('../university/sections/sections.repository');
 const StudentsRepository = require('../students/students.repository');
 const TeachersRepository = require('../teachers/teachers.repository');
+const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
-const { withTransaction } = require('../../database/pool');
+const { query, withTransaction } = require('../../database/pool');
 const { NotFoundError, ValidationError, AuthorizationError, ConflictError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
@@ -180,7 +181,30 @@ class AssessmentsService {
       userAgent: req ? req.headers['user-agent'] : null,
     });
 
-    return AssessmentsRepository.findById(createdAssessment.id);
+    const finalAssessment = await AssessmentsRepository.findById(createdAssessment.id);
+    if (finalAssessment && (finalAssessment.status === 'published' || data.status === 'published')) {
+      try {
+        const enrolledRes = await query(
+          `SELECT st.user_id FROM enrollments e
+           JOIN students st ON st.id = e.student_id
+           WHERE e.section_id = $1`,
+          [data.sectionId]
+        );
+        for (const row of enrolledRes.rows) {
+          await NotificationsService.createNotification({
+            userId: row.user_id,
+            title: `New ${data.assessmentType === 'quiz' ? 'Quiz' : 'Assignment'}: ${data.title}`,
+            message: `New assessment "${data.title}" has been published for ${section.courseCode || 'your section'}. Total marks: ${data.totalMarks}.`,
+            type: 'assignment_due',
+            link: '/student/assessments',
+          });
+        }
+      } catch (notifErr) {
+        // Safe fallback
+      }
+    }
+
+    return finalAssessment;
   }
 
   static async updateAssessment(id, data, currentUser, req) {

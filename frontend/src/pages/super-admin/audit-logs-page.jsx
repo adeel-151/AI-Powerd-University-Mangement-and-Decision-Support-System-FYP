@@ -39,44 +39,7 @@ export default function AuditLogsPage() {
         const res = await api.get(`/audit-logs?${params.toString()}`);
         return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
       } catch (err) {
-        return [
-          {
-            id: 1,
-            action: 'ATTENDANCE_SESSION_CREATE',
-            entityName: 'attendance_sessions',
-            entityId: 14,
-            actorName: 'Tariq Mahmood',
-            actorEmail: 'dr.tariq@unismart.edu',
-            ipAddress: '192.168.1.104',
-            userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-            newValues: { sectionId: 1, topic: 'Graph Traversal', slotNumber: 2 },
-            createdAt: new Date().toISOString(),
-          },
-          {
-            id: 2,
-            action: 'TIMETABLE_SLOT_CREATE',
-            entityName: 'timetable_slots',
-            entityId: 4,
-            actorName: 'System Administrator',
-            actorEmail: 'admin@unismart.edu',
-            ipAddress: '127.0.0.1',
-            userAgent: 'PostmanRuntime/7.39.0',
-            newValues: { sectionId: 1, roomId: 3, dayOfWeek: 'monday', startTime: '09:00:00' },
-            createdAt: new Date(Date.now() - 3600000).toISOString(),
-          },
-          {
-            id: 3,
-            action: 'FEATURE_FLAG_TOGGLE',
-            entityName: 'feature_flags',
-            entityId: 1,
-            actorName: 'System Administrator',
-            actorEmail: 'admin@unismart.edu',
-            ipAddress: '127.0.0.1',
-            oldValues: { isEnabled: false },
-            newValues: { isEnabled: true },
-            createdAt: new Date(Date.now() - 7200000).toISOString(),
-          },
-        ];
+        return [];
       }
     },
   });

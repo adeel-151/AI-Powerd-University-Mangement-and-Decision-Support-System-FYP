@@ -1,7 +1,9 @@
 const ComplaintsRepository = require('./complaints.repository');
 const StudentsRepository = require('../students/students.repository');
+const NotificationsService = require('../notifications/notifications.service');
 const AiService = require('../ai/ai.service');
 const AuditService = require('../../services/audit.service');
+const { sendToRole, sendToDepartment } = require('../../websocket');
 const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
@@ -162,7 +164,18 @@ class ComplaintsService {
       userAgent: req ? req.headers['user-agent'] : null,
     });
 
-    return ComplaintsRepository.findById(complaint.id);
+    const createdComplaint = await ComplaintsRepository.findById(complaint.id);
+
+    try {
+      sendToRole(ROLES.SUPER_ADMIN, 'complaint_new', createdComplaint);
+      if (createdComplaint?.departmentId) {
+        sendToDepartment(createdComplaint.departmentId, 'complaint_new', createdComplaint);
+      }
+    } catch (wsErr) {
+      // Safe fallback
+    }
+
+    return createdComplaint;
   }
 
   static async updateStatus(id, updateData, currentUser, req) {
@@ -201,6 +214,22 @@ class ComplaintsService {
       ipAddress: req ? req.ip : null,
       userAgent: req ? req.headers['user-agent'] : null,
     });
+
+    // Notify the student regarding grievance status change
+    try {
+      const studentProfile = await StudentsRepository.findById(existing.studentId);
+      if (studentProfile && studentProfile.userId) {
+        await NotificationsService.createNotification({
+          userId: studentProfile.userId,
+          title: `Grievance Status: ${updateData.status.toUpperCase()}`,
+          message: `Your grievance ticket #${existing.id} ("${existing.title}") has been marked as ${updateData.status.toUpperCase()}.${updateData.resolutionNotes ? ' Note: ' + updateData.resolutionNotes : ''}`,
+          type: 'complaint_update',
+          link: '/student/complaints',
+        });
+      }
+    } catch (notifErr) {
+      // Safe fallback
+    }
 
     return ComplaintsRepository.findById(id);
   }
