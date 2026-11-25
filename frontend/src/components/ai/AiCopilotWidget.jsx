@@ -67,14 +67,14 @@ function MessageBubble({ msg, onSelectPrompt }) {
             ? 'bg-primary text-primary-foreground rounded-br-none ml-6'
             : msg.isError
             ? 'bg-destructive/10 text-destructive border border-destructive/20 rounded-bl-none'
-            : 'bg-white dark:bg-card border border-border text-foreground rounded-bl-none'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-foreground rounded-bl-none shadow-sm'
         }`}
       >
         <div className="space-y-1">{renderFormattedText(msg.content)}</div>
 
         {/* References / Sources if available */}
         {!isUser && msg.sources && msg.sources.length > 0 && (
-          <div className="mt-2.5 pt-2 border-t border-border/50 text-[11px] text-muted-foreground">
+          <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-muted-foreground">
             <button
               onClick={() => setShowSources(!showSources)}
               className="flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
@@ -84,7 +84,7 @@ function MessageBubble({ msg, onSelectPrompt }) {
             </button>
 
             {showSources && (
-              <div className="mt-1.5 space-y-1 bg-muted/50 p-2 rounded-lg">
+              <div className="mt-1.5 space-y-1 bg-slate-100 dark:bg-slate-800 p-2 rounded-lg">
                 {msg.sources.map((src, i) => (
                   <div key={i} className="flex items-center gap-1.5 text-[10px]">
                     <span className="w-1 h-1 rounded-full bg-primary" />
@@ -99,7 +99,7 @@ function MessageBubble({ msg, onSelectPrompt }) {
       </div>
 
       {isUser && (
-        <div className="w-8 h-8 rounded-full bg-muted text-muted-foreground flex items-center justify-center shrink-0 mt-0.5 border border-border">
+        <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 text-foreground flex items-center justify-center shrink-0 mt-0.5 border border-slate-300 dark:border-slate-700">
           <User className="w-4 h-4" />
         </div>
       )}
@@ -240,9 +240,9 @@ How can I help you today?`,
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[420px] h-[580px] max-h-[85vh] z-50 flex flex-col shadow-2xl border border-border bg-card rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[420px] h-[580px] max-h-[85vh] z-50 flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-card border-b border-border">
+          <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
                 <Bot className="w-4 h-4" />
@@ -259,7 +259,7 @@ How can I help you today?`,
             <div className="flex items-center gap-1">
               <button
                 onClick={handleClearChat}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 title="Clear Chat"
                 aria-label="Clear Chat"
               >
@@ -277,7 +277,7 @@ How can I help you today?`,
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-muted/20 dashboard-scrollbar">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50 dark:bg-slate-950 dashboard-scrollbar">
             {messages.map((msg) => (
               <MessageBubble key={msg.id} msg={msg} onSelectPrompt={handleSendMessage} />
             ))}
@@ -293,7 +293,7 @@ How can I help you today?`,
                     <button
                       key={idx}
                       onClick={() => handleSendMessage(prompt)}
-                      className="text-left text-xs px-3 py-2 rounded-xl bg-card border border-border hover:border-primary/50 hover:bg-primary/5 transition-all text-foreground flex items-center justify-between group cursor-pointer shadow-2xs"
+                      className="text-left text-xs px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-primary/50 hover:bg-primary/5 transition-all text-foreground flex items-center justify-between group cursor-pointer shadow-xs"
                     >
                       <span>{prompt}</span>
                       <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
@@ -309,7 +309,7 @@ How can I help you today?`,
                 <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
                   <Bot className="w-4 h-4 animate-spin" />
                 </div>
-                <div className="bg-card border border-border rounded-2xl rounded-bl-none px-4 py-2.5 flex items-center gap-1.5">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl rounded-bl-none px-4 py-2.5 flex items-center gap-1.5 shadow-xs">
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
@@ -322,8 +322,8 @@ How can I help you today?`,
           </div>
 
           {/* Input Box */}
-          <div className="p-3 bg-card border-t border-border">
-            <div className="flex items-center gap-2 bg-background border border-border rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all">
+          <div className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all">
               <input
                 ref={inputRef}
                 type="text"
