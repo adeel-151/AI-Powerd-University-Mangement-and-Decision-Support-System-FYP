@@ -154,7 +154,13 @@ class AiService {
     } else {
       const existing = await AiRepository.findConversationById(convId, currentUser.id);
       if (!existing) {
-        throw new NotFoundError(`Conversation with ID ${convId} not found.`);
+        // Auto-recover: create a fresh conversation session rather than failing
+        const title = message.length > 40 ? `${message.substring(0, 37)}...` : message;
+        const newConv = await AiRepository.createConversation({
+          userId: currentUser.id,
+          title,
+        });
+        convId = newConv.id;
       }
     }
 
