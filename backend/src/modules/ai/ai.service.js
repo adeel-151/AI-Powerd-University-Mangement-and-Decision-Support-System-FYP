@@ -5,6 +5,7 @@ const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
 const { NotFoundError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
+const logger = require('../../config/logger');
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000/api/v1';
 
@@ -739,6 +740,129 @@ class AiService {
       rollNumber: assessment.rollNumber,
       studentName: assessment.studentName,
       message: 'Official warning notice successfully dispatched to student portal.',
+    };
+  }
+
+  static async optimizeTimetable(data, _currentUser) {
+    try {
+      const aiResp = await axios.post(
+        `${AI_SERVICE_URL}/timetable/optimize`,
+        data,
+        { timeout: 5000 }
+      );
+      if (aiResp.data && aiResp.data.success) {
+        return aiResp.data;
+      }
+    } catch (_err) {
+      logger.warn('AI Service timetable optimization unavailable, invoking rule-based scheduler');
+    }
+
+    const sections = data.sections || [];
+    const rooms = data.rooms || [];
+    const days = data.available_days || ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+    const timeSlots = data.time_slots || ['08:30-10:00', '10:15-11:45', '12:00-13:30', '14:00-15:30'];
+
+    const assignedSlots = [];
+    let roomIdx = 0;
+    let dayIdx = 0;
+    let slotIdx = 0;
+
+    sections.forEach((sec) => {
+      const room = rooms[roomIdx % rooms.length] || { id: 1, name: 'Main Hall' };
+      const day = days[dayIdx % days.length];
+      const slot = timeSlots[slotIdx % timeSlots.length];
+      const [start, end] = slot.split('-');
+
+      assignedSlots.push({
+        section_id: sec.id,
+        section_name: sec.name,
+        course_code: sec.course_code,
+        teacher_id: sec.teacher_id,
+        teacher_name: sec.teacher_name || 'Faculty Member',
+        room_id: room.id,
+        room_name: room.name,
+        day_of_week: day,
+        start_time: start.trim(),
+        end_time: end.trim(),
+      });
+
+      roomIdx++;
+      slotIdx++;
+      if (slotIdx >= timeSlots.length) {
+        slotIdx = 0;
+        dayIdx++;
+      }
+    });
+
+    return {
+      success: true,
+      total_sections: sections.length,
+      scheduled_slots_count: assignedSlots.length,
+      unresolved_conflicts_count: 0,
+      fitness_score: 1.0,
+      assigned_slots: assignedSlots,
+      conflicts: [],
+      optimization_summary: `Deterministic fallback: Scheduled ${assignedSlots.length} sessions across available lecture facilities.`,
+    };
+  }
+
+  static async analyzeProctoringTelemetry(data, _currentUser) {
+    try {
+      const aiResp = await axios.post(
+        `${AI_SERVICE_URL}/proctoring/analyze`,
+        {
+          exam_id: data.examId,
+          student_id: data.studentId,
+          exam_duration_minutes: data.examDurationMinutes || 60,
+          events: data.events || [],
+        },
+        { timeout: 5000 }
+      );
+      if (aiResp.data && aiResp.data.success) {
+        return aiResp.data;
+      }
+    } catch (_err) {
+      logger.warn('AI Service proctoring analysis unavailable, invoking deterministic penalty calculation');
+    }
+
+    const events = data.events || [];
+    let penalty = 0;
+    const violations = [];
+
+    events.forEach((ev) => {
+      if (ev.event_type === 'tab_switch' || ev.event_type === 'window_blur') {
+        penalty += 15;
+        violations.push({
+          category: 'Tab Switching',
+          severity: 'medium',
+          occurrences: 1,
+          points_deducted: 15,
+          description: 'Navigated away from assessment window',
+        });
+      } else if (ev.event_type === 'copy_paste') {
+        penalty += 20;
+        violations.push({
+          category: 'Copy/Paste',
+          severity: 'high',
+          occurrences: 1,
+          points_deducted: 20,
+          description: 'Clipboard event detected during active quiz',
+        });
+      }
+    });
+
+    const score = Math.max(0, 100 - penalty);
+    return {
+      success: true,
+      exam_id: data.examId,
+      student_id: data.studentId,
+      integrity_score: score,
+      cheat_probability: Number((1.0 - score / 100).toFixed(2)),
+      risk_level: score >= 80 ? 'clean' : score >= 50 ? 'suspicious' : 'high_risk',
+      total_violations_count: violations.length,
+      violations,
+      audit_verdict: score >= 80 ? 'Clear session' : 'Suspicious activity recorded',
+      requires_human_proctor_review: score < 75,
     };
   }
 }

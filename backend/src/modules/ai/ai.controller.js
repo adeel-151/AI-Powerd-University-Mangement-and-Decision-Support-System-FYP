@@ -52,6 +52,16 @@ class AiController {
     const result = await AiService.sendRiskWarningNotification(req.body, req.user, req);
     return ApiResponse.success(res, result, 'Low-attendance academic warning dispatched');
   });
+
+  static optimizeTimetable = asyncHandler(async (req, res) => {
+    const result = await AiService.optimizeTimetable(req.body, req.user);
+    return ApiResponse.success(res, result, 'Intelligent timetable schedule optimized');
+  });
+
+  static analyzeProctoringTelemetry = asyncHandler(async (req, res) => {
+    const result = await AiService.analyzeProctoringTelemetry(req.body, req.user);
+    return ApiResponse.success(res, result, 'Proctoring integrity telemetry evaluated');
+  });
 }
 
 module.exports = AiController;

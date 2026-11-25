@@ -64,8 +64,14 @@ class ComplaintService:
     async def triage(request: ComplaintTriageRequest) -> ComplaintTriageResponse:
         corpus = f"{request.title} {request.description}".lower()
 
-        # 1. LLM classification if API key is set
-        if settings.LLM_API_KEY:
+        has_real_key = bool(
+            settings.LLM_API_KEY
+            and not settings.LLM_API_KEY.startswith("your-")
+            and len(settings.LLM_API_KEY) > 10
+        )
+
+        # 1. LLM classification if real API key is configured
+        if has_real_key:
             try:
                 system_prompt = (
                     "You are an Institutional Grievance Redressal and Sentiment Classifier for a university. "
@@ -103,6 +109,11 @@ class ComplaintService:
                 pass
 
         # 2. Heuristic Rule-Based NLP Classifier
+        return ComplaintService.triage_sync(request)
+
+    @staticmethod
+    def triage_sync(request: ComplaintTriageRequest) -> ComplaintTriageResponse:
+        corpus = f"{request.title} {request.description}".lower()
         for rule in CATEGORY_RULES:
             if any(kw in corpus for kw in rule["keywords"]):
                 return ComplaintTriageResponse(

@@ -63,6 +63,53 @@ const queryRiskAssessmentsSchema = Joi.object({
   q: Joi.string().trim().max(100).allow(''),
 });
 
+const optimizeTimetableSchema = Joi.object({
+  sessionId: Joi.number().integer().positive().optional().allow(null),
+  departmentId: Joi.number().integer().positive().optional().allow(null),
+  sections: Joi.array().items(
+    Joi.object({
+      id: Joi.number().integer().required(),
+      name: Joi.string().required(),
+      course_code: Joi.string().required(),
+      course_name: Joi.string().default('Course'),
+      teacher_id: Joi.number().integer().required(),
+      teacher_name: Joi.string().default('Faculty Member'),
+      enrolled_count: Joi.number().integer().min(1).default(30),
+      required_sessions_per_week: Joi.number().integer().min(1).max(5).default(2),
+    })
+  ).required(),
+  rooms: Joi.array().items(
+    Joi.object({
+      id: Joi.number().integer().required(),
+      name: Joi.string().required(),
+      capacity: Joi.number().integer().min(1).required(),
+      building: Joi.string().default('Academic Block'),
+    })
+  ).required(),
+  available_days: Joi.array().items(Joi.string()).default(['monday', 'tuesday', 'wednesday', 'thursday', 'friday']),
+  time_slots: Joi.array().items(Joi.string()).default([
+    '08:30-10:00',
+    '10:15-11:45',
+    '12:00-13:30',
+    '14:00-15:30',
+    '15:45-17:15',
+  ]),
+});
+
+const analyzeProctoringSchema = Joi.object({
+  examId: Joi.number().integer().required(),
+  studentId: Joi.number().integer().required(),
+  examDurationMinutes: Joi.number().integer().min(1).default(60),
+  events: Joi.array().items(
+    Joi.object({
+      timestamp_offset_seconds: Joi.number().integer().min(0).required(),
+      event_type: Joi.string().required(),
+      details: Joi.string().allow('', null),
+      duration_seconds: Joi.number().integer().min(0).default(0),
+    })
+  ).required(),
+});
+
 module.exports = {
   createConversationSchema,
   chatMessageSchema,
@@ -72,5 +119,7 @@ module.exports = {
   toggleRiskFlagSchema,
   sendRiskWarningSchema,
   queryRiskAssessmentsSchema,
+  optimizeTimetableSchema,
+  analyzeProctoringSchema,
 };
 

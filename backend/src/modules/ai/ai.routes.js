@@ -8,6 +8,8 @@ const {
   toggleRiskFlagSchema,
   sendRiskWarningSchema,
   queryRiskAssessmentsSchema,
+  optimizeTimetableSchema,
+  analyzeProctoringSchema,
 } = require('./ai.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -90,6 +92,22 @@ router.get(
   scopeDepartment,
   validateRequest(queryRiskAssessmentsSchema, 'query'),
   AiController.listRiskAssessments
+);
+
+// AI Timetable Optimization & Scheduling Assistant (Admins)
+router.post(
+  '/timetable/optimize',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  validateRequest(optimizeTimetableSchema),
+  AiController.optimizeTimetable
+);
+
+// Online Examination Anti-Cheat Proctoring Evaluation (Teachers, Admins)
+router.post(
+  '/exams/proctoring-score',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(analyzeProctoringSchema),
+  AiController.analyzeProctoringTelemetry
 );
 
 module.exports = router;
