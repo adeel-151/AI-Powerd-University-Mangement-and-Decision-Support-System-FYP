@@ -10,6 +10,8 @@ class CopilotChatRequest(BaseModel):
     conversation_id: Optional[str] = Field(None, description="Optional ongoing conversation identifier")
     user_id: Optional[int] = Field(None, description="Requesting user ID")
     role: Optional[str] = Field("student", description="Role of the user (student, teacher, admin)")
+    user_name: Optional[str] = Field(None, description="Display name of user")
+    department_id: Optional[int] = Field(None, description="Department ID if applicable")
 
 
 class KnowledgeSource(BaseModel):

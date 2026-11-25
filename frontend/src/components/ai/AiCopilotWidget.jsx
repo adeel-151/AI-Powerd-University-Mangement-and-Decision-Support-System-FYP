@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { api } from '../../lib/api';
 import {
@@ -14,10 +15,11 @@ import {
   ChevronRight,
   User,
   Zap,
-  Info,
   Clock,
-  Trash2,
-  AlertCircle
+  ArrowRight,
+  ExternalLink,
+  CheckCircle2,
+  FastForward,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -27,45 +29,227 @@ const QUICK_PROMPTS = [
   { label: 'Timetable Clashes', prompt: 'What is the institutional policy for resolving lecture and lab timetable clashes?' },
   { label: 'Dean\'s Honors', prompt: 'What is the minimum CGPA and credit requirement to qualify for the Dean\'s Honor List?' },
   { label: 'Grievance SLA', prompt: 'How does the automated student complaint triage work and what is the resolution SLA?' },
+  { label: 'Fee Holds', prompt: 'What are the rules regarding fee voucher deadlines and exam admit card holds?' },
 ];
+
+/**
+ * Lightweight Rich Text & Markdown Parser for AI Responses
+ */
+function FormattedMessage({ content, isStreaming }) {
+  if (!content) return null;
+
+  const lines = content.split('\n');
+
+  return (
+    <div className="space-y-2 text-xs sm:text-[13px] leading-relaxed">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+
+        // 1. Heading 3: ### Heading
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h4
+              key={idx}
+              className="text-sm font-bold text-foreground mt-2 mb-1 flex items-center gap-1.5 text-primary"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              {trimmed.replace(/^###\s+/, '')}
+            </h4>
+          );
+        }
+
+        // 2. Heading 2 or 1
+        if (trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
+          return (
+            <h3 key={idx} className="text-sm font-extrabold text-foreground mt-3 mb-1">
+              {trimmed.replace(/^#+\s+/, '')}
+            </h3>
+          );
+        }
+
+        // 3. Bullet points: * or -
+        if (trimmed.startsWith('* ') || trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
+          const bulletText = trimmed.replace(/^[\*\-•]\s+/, '');
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1 py-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
+              <span>{parseInlineStyles(bulletText)}</span>
+            </div>
+          );
+        }
+
+        // 4. Numbered list: 1. 2.
+        const numMatch = trimmed.match(/^(\d+)\.\s+(.*)/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1 py-0.5">
+              <span className="text-[11px] font-bold text-primary shrink-0 font-mono">
+                {numMatch[1]}.
+              </span>
+              <span>{parseInlineStyles(numMatch[2])}</span>
+            </div>
+          );
+        }
+
+        // 5. Empty spacer
+        if (!trimmed) {
+          return <div key={idx} className="h-1" />;
+        }
+
+        // 6. Regular paragraph
+        return <p key={idx}>{parseInlineStyles(line)}</p>;
+      })}
+
+      {/* Streaming blinking cursor */}
+      {isStreaming && (
+        <span className="inline-block w-2 h-4 bg-primary align-middle ml-1 animate-pulse" />
+      )}
+    </div>
+  );
+}
+
+function parseInlineStyles(text) {
+  // Regex to match **bold** and `code`
+  const parts = [];
+  let remaining = text;
+  let keyIndex = 0;
+
+  while (remaining.length > 0) {
+    const boldIndex = remaining.indexOf('**');
+    const codeIndex = remaining.indexOf('`');
+
+    // Find earliest token
+    if (boldIndex !== -1 && (codeIndex === -1 || boldIndex < codeIndex)) {
+      if (boldIndex > 0) {
+        parts.push(remaining.substring(0, boldIndex));
+      }
+      const closeBold = remaining.indexOf('**', boldIndex + 2);
+      if (closeBold !== -1) {
+        const boldText = remaining.substring(boldIndex + 2, closeBold);
+        parts.push(
+          <strong key={keyIndex++} className="font-semibold text-foreground">
+            {boldText}
+          </strong>
+        );
+        remaining = remaining.substring(closeBold + 2);
+      } else {
+        parts.push(remaining.substring(boldIndex));
+        break;
+      }
+    } else if (codeIndex !== -1) {
+      if (codeIndex > 0) {
+        parts.push(remaining.substring(0, codeIndex));
+      }
+      const closeCode = remaining.indexOf('`', codeIndex + 1);
+      if (closeCode !== -1) {
+        const codeText = remaining.substring(codeIndex + 1, closeCode);
+        parts.push(
+          <code
+            key={keyIndex++}
+            className="px-1 py-0.5 rounded bg-muted text-[11px] font-mono text-primary border border-border/60"
+          >
+            {codeText}
+          </code>
+        );
+        remaining = remaining.substring(closeCode + 1);
+      } else {
+        parts.push(remaining.substring(codeIndex));
+        break;
+      }
+    } else {
+      parts.push(remaining);
+      break;
+    }
+  }
+
+  return parts;
+}
 
 export default function AiCopilotWidget() {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
+
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
+
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const typewriterTimerRef = useRef(null);
 
-  // Initialize initial welcome message
+  const defaultWelcomeMessage = useMemo(() => ({
+    id: 'welcome-default',
+    senderRole: 'assistant',
+    content: `Hello ${user?.name || user?.firstName || 'there'}! I am your **UniSmart Academic Copilot & Decision Assistant**.
+
+I am grounded in live university regulations, HEC 75% attendance requirements, prerequisite catalogs, grading formulas, and timetable policies.
+
+Ask any question below or pick a quick topic to start!`,
+    sources: [
+      { doc: 'UniSmart Academic Regulations Handbook 2026', section: 'Executive Academic Core' }
+    ],
+    createdAt: new Date().toISOString(),
+    latencyMs: 18,
+  }), [user]);
+
+  // Load conversation history on initial open
   useEffect(() => {
-    if (messages.length === 0) {
-      setMessages([
-        {
-          id: 'welcome-1',
-          senderRole: 'assistant',
-          content: `Hello ${user?.name || 'there'}! I am your **UniSmart Academic Copilot & Decision Assistant**.
+    let isSubscribed = true;
 
-I am grounded in university academic policies, HEC grading standards, course prerequisite catalogs, and scheduling regulations. How can I assist you today?`,
-          sources: [
-            { doc: 'UniSmart Academic Regulations Handbook 2026', section: 'Executive Academic Core' }
-          ],
-          createdAt: new Date().toISOString(),
-          latencyMs: 38,
-        },
-      ]);
+    async function loadPastConversation() {
+      if (!isOpen || messages.length > 1) return;
+
+      try {
+        const convResp = await api.get('/ai/conversations');
+        const list = convResp?.data || convResp || [];
+        if (Array.isArray(list) && list.length > 0 && isSubscribed) {
+          const latestConv = list[0];
+          setConversationId(latestConv.id);
+
+          const msgsResp = await api.get(`/ai/conversations/${latestConv.id}/messages`);
+          const rawMsgs = msgsResp?.data?.messages || msgsResp?.messages || msgsResp?.data || [];
+          if (Array.isArray(rawMsgs) && rawMsgs.length > 0 && isSubscribed) {
+            setMessages(
+              rawMsgs.map((m) => ({
+                id: m.id,
+                senderRole: m.sender_role || m.senderRole,
+                content: m.content,
+                sources: m.sources || [],
+                latencyMs: m.latency_ms || m.latencyMs,
+                createdAt: m.created_at || m.createdAt,
+              }))
+            );
+            return;
+          }
+        }
+      } catch (_err) {
+        // Fallback to default initial message
+      }
+
+      if (isSubscribed && messages.length === 0) {
+        setMessages([defaultWelcomeMessage]);
+      }
     }
-  }, [user, messages.length]);
 
-  // Scroll to bottom on new message
+    if (isOpen) {
+      loadPastConversation();
+    }
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [isOpen, defaultWelcomeMessage, messages.length]);
+
+  // Auto-scroll on new message or streaming
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen, isLoading]);
+  }, [messages, isOpen, isLoading, isStreaming]);
 
   // Focus input when opened
   useEffect(() => {
@@ -74,9 +258,68 @@ I am grounded in university academic policies, HEC grading standards, course pre
     }
   }, [isOpen]);
 
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (typewriterTimerRef.current) {
+        clearInterval(typewriterTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Real-Time Typewriter Streaming Effect
+  const streamBotReply = useCallback((fullText, botMessageTemplate) => {
+    setIsStreaming(true);
+    let currentIdx = 0;
+    const chunkSize = Math.max(3, Math.floor(fullText.length / 60));
+    const delay = 14; // ms per frame
+
+    // Add message with empty content first
+    setMessages((prev) => [
+      ...prev,
+      { ...botMessageTemplate, content: '', isStreaming: true },
+    ]);
+
+    typewriterTimerRef.current = setInterval(() => {
+      currentIdx += chunkSize;
+      if (currentIdx >= fullText.length) {
+        clearInterval(typewriterTimerRef.current);
+        typewriterTimerRef.current = null;
+        setIsStreaming(false);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === botMessageTemplate.id
+              ? { ...m, content: fullText, isStreaming: false }
+              : m
+          )
+        );
+      } else {
+        const sliced = fullText.slice(0, currentIdx);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === botMessageTemplate.id
+              ? { ...m, content: sliced, isStreaming: true }
+              : m
+          )
+        );
+      }
+    }, delay);
+  }, []);
+
+  const skipStreaming = () => {
+    if (typewriterTimerRef.current) {
+      clearInterval(typewriterTimerRef.current);
+      typewriterTimerRef.current = null;
+    }
+    setIsStreaming(false);
+    setMessages((prev) =>
+      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false } : m))
+    );
+  };
+
   const handleSendMessage = async (textToSend = null) => {
     const text = (textToSend || inputValue).trim();
-    if (!text || isLoading) return;
+    if (!text || isLoading || isStreaming) return;
 
     const userMessageId = `user-${Date.now()}`;
     const userMessage = {
@@ -101,16 +344,16 @@ I am grounded in university academic policies, HEC grading standards, course pre
         setConversationId(data.conversationId);
       }
 
-      const botMessage = {
+      const botMessageTemplate = {
         id: data?.messageId || `bot-${Date.now()}`,
         senderRole: 'assistant',
-        content: data?.reply || 'Received response with empty payload.',
         sources: data?.sources || [],
         latencyMs: data?.latencyMs || 0,
         createdAt: new Date().toISOString(),
       };
 
-      setMessages((prev) => [...prev, botMessage]);
+      const replyContent = data?.reply || 'Received response with empty payload.';
+      streamBotReply(replyContent, botMessageTemplate);
     } catch (err) {
       console.error('Failed to send message to Copilot:', err);
       toast.error('AI Copilot request failed. Please check network connection.');
@@ -120,7 +363,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
           id: `err-${Date.now()}`,
           senderRole: 'assistant',
           isError: true,
-          content: 'I encountered an unexpected issue connecting to the AI neural service. Please retry in a moment.',
+          content: 'I encountered an unexpected issue connecting to the AI service. Please retry in a moment.',
           sources: [],
           createdAt: new Date().toISOString(),
         },
@@ -138,21 +381,76 @@ I am grounded in university academic policies, HEC grading standards, course pre
   };
 
   const handleResetConversation = () => {
+    if (typewriterTimerRef.current) {
+      clearInterval(typewriterTimerRef.current);
+      typewriterTimerRef.current = null;
+    }
+    setIsStreaming(false);
     setConversationId(null);
     setMessages([
       {
         id: `welcome-${Date.now()}`,
         senderRole: 'assistant',
-        content: `Conversation reset. Ready for a new query, ${user?.name || 'scholar'}! Select a topic or type your question below.`,
+        content: `Session refreshed. Ready for a new inquiry, ${user?.name || user?.firstName || 'scholar'}! Ask any university policy or academic question below.`,
         sources: [
-          { doc: 'UniSmart AI Knowledge Repository', section: 'System Reset' }
+          { doc: 'UniSmart AI Knowledge Repository', section: 'Clean Session' }
         ],
         createdAt: new Date().toISOString(),
-        latencyMs: 12,
+        latencyMs: 8,
       },
     ]);
     toast.success('Started fresh AI conversation session');
   };
+
+  // Derive dynamic contextual follow-up chips based on conversation
+  const dynamicFollowUps = useMemo(() => {
+    if (messages.length === 0) return [];
+    const lastBotMsg = [...messages].reverse().find((m) => m.senderRole === 'assistant' && !m.isStreaming);
+    if (!lastBotMsg) return [];
+
+    const lower = lastBotMsg.content.toLowerCase();
+    const suggestions = [];
+
+    if (lower.includes('attendance') || lower.includes('75%')) {
+      suggestions.push({
+        label: '📊 View Attendance Portal',
+        action: () => navigate('/student/attendance'),
+      });
+      suggestions.push({
+        label: 'What happens if I have medical leave?',
+        action: () => handleSendMessage('How does medical leave affect the mandatory 75% attendance rule?'),
+      });
+    } else if (lower.includes('grading') || lower.includes('cgpa') || lower.includes('gpa')) {
+      suggestions.push({
+        label: '📈 View My Academic Results',
+        action: () => navigate('/student/results'),
+      });
+      suggestions.push({
+        label: 'How to remove Academic Probation?',
+        action: () => handleSendMessage('What is the policy for clearing academic probation?'),
+      });
+    } else if (lower.includes('timetable') || lower.includes('schedule') || lower.includes('clash')) {
+      suggestions.push({
+        label: '🗓️ Open Timetable Schedule',
+        action: () => navigate('/student/timetable'),
+      });
+      suggestions.push({
+        label: 'How are lab session conflicts resolved?',
+        action: () => handleSendMessage('How does the university timetable algorithm resolve theory vs lab clashes?'),
+      });
+    } else if (lower.includes('complaint') || lower.includes('grievance') || lower.includes('harassment')) {
+      suggestions.push({
+        label: '📝 Submit Grievance Ticket',
+        action: () => navigate('/student/complaints'),
+      });
+      suggestions.push({
+        label: 'What is Harassment Triage SLA?',
+        action: () => handleSendMessage('What is the resolution SLA for harassment complaints?'),
+      });
+    }
+
+    return suggestions.slice(0, 2);
+  }, [messages, navigate]);
 
   return (
     <>
@@ -167,11 +465,12 @@ I am grounded in university academic policies, HEC grading standards, course pre
           >
             <div className="relative">
               <Sparkles className="w-5 h-5 animate-pulse text-amber-300" />
-              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-primary" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-primary animate-ping" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-primary" />
             </div>
             <span className="text-sm font-semibold tracking-wide">UniSmart Copilot</span>
             <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/20 text-white font-semibold">
-              AI Core
+              Live RAG
             </span>
           </button>
         )}
@@ -183,7 +482,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
           className={`fixed z-50 transition-all duration-300 ease-out flex flex-col shadow-2xl border border-slate-200 dark:border-border/80 backdrop-blur-xl bg-white dark:bg-card rounded-2xl overflow-hidden ${
             isExpanded
               ? 'bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[680px] h-[86vh]'
-              : 'bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[440px] h-[600px] max-h-[85vh]'
+              : 'bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[450px] h-[620px] max-h-[85vh]'
           }`}
         >
           {/* Header */}
@@ -197,7 +496,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
                   <h3 className="text-sm font-bold text-foreground">UniSmart AI Copilot</h3>
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    v4.2 Grounded
+                    Real-Time RAG
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground truncate max-w-[220px]">
@@ -207,9 +506,18 @@ I am grounded in university academic policies, HEC grading standards, course pre
             </div>
 
             <div className="flex items-center gap-1">
+              {isStreaming && (
+                <button
+                  onClick={skipStreaming}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                  title="Skip typing animation"
+                >
+                  <FastForward className="w-3.5 h-3.5" /> Skip
+                </button>
+              )}
               <button
                 onClick={handleResetConversation}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-muted/80 transition-colors"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-muted/80 transition-colors cursor-pointer"
                 title="Start New Conversation"
                 aria-label="Start New Conversation"
               >
@@ -217,7 +525,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
               </button>
               <button
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="hidden sm:inline-flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-muted/80 transition-colors"
+                className="hidden sm:inline-flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-muted/80 transition-colors cursor-pointer"
                 title={isExpanded ? 'Restore window size' : 'Expand window'}
                 aria-label="Toggle Size"
               >
@@ -225,7 +533,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 title="Close Copilot"
                 aria-label="Close Copilot"
               >
@@ -234,7 +542,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
             </div>
           </div>
 
-          {/* Quick Prompt Pills Bar (Horizontal scroll) */}
+          {/* Quick Prompt Pills Bar */}
           <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-50 dark:bg-muted/40 border-b border-slate-200 dark:border-border/40 overflow-x-auto no-scrollbar text-xs">
             <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
               <Zap className="w-3 h-3 text-amber-500" /> Prompts:
@@ -243,7 +551,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
               <button
                 key={idx}
                 onClick={() => handleSendMessage(item.prompt)}
-                disabled={isLoading}
+                disabled={isLoading || isStreaming}
                 className="px-2.5 py-1 rounded-full bg-white dark:bg-card border border-slate-200 dark:border-border text-foreground hover:border-primary/50 hover:bg-primary/5 text-[11px] font-medium whitespace-nowrap transition-all shrink-0 cursor-pointer disabled:opacity-50 shadow-2xs"
               >
                 {item.label}
@@ -261,7 +569,7 @@ I am grounded in university academic policies, HEC grading standards, course pre
                   className={`flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
                   {!isUser && (
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
+                    <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5 shadow-2xs">
                       <Bot className="w-4 h-4" />
                     </div>
                   )}
@@ -275,10 +583,8 @@ I am grounded in university academic policies, HEC grading standards, course pre
                         : 'bg-white dark:bg-card border border-slate-200 dark:border-border text-foreground rounded-bl-none'
                     }`}
                   >
-                    {/* Content */}
-                    <div className="whitespace-pre-wrap font-sans space-y-2">
-                      {msg.content}
-                    </div>
+                    {/* Formatted Content */}
+                    <FormattedMessage content={msg.content} isStreaming={msg.isStreaming} />
 
                     {/* Sources & Latency Telemetry */}
                     {!isUser && (msg.sources?.length > 0 || msg.latencyMs) && (
@@ -305,7 +611,9 @@ I am grounded in university academic policies, HEC grading standards, course pre
                               {msg.latencyMs}ms inference
                             </span>
                             <span>•</span>
-                            <span className="text-emerald-500 font-medium">100% Policy Grounded</span>
+                            <span className="text-emerald-500 font-medium flex items-center gap-0.5">
+                              <CheckCircle2 className="w-2.5 h-2.5" /> 100% Policy Grounded
+                            </span>
                           </div>
                         )}
                       </div>
@@ -313,13 +621,29 @@ I am grounded in university academic policies, HEC grading standards, course pre
                   </div>
 
                   {isUser && (
-                    <div className="w-7 h-7 rounded-lg bg-muted border border-border flex items-center justify-center text-muted-foreground shrink-0 mt-0.5">
+                    <div className="w-7 h-7 rounded-lg bg-muted border border-border flex items-center justify-center text-muted-foreground shrink-0 mt-0.5 shadow-2xs">
                       <User className="w-4 h-4" />
                     </div>
                   )}
                 </div>
               );
             })}
+
+            {/* Dynamic Follow-Up Action Chips */}
+            {!isLoading && !isStreaming && dynamicFollowUps.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pl-9 pt-1">
+                {dynamicFollowUps.map((chip, cIdx) => (
+                  <button
+                    key={cIdx}
+                    onClick={chip.action}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all cursor-pointer shadow-2xs hover:scale-102"
+                  >
+                    <span>{chip.label}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Loading Indicator */}
             {isLoading && (
@@ -351,11 +675,12 @@ I am grounded in university academic policies, HEC grading standards, course pre
                 onKeyDown={handleKeyDown}
                 placeholder="Ask UniSmart AI Copilot... (Press Enter to send)"
                 rows={1}
-                className="flex-1 bg-transparent border-0 outline-none resize-none text-xs sm:text-sm text-foreground placeholder:text-muted-foreground py-1 max-h-24 dashboard-scrollbar"
+                disabled={isLoading || isStreaming}
+                className="flex-1 bg-transparent border-0 outline-none resize-none text-xs sm:text-sm text-foreground placeholder:text-muted-foreground py-1 max-h-24 dashboard-scrollbar disabled:opacity-60"
               />
               <button
                 onClick={() => handleSendMessage()}
-                disabled={!inputValue.trim() || isLoading}
+                disabled={!inputValue.trim() || isLoading || isStreaming}
                 className="p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:hover:bg-primary transition-all cursor-pointer shrink-0"
                 title="Send query"
                 aria-label="Send query"

@@ -171,12 +171,17 @@ class AiService {
     let latencyMs = 0;
 
     try {
+      const primaryRole = (currentUser.roles && currentUser.roles[0]) ? currentUser.roles[0] : 'student';
+      const userName = `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim();
       const aiResp = await axios.post(
         `${AI_SERVICE_URL}/copilot/chat`,
         {
           message,
           conversation_id: String(convId),
           user_id: currentUser.id,
+          role: primaryRole,
+          user_name: userName,
+          department_id: currentUser.departmentId || null,
         },
         { timeout: 3500 }
       );
