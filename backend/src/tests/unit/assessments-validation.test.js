@@ -1,7 +1,6 @@
 const {
   createAssignmentSchema,
   updateAssignmentSchema,
-  queryAssignmentSchema,
 } = require('../../modules/assessments/assignments/assignments.validation');
 
 const {
@@ -11,15 +10,12 @@ const {
 
 const {
   createQuestionSchema,
-  updateQuestionSchema,
   approveQuestionSchema,
-  queryQuestionSchema,
 } = require('../../modules/assessments/questions/questions.validation');
 
 const {
   createExamSchema,
   updateExamSchema,
-  queryExamSchema,
 } = require('../../modules/exams/exams.validation');
 
 const {

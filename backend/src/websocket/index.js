@@ -99,7 +99,7 @@ const initializeWebSocket = (server) => {
       if (token) {
         await authenticateClient(ws, token);
       }
-    } catch (e) {
+    } catch (_e) {
       logger.debug('No query token parsed from WebSocket connection URL');
     }
 

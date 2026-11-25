@@ -95,7 +95,7 @@ class AnnouncementsService {
       } else {
         broadcast('announcement', result);
       }
-    } catch (wsErr) {
+    } catch (_wsErr) {
       // Safe fallback
     }
 
@@ -119,7 +119,7 @@ class AnnouncementsService {
       }
     }
 
-    const updated = await AnnouncementsRepository.update(id, data);
+    await AnnouncementsRepository.update(id, data);
 
     await AuditService.log({
       userId: currentUser.id,

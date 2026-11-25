@@ -173,7 +173,7 @@ class TimetableService {
       throw new ConflictError(`Scheduling conflict: ${errorMsg}`);
     }
 
-    const updated = await TimetableRepository.updateSlot(id, data);
+    await TimetableRepository.updateSlot(id, data);
 
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,

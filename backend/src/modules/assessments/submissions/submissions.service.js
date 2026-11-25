@@ -169,7 +169,7 @@ class SubmissionsService {
       gradedBy = teacherProfile.id;
     }
 
-    const graded = await SubmissionsRepository.gradeSubmission(id, {
+    await SubmissionsRepository.gradeSubmission(id, {
       marksObtained: gradeData.marksObtained,
       feedback: gradeData.feedback,
       gradedBy,

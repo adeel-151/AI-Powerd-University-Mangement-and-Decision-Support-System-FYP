@@ -231,7 +231,7 @@ class AiService {
       count = 5,
       marksPerMcq = 1,
       language = 'english',
-      assessmentType = 'quiz',
+      _assessmentType = 'quiz',
     },
     currentUser
   ) {

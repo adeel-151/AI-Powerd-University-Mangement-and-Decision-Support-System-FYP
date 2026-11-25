@@ -271,14 +271,14 @@ class AttendanceService {
           }
         }
       }
-    } catch (notifErr) {
+    } catch (_notifErr) {
       // Safe fallback: threshold alert evaluation should not block attendance records return
     }
 
     return savedRecords;
   }
 
-  static async getSessionSheet(sessionId, currentUser) {
+  static async getSessionSheet(sessionId, _currentUser) {
     const sheet = await AttendanceRepository.getSessionSheet(sessionId);
     if (!sheet) {
       throw new NotFoundError(`Attendance session with ID ${sessionId} not found.`);
@@ -286,7 +286,7 @@ class AttendanceService {
     return sheet;
   }
 
-  static async getDailySectionReport(sectionId, date, currentUser) {
+  static async getDailySectionReport(sectionId, date, _currentUser) {
     const section = await SectionsRepository.findById(sectionId);
     if (!section) {
       throw new NotFoundError(`Section with ID ${sectionId} not found.`);

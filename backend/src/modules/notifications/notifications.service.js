@@ -51,7 +51,7 @@ class NotificationsService {
     if (created && created.userId) {
       try {
         sendToUser(created.userId, 'notification', created);
-      } catch (err) {
+      } catch (_err) {
         // Safe fallback: websocket push failure should never block DB transaction
       }
     }

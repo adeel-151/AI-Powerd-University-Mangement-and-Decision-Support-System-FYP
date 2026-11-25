@@ -125,7 +125,11 @@ async function seedNotifications() {
   process.exit(0);
 }
 
-seedNotifications().catch(e => {
-  console.error('Seeding error:', e);
-  process.exit(1);
-});
+if (require.main === module) {
+  seedNotifications().catch(e => {
+    console.error('Seeding error:', e);
+    process.exit(1);
+  });
+}
+
+module.exports = { seedNotifications };

@@ -351,7 +351,7 @@ class ExamsService {
       if (feesData && feesData.summary && feesData.summary.financialClearance) {
         clearance = feesData.summary.financialClearance;
       }
-    } catch (err) {
+    } catch (_err) {
       // fallback if fee data not found
     }
 

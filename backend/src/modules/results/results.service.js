@@ -235,7 +235,7 @@ class ResultsService {
       gradeLetter = calculateGradeLetter(data.marksObtained, existing.totalMarks);
     }
 
-    const updated = await ResultsRepository.update(id, {
+    await ResultsRepository.update(id, {
       marksObtained: data.marksObtained,
       gradeLetter,
       remarks: data.remarks,

@@ -1,4 +1,3 @@
-const { Pool } = require('pg');
 const logger = require('./logger');
 
 const databaseConfig = {

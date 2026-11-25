@@ -107,7 +107,7 @@ class QuestionsService {
       }
     }
 
-    const updated = await QuestionsRepository.update(id, data);
+    await QuestionsRepository.update(id, data);
 
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,
@@ -128,7 +128,7 @@ class QuestionsService {
       throw new NotFoundError(`Question with ID ${id} not found.`);
     }
 
-    const updated = await QuestionsRepository.updateApprovalStatus(id, approvalStatus);
+    await QuestionsRepository.updateApprovalStatus(id, approvalStatus);
 
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,

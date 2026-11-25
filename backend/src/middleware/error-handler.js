@@ -6,7 +6,6 @@ const ERROR_CODES = require('../errors/error-codes');
  * Global Centralized Error Handler Middleware
  * Normalizes all error types into the standard UniSmart AI error envelope
  */
-// eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, _next) => {
   logger.error(`[${req.method}] ${req.originalUrl} - Error: ${err.message}`, {
     requestId: req.id,

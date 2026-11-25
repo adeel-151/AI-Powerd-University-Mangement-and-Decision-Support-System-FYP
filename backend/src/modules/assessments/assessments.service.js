@@ -199,7 +199,7 @@ class AssessmentsService {
             link: '/student/assessments',
           });
         }
-      } catch (notifErr) {
+      } catch (_notifErr) {
         // Safe fallback
       }
     }

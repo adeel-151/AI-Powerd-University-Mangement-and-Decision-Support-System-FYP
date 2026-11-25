@@ -177,7 +177,7 @@ class AssignmentsService {
       }
     }
 
-    const updated = await AssignmentsRepository.update(id, data);
+    await AssignmentsRepository.update(id, data);
 
     await AuditService.log({
       userId: currentUser ? currentUser.id : null,

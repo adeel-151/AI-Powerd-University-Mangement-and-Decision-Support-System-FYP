@@ -1,31 +1,26 @@
 const {
   createStudentSchema,
   updateStudentSchema,
-  queryStudentSchema,
 } = require('../../modules/students/students.validation');
 
 const {
   createTeacherSchema,
   updateTeacherSchema,
-  queryTeacherSchema,
 } = require('../../modules/teachers/teachers.validation');
 
 const {
   createEnrollmentSchema,
   bulkEnrollSchema,
   gradeEnrollmentSchema,
-  queryEnrollmentSchema,
 } = require('../../modules/enrollments/enrollments.validation');
 
 const {
   createAttendanceSessionSchema,
   submitAttendanceRecordsSchema,
-  queryAttendanceSessionSchema,
 } = require('../../modules/attendance/attendance.validation');
 
 const {
   createSlotSchema,
-  updateSlotSchema,
   queryWeeklyScheduleSchema,
 } = require('../../modules/timetable/timetable.validation');
 

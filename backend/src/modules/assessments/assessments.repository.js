@@ -1,4 +1,4 @@
-const { query, withTransaction } = require('../../database/pool');
+const { query } = require('../../database/pool');
 
 class AssessmentsRepository {
   static async listAssessments({

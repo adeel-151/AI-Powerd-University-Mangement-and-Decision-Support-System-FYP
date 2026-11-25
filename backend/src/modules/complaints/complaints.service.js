@@ -171,7 +171,7 @@ class ComplaintsService {
       if (createdComplaint?.departmentId) {
         sendToDepartment(createdComplaint.departmentId, 'complaint_new', createdComplaint);
       }
-    } catch (wsErr) {
+    } catch (_wsErr) {
       // Safe fallback
     }
 
@@ -194,7 +194,7 @@ class ComplaintsService {
       }
     }
 
-    const updated = await ComplaintsRepository.updateStatus(id, {
+    await ComplaintsRepository.updateStatus(id, {
       status: updateData.status,
       assignedTo: updateData.assignedTo !== undefined ? updateData.assignedTo : existing.assignedTo,
       resolutionNotes: updateData.resolutionNotes !== undefined ? updateData.resolutionNotes : existing.resolutionNotes,
@@ -227,7 +227,7 @@ class ComplaintsService {
           link: '/student/complaints',
         });
       }
-    } catch (notifErr) {
+    } catch (_notifErr) {
       // Safe fallback
     }
 

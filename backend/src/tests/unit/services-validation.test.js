@@ -1,22 +1,18 @@
 const {
   createComplaintSchema,
   updateComplaintStatusSchema,
-  queryComplaintSchema,
 } = require('../../modules/complaints/complaints.validation');
 
 const {
   createAnnouncementSchema,
   updateAnnouncementSchema,
-  queryAnnouncementSchema,
 } = require('../../modules/announcements/announcements.validation');
 
 const {
   createNotificationSchema,
-  queryNotificationSchema,
 } = require('../../modules/notifications/notifications.validation');
 
 const {
-  createConversationSchema,
   chatMessageSchema,
   generateQuestionsSchema,
   triageComplaintSchema,
