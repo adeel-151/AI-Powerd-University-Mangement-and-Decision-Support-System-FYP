@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { openAiCopilot } from '../../lib/copilot';
 import {
   CreditCard,
   Landmark,
@@ -149,7 +150,16 @@ export default function StudentFeesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => openAiCopilot('Meri fee dues aur balance status check karo')}
+            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            <span>Check Fees with AI</span>
+          </button>
+
           <button
             onClick={() => refetch()}
             disabled={isFetching}

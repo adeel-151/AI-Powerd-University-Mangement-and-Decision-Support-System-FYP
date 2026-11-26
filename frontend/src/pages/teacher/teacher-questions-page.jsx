@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
+import { openAiCopilot } from '../../lib/copilot';
 import { BrandLogo } from '../../components/common/brand-logo';
 import {
   FileQuestion,
@@ -193,13 +194,28 @@ export default function TeacherQuestionsPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => printElementById('printable-exam-question-paper', 'Official_Examination_Paper')}
-          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer self-start sm:self-auto shadow-xs"
-        >
-          <Printer className="w-3.5 h-3.5" />
-          <span>Print Question Paper</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              const selectedCourse = courses.find(c => String(c.id) === String(aiForm.courseId));
+              const courseLabel = selectedCourse ? selectedCourse.courseCode : 'CS101';
+              openAiCopilot(`Generate 5 MCQs on ${aiForm.topic || 'Data Structures'} for ${courseLabel}`);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            <span>Chat Copilot Generator</span>
+          </button>
+
+          <button
+            onClick={() => printElementById('printable-exam-question-paper', 'Official_Examination_Paper')}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print Question Paper</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs Switcher */}

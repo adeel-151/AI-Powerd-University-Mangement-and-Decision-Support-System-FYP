@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
+import { openAiCopilot } from '../../lib/copilot';
 import { BrandLogo } from '../../components/common/brand-logo';
 import {
   Award,
@@ -577,6 +578,15 @@ export default function TeacherAssessmentsPage() {
 
         {/* Global Quick Actions */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => openAiCopilot('Generate 5 MCQs on Data Structures for CS101')}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer bg-purple-600 hover:bg-purple-700 text-white shadow-xs"
+          >
+            <BrainCircuit className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span>Chat Copilot</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab('generator')}

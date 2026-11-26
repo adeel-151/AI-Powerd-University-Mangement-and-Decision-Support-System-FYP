@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
+import { openAiCopilot } from '../../lib/copilot';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -20,6 +21,7 @@ import {
   X,
   AlertCircle,
   Filter,
+  Sparkles,
 } from 'lucide-react';
 
 export default function StudentAttendancePage() {
@@ -162,14 +164,24 @@ export default function StudentAttendancePage() {
           </p>
         </div>
 
-        {/* Overall Status Badge */}
-        <div
-          className={`px-4 py-3 rounded-2xl border flex items-center gap-3 self-start sm:self-auto ${
-            isOverallEligible
-              ? 'glass-card border-emerald-500/20 bg-emerald-500/5'
-              : 'glass-card border-rose-500/20 bg-rose-500/5'
-          }`}
-        >
+        {/* Actions & Overall Status Badge */}
+        <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => openAiCopilot('Meri attendance summary check karo aur HEC 75% warning status batao')}
+            className="px-4 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+          >
+            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span>Check with AI Advisor</span>
+          </button>
+
+          <div
+            className={`px-4 py-3 rounded-2xl border flex items-center gap-3 ${
+              isOverallEligible
+                ? 'glass-card border-emerald-500/20 bg-emerald-500/5'
+                : 'glass-card border-rose-500/20 bg-rose-500/5'
+            }`}
+          >
           <div
             className={`p-2 rounded-xl ${
               isOverallEligible
@@ -195,6 +207,7 @@ export default function StudentAttendancePage() {
           </div>
         </div>
       </div>
+    </div>
 
       {/* 75% Regulatory Status Notification Banner */}
       <div

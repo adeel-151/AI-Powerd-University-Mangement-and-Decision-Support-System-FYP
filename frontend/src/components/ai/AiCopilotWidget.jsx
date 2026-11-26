@@ -261,6 +261,22 @@ export default function AiCopilotWidget() {
     }
   }, [isOpen]);
 
+  // Global Event Listener to open Copilot from anywhere in the application
+  useEffect(() => {
+    const handleTrigger = (event) => {
+      setIsOpen(true);
+      const prompt = event?.detail?.prompt;
+      if (prompt) {
+        setTimeout(() => {
+          handleSendMessage(prompt);
+        }, 120);
+      }
+    };
+
+    window.addEventListener('unismart:open-copilot', handleTrigger);
+    return () => window.removeEventListener('unismart:open-copilot', handleTrigger);
+  }, [conversationId, isLoading]);
+
   const handleSendMessage = async (textToSend = null) => {
     const text = (textToSend || inputValue).trim();
     if (!text || isLoading) return;
