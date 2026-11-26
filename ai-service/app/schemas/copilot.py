@@ -12,6 +12,8 @@ class CopilotChatRequest(BaseModel):
     role: Optional[str] = Field("student", description="Role of the user (student, teacher, admin)")
     user_name: Optional[str] = Field(None, description="Display name of user")
     department_id: Optional[int] = Field(None, description="Department ID if applicable")
+    tool_invoked: Optional[str] = Field(None, description="Name of backend internal tool invoked")
+    context_data: Optional[Dict[str, Any]] = Field(None, description="Structured verified data from backend database")
 
 
 class KnowledgeSource(BaseModel):

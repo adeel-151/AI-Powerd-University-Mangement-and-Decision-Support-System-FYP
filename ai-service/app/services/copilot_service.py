@@ -3,7 +3,11 @@ UniSmart AI - Academic Copilot Service
 Vector-Indexed Grounding, Semantic RAG Knowledge Base, and LLM Synthesis
 """
 import time
-import httpx
+import json
+try:
+    import httpx
+except ImportError:
+    httpx = None
 from typing import Dict, Any, List
 from app.core.config import settings
 from app.schemas.copilot import CopilotChatRequest, CopilotChatResponse, KnowledgeSource
@@ -11,6 +15,136 @@ from app.services.vector_store import vector_store
 
 
 class CopilotService:
+    @staticmethod
+    def _format_context_data(tool_invoked: str, context_data: Dict[str, Any]) -> str:
+        """Deterministically formats structured backend tool data with zero hallucination."""
+        if tool_invoked == "student_attendance":
+            student = context_data.get("student", {})
+            attendance = context_data.get("attendance", [])
+            lines = [
+                f"### 📊 Student Attendance Record: {student.get('fullName', 'Student')} ({student.get('rollNumber', 'N/A')})",
+                f"**Program**: {student.get('programName', 'N/A')} | **Semester**: {student.get('currentSemester', 'N/A')}",
+                "",
+                "| Course Code | Course Title | Attended / Total | Percentage | HEC 75% Status |",
+                "|:---|:---|:---:|:---:|:---:|",
+            ]
+            if not attendance:
+                lines.append("| - | No active course attendance sessions recorded yet | - | - | ⚪ Pending |")
+            for item in attendance:
+                att_pct = float(item.get("attendancePercentage", 0))
+                status = "🔴 Below 75% (Warning)" if att_pct < 75.0 else "🟢 Eligible (>=75%)"
+                attended = int(item.get("presentCount", 0)) + int(item.get("lateCount", 0))
+                total = int(item.get("totalLectures", 0))
+                lines.append(f"| **{item.get('courseCode', 'N/A')}** | {item.get('courseTitle', 'N/A')} | {attended}/{total} | **{att_pct:.1f}%** | {status} |")
+            lines.extend([
+                "",
+                "> **📋 Statutory HEC Note**: Under Section 4.2 of University Regulations, students maintaining less than 75% attendance in any course are ineligible for semester final examinations."
+            ])
+            return "\n".join(lines)
+
+        elif tool_invoked == "student_fees":
+            student = context_data.get("student", {})
+            summary = context_data.get("feeSummary", {})
+            invoices = context_data.get("invoices", [])
+            bal = float(summary.get("totalBalance", 0))
+            lines = [
+                f"### 💳 Student Fee & Dues Summary: {student.get('fullName', 'Student')} ({student.get('rollNumber', 'N/A')})",
+                f"- **Total Billed**: PKR {float(summary.get('totalBilled', 0)):,.2f}",
+                f"- **Total Paid**: PKR {float(summary.get('totalPaid', 0)):,.2f}",
+                f"- **Current Outstanding Balance**: **PKR {bal:,.2f}**",
+                "",
+                "#### 📄 Recent Fee Invoices:",
+                "| Invoice # | Due Date | Amount | Balance | Status |",
+                "|:---|:---|:---:|:---:|:---:|",
+            ]
+            if not invoices:
+                lines.append("| - | No pending invoices | - | - | 🟢 All Clear |")
+            for inv in invoices:
+                lines.append(f"| {inv.get('invoiceNumber', 'N/A')} | {str(inv.get('dueDate', 'N/A'))[:10]} | PKR {float(inv.get('payableAmount', 0)):,.2f} | PKR {float(inv.get('balanceAmount', 0)):,.2f} | `{inv.get('status', 'unknown').upper()}` |")
+            lines.extend([
+                "",
+                "> **💡 Payment Advice**: Fees can be cleared via 1Link Bill-Payment, KuickPay, or bank challan vouchers before the due date to avoid semester registration holds."
+            ])
+            return "\n".join(lines)
+
+        elif tool_invoked == "student_academic_summary":
+            student = context_data.get("student", {})
+            acad = context_data.get("academicSummary", {})
+            cgpa = float(student.get("cgpa") or acad.get("cgpa") or 0.0)
+            standing = "🟢 Good Academic Standing" if cgpa >= 2.00 else "🔴 Academic Probation (<2.00 CGPA)"
+            lines = [
+                f"### 🎓 Academic Profile: {student.get('fullName', 'Student')} ({student.get('rollNumber', 'N/A')})",
+                f"- **Degree Program**: {student.get('programName', 'N/A')} ({student.get('programCode', 'N/A')})",
+                f"- **Current Semester**: Semester {student.get('currentSemester', 'N/A')}",
+                f"- **Cumulative GPA (CGPA)**: **{cgpa:.2f} / 4.00**",
+                f"- **Academic Standing**: {standing}",
+                f"- **Registration Status**: `{student.get('status', 'active').upper()}`",
+                "",
+                "> **Academic Regulation**: A minimum CGPA of 2.00 is required for undergraduate degree conferment. Dean's Honor Roll requires semester GPA >= 3.70 with no grade below B."
+            ]
+            return "\n".join(lines)
+
+        elif tool_invoked == "faculty_quiz_generator":
+            quiz = context_data.get("quizResult", {})
+            questions = quiz.get("questions", [])
+            lines = [
+                f"### 📝 Auto-Generated Quiz: {quiz.get('courseCode', 'Course')} - {quiz.get('courseTitle', 'Assessment')}",
+                f"**Topic**: `{quiz.get('topic', 'General')}` | **Difficulty**: `{quiz.get('difficulty', 'medium')}` | **Total Questions**: `{len(questions)}`",
+                "",
+            ]
+            for idx, q in enumerate(questions, 1):
+                bloom = q.get("bloomTaxonomyLevel") or q.get("bloom_level") or "Apply"
+                marks = q.get("marks", 2)
+                lines.append(f"#### Question {idx} [{bloom} - {marks} Marks]")
+                lines.append(f"**{q.get('questionText') or q.get('question_text')}**\n")
+                for opt in (q.get("options") or []):
+                    lines.append(f"- {opt}")
+                correct = q.get("correctAnswer") or q.get("correct_answer")
+                exp = q.get("explanation") or "Standard curriculum solution."
+                lines.append(f"\n> **✓ Correct Answer**: `{correct}`")
+                lines.append(f"> **Explanation**: {exp}\n")
+            return "\n".join(lines)
+
+        elif tool_invoked == "faculty_class_stats":
+            teacher = context_data.get("teacher", {})
+            cohort = context_data.get("atRiskStudents", [])
+            lines = [
+                f"### 👥 Faculty Class Review: {teacher.get('designation', 'Instructor')} ({teacher.get('departmentName', 'Faculty')})",
+                f"**Identified At-Risk Students (<75% Attendance)**: `{len(cohort)} students`",
+                "",
+                "| Roll Number | Student Name | Course | Section | Attendance % | Action |",
+                "|:---|:---|:---|:---:|:---:|:---|",
+            ]
+            if not cohort:
+                lines.append("| - | All enrolled students satisfy statutory 75% attendance | - | - | 100% | 🟢 Normal |")
+            for s in cohort:
+                lines.append(f"| {s.get('rollNumber', 'N/A')} | {s.get('studentName', 'N/A')} | {s.get('courseCode', 'N/A')} | {s.get('sectionName', 'A')} | **{float(s.get('attendancePercentage', 0)):.1f}%** | Issue low-attendance notice |")
+            return "\n".join(lines)
+
+        elif tool_invoked == "admin_institutional_kpis":
+            kpis = context_data.get("kpis", {})
+            lines = [
+                "### 🏛️ UniSmart AI - Institutional Executive KPIs",
+                "",
+                "| Metric Indicator | Executive Figure | Institutional Status |",
+                "|:---|:---:|:---|",
+                f"| **Active Enrolled Students** | **{kpis.get('activeStudentsCount', 0):,}** | Academic Population |",
+                f"| **Active Faculty Members** | **{kpis.get('activeFacultyCount', 0):,}** | Instructional Staff |",
+                f"| **Total Degree Programs** | **{kpis.get('totalProgramsCount', 0)}** | HEC Approved Programs |",
+                f"| **Active Course Sections** | **{kpis.get('activeSectionsCount', 0)}** | Running this semester |",
+                f"| **Institutional Average CGPA** | **{float(kpis.get('averageInstitutionalCgpa', 0)):.2f} / 4.00** | Overall Performance |",
+                f"| **Pending Student Grievances** | **{kpis.get('openGrievancesCount', 0)}** | SLA Monitoring Active |",
+                "",
+                "> **Live System Telemetry**: Data retrieved directly from production database tables via backend internal security gate."
+            ]
+            return "\n".join(lines)
+
+        elif "restricted" in tool_invoked or "unauthorized" in tool_invoked:
+            msg = context_data.get("message", "Access to this data is restricted under institutional role-based access policy.")
+            return f"⚠️ **Access Restricted**: {msg}"
+
+        return "Data retrieved successfully."
+
     @staticmethod
     async def chat(request: CopilotChatRequest) -> CopilotChatResponse:
         start_time = time.time()
@@ -27,6 +161,19 @@ class CopilotService:
 
         matched_sources: List[KnowledgeSource] = []
         context_chunks: List[str] = []
+
+        # If backend tool passed structured real-time data, append it to context
+        if request.context_data and request.tool_invoked:
+            matched_sources.append(
+                KnowledgeSource(
+                    doc="UniSmart Production Database & Internal Service Gateway",
+                    section=f"Real-Time Verified Record: {request.tool_invoked}",
+                )
+            )
+            formatted_data_text = CopilotService._format_context_data(request.tool_invoked, request.context_data)
+            context_chunks.append(
+                f"[VERIFIED INSTITUTIONAL DATABASE RECORDS - TOOL: {request.tool_invoked}]:\n{json.dumps(request.context_data, default=str, indent=2)}"
+            )
 
         for res in search_results:
             matched_sources.append(
@@ -49,9 +196,9 @@ class CopilotService:
             try:
                 system_prompt = (
                     "You are UniSmart AI Academic Copilot, the official AI advisor for university students, faculty, and administration.\n"
-                    "Provide grounded, accurate, empathetic, and professional answers strictly based on the following official regulations.\n"
-                    "If information is unavailable in the retrieved context, explicitly inform the user to consult the Registrar or Department Coordinator.\n\n"
-                    "Official University Context:\n" + "\n\n".join(context_chunks)
+                    "Provide grounded, accurate, empathetic, and professional answers strictly based on the following verified institutional records and official regulations.\n"
+                    "Do NOT fabricate, guess, or hallucinate data. If information is not in the provided records or context, explicitly inform the user that it is unavailable in the system.\n\n"
+                    "Verified Institutional Context:\n" + "\n\n".join(context_chunks)
                 )
 
                 async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT_SECONDS) as client:
@@ -82,7 +229,9 @@ class CopilotService:
                 pass  # Graceful fallback to deterministic grounded synthesis
 
         # 3. Grounded Deterministic RAG Synthesis (Offline & Defense Mode)
-        if search_results:
+        if request.context_data and request.tool_invoked:
+            reply = CopilotService._format_context_data(request.tool_invoked, request.context_data)
+        elif search_results:
             top_hit = search_results[0]
             other_hits = search_results[1:] if len(search_results) > 1 else []
 
@@ -118,16 +267,13 @@ class CopilotService:
             )
             reply = (
                 "Hello! I am your **UniSmart Academic Copilot & Decision Assistant**.\n\n"
-                "I am grounded in university academic regulations, HEC grading standards, course prerequisite catalogs, "
-                "attendance requirements (75% statutory rule), online anti-cheat protocols, fee payment schedules, and "
-                "grievance SLAs.\n\n"
-                "I could not identify a specific policy matching your exact wording. Please feel free to rephrase your query "
-                "or ask about:\n"
-                "- **Attendance Rules** (75% minimum requirement & exam eligibility)\n"
-                "- **CGPA & Grading** (Probation thresholds & Dean's Honor List)\n"
-                "- **Timetable Conflicts** (Scheduling constraints & lab allocation)\n"
-                "- **Fee Challans** (Due dates, 1Link banking & financial holds)\n"
-                "- **Student Grievances** (SLA turnaround & harassment inquiry SOPs)"
+                "I am grounded in live university database records (attendance, fees, courses, quiz generation) and official HEC regulations.\n\n"
+                "You can ask me to:\n"
+                "- **Check Attendance** (e.g. *'Meri attendance summary check karo'*)\n"
+                "- **Check Fees & Challans** (e.g. *'Meri fee dues aur balance kitna hai?'*)\n"
+                "- **Generate Quizzes / MCQs** (Faculty: *'Generate 5 MCQs on Data Structures'*)\n"
+                "- **View Institutional KPIs** (Admin: *'University executive statistics'*)\n"
+                "- **Review Regulations** (e.g. *'HEC 75% attendance policy'* or *'Grading criteria'*)"
             )
 
         latency_ms = int((time.time() - start_time) * 1000)

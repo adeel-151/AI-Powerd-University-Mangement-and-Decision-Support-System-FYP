@@ -10,46 +10,144 @@ import {
   BookOpen,
   User,
   ArrowRight,
+  GraduationCap,
+  FileQuestion,
+  BarChart3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-const STARTER_PROMPTS = [
-  'What is the HEC 75% attendance rule?',
-  'How is semester GPA and CGPA calculated?',
-  'How do I submit an official student grievance?',
-  'What are the criteria for Dean\'s Honor List?',
-];
+const ROLE_PROMPTS = {
+  student: [
+    { label: '📊 Meri Attendance Summary', prompt: 'Meri attendance summary check karo' },
+    { label: '💳 Meri Fee Dues & Balance', prompt: 'Meri fee dues aur balance status check karo' },
+    { label: '🎓 Mera Academic Standing & CGPA', prompt: 'Mera academic standing aur CGPA status batao' },
+    { label: '📖 HEC 75% Attendance Rule', prompt: 'What is the HEC 75% attendance rule?' },
+  ],
+  teacher: [
+    { label: '📝 Auto Quiz (5 MCQs on Data Structures)', prompt: 'Generate 5 MCQs on Data Structures for CS101' },
+    { label: '👥 Class Attendance & At-Risk Students', prompt: 'Meri classes ka attendance at-risk cohort overview batao' },
+    { label: '🎯 Auto Quiz (Recursion & Algorithms)', prompt: 'Generate 3 MCQs on Recursion and Algorithmic Complexity' },
+    { label: '📖 Bloom\'s Revised Taxonomy Guidelines', prompt: 'What are Bloom\'s Taxonomy levels for university assessments?' },
+  ],
+  admin: [
+    { label: '📈 Executive University KPIs', prompt: 'Show university executive stats and KPIs overview' },
+    { label: '⚠️ At-Risk Students Cohort (<75%)', prompt: 'Show institutional low attendance at-risk cohort' },
+    { label: '🏛️ Institutional Grievances & CGPA', prompt: 'What are the open grievances count and institutional average CGPA?' },
+    { label: '📖 University Grading & Exam Policies', prompt: 'What is the university grading scale and dismissal policy?' },
+  ],
+};
 
 function MessageBubble({ msg }) {
   const isUser = msg.senderRole === 'user';
   const [showSources, setShowSources] = useState(false);
 
-  // Helper to format simple markdown-like text
+  // Helper to format markdown text, tables, quotes, and bullet points
   const renderFormattedText = (text) => {
     if (!text) return null;
     const lines = text.split('\n');
-    return lines.map((line, idx) => {
+    const elements = [];
+    let tableBuffer = [];
+    let inTable = false;
+
+    const flushTable = (key) => {
+      if (tableBuffer.length < 2) {
+        tableBuffer.forEach((tblLine, idx) => {
+          elements.push(<p key={`${key}-fallback-${idx}`} className="text-slate-800">{tblLine}</p>);
+        });
+        tableBuffer = [];
+        return;
+      }
+
+      // Parse markdown table
+      const headerLine = tableBuffer[0];
+      const dataLines = tableBuffer.slice(2); // Skip separator row
+      const headers = headerLine.split('|').map(c => c.trim()).filter(Boolean);
+
+      elements.push(
+        <div key={`${key}-table`} className="overflow-x-auto my-2 rounded-lg border border-slate-200 bg-white shadow-xs">
+          <table className="w-full text-left text-[11px] sm:text-xs">
+            <thead className="bg-slate-100 border-b border-slate-200 text-slate-800 font-semibold">
+              <tr>
+                {headers.map((h, hIdx) => (
+                  <th key={hIdx} className="px-2.5 py-1.5 whitespace-nowrap">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {dataLines.map((rowLine, rIdx) => {
+                const cells = rowLine.split('|').map(c => c.trim()).filter(Boolean);
+                return (
+                  <tr key={rIdx} className="hover:bg-slate-50 transition-colors">
+                    {cells.map((cell, cIdx) => (
+                      <td key={cIdx} className="px-2.5 py-1.5 whitespace-normal">
+                        {cell.startsWith('**') && cell.endsWith('**') ? (
+                          <strong className="text-slate-900 font-semibold">{cell.replace(/\*\*/g, '')}</strong>
+                        ) : cell.startsWith('`') && cell.endsWith('`') ? (
+                          <code className="px-1 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[10px]">{cell.replace(/`/g, '')}</code>
+                        ) : (
+                          cell
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      );
+      tableBuffer = [];
+    };
+
+    lines.forEach((line, idx) => {
       const trimmed = line.trim();
+
+      if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+        inTable = true;
+        tableBuffer.push(trimmed);
+        return;
+      } else if (inTable) {
+        flushTable(`flush-${idx}`);
+        inTable = false;
+      }
+
       if (trimmed.startsWith('### ')) {
-        return (
+        elements.push(
           <h4 key={idx} className="font-bold text-slate-900 mt-2 mb-1 text-sm text-primary">
             {trimmed.replace(/^###\s+/, '')}
           </h4>
         );
-      }
-      if (trimmed.startsWith('* ') || trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
-        return (
+      } else if (trimmed.startsWith('#### ')) {
+        elements.push(
+          <h5 key={idx} className="font-semibold text-slate-800 mt-1.5 mb-0.5 text-xs text-slate-900">
+            {trimmed.replace(/^####\s+/, '')}
+          </h5>
+        );
+      } else if (trimmed.startsWith('> ')) {
+        elements.push(
+          <div key={idx} className="my-1.5 p-2 rounded-lg bg-primary/5 border-l-2 border-primary text-[11px] sm:text-xs text-slate-700 font-medium">
+            {trimmed.replace(/^>\s+/, '')}
+          </div>
+        );
+      } else if (trimmed.startsWith('* ') || trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
+        elements.push(
           <div key={idx} className="flex items-start gap-2 pl-1 py-0.5 text-slate-800">
             <span className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
             <span>{trimmed.replace(/^[\*\-•]\s+/, '')}</span>
           </div>
         );
+      } else if (!trimmed) {
+        elements.push(<div key={idx} className="h-1.5" />);
+      } else {
+        elements.push(<p key={idx} className="text-slate-800">{trimmed}</p>);
       }
-      if (!trimmed) {
-        return <div key={idx} className="h-1.5" />;
-      }
-      return <p key={idx} className="text-slate-800">{trimmed}</p>;
     });
+
+    if (inTable && tableBuffer.length > 0) {
+      flushTable('flush-final');
+    }
+
+    return elements;
   };
 
   return (
@@ -61,7 +159,7 @@ function MessageBubble({ msg }) {
       )}
 
       <div
-        className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-xs ${
+        className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-xs ${
           isUser
             ? 'bg-primary text-white rounded-br-none ml-6'
             : msg.isError
@@ -79,7 +177,7 @@ function MessageBubble({ msg }) {
               className="flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
             >
               <BookOpen className="w-3 h-3" />
-              <span>{showSources ? 'Hide references' : `${msg.sources.length} policy reference(s)`}</span>
+              <span>{showSources ? 'Hide references' : `${msg.sources.length} policy / database reference(s)`}</span>
             </button>
 
             {showSources && (
@@ -117,21 +215,35 @@ export default function AiCopilotWidget() {
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Initialize friendly greeting
-  const welcomeMessage = {
-    id: 'welcome',
-    senderRole: 'assistant',
-    content: `Hello ${user?.firstName || user?.name || 'there'}! 👋
+  // Determine user primary role
+  const userRoles = Array.isArray(user?.roles) ? user.roles.map(r => r.toLowerCase()) : [user?.role?.toLowerCase() || 'student'];
+  const isTeacher = userRoles.includes('teacher') || userRoles.includes('faculty') || userRoles.includes('instructor');
+  const isAdmin = userRoles.includes('admin') || userRoles.includes('super_admin') || userRoles.includes('dean') || userRoles.includes('director') || userRoles.includes('hod');
+  const roleCategory = isAdmin ? 'admin' : (isTeacher ? 'teacher' : 'student');
+  const rolePrompts = ROLE_PROMPTS[roleCategory] || ROLE_PROMPTS.student;
 
-I am your **UniSmart Academic Assistant**. I can answer questions about attendance rules, exam eligibility, grading, and campus policies.
-
-How can I help you today?`,
-    sources: [],
+  // Initialize friendly greeting customized to role
+  const getGreeting = () => {
+    const name = user?.firstName || user?.name || 'Scholar';
+    if (isAdmin) {
+      return `Hello Administrator ${name}! 🏛️\n\nI am your **Executive Decision & Institutional Copilot**.\nI can fetch real-time university KPIs, attendance at-risk cohorts, grievance metrics, or official policy regulations.\n\nHow may I assist your administration today?`;
+    }
+    if (isTeacher) {
+      return `Hello Professor ${name}! 👨‍🏫\n\nI am your **Academic Assessment & Teaching Copilot**.\nI can auto-generate course quizzes (Bloom's Revised Taxonomy MCQs), review low-attendance students in your classes, or clarify course policies.\n\nWhat would you like to prepare today?`;
+    }
+    return `Hello ${name}! 👋\n\nI am your **UniSmart Academic Copilot**.\nI can check your personal course attendance, fee dues and invoices, academic standing (CGPA), or explain university regulations.\n\nHow can I help you today?`;
   };
 
   useEffect(() => {
     if (messages.length === 0) {
-      setMessages([welcomeMessage]);
+      setMessages([
+        {
+          id: 'welcome',
+          senderRole: 'assistant',
+          content: getGreeting(),
+          sources: [],
+        },
+      ]);
     }
   }, [user]);
 
@@ -184,7 +296,6 @@ How can I help you today?`,
       setMessages((prev) => [...prev, botMsg]);
     } catch (err) {
       console.error('Chatbot error:', err);
-      // Reset invalid conversationId so next question starts clean
       setConversationId(null);
       setMessages((prev) => [
         ...prev,
@@ -214,7 +325,7 @@ How can I help you today?`,
       {
         id: `welcome-${Date.now()}`,
         senderRole: 'assistant',
-        content: `Chat cleared! Ready for a new question, ${user?.firstName || 'scholar'}!`,
+        content: `Chat cleared! Ready for your next query.`,
         sources: [],
       },
     ]);
@@ -232,25 +343,30 @@ How can I help you today?`,
             aria-label="Open AI Assistant"
           >
             <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
-            <span className="text-sm font-semibold">AI Assistant</span>
+            <span className="text-sm font-semibold">AI Copilot</span>
           </button>
         )}
       </div>
 
-      {/* Chat Window: 100% Solid White and Slate-900 (Matching the rest of the application) */}
+      {/* Chat Window: Solid White & Slate (Consistent with standard app modals) */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[420px] h-[580px] max-h-[85vh] z-50 flex flex-col shadow-2xl border border-slate-200 bg-white rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-slate-900">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[460px] h-[600px] max-h-[88vh] z-50 flex flex-col shadow-2xl border border-slate-200 bg-white rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-slate-900">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 bg-slate-50 border-b border-slate-200">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center shadow-xs">
-                <Bot className="w-4 h-4" />
+                {isAdmin ? <BarChart3 className="w-4 h-4" /> : (isTeacher ? <FileQuestion className="w-4 h-4" /> : <GraduationCap className="w-4 h-4" />)}
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">UniSmart Assistant</h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">UniSmart Copilot</h3>
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-primary/10 text-primary border border-primary/20">
+                    {roleCategory}
+                  </span>
+                </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Online & Ready</span>
+                  <span>RAG & DB Connected</span>
                 </div>
               </div>
             </div>
@@ -281,20 +397,20 @@ How can I help you today?`,
               <MessageBubble key={msg.id} msg={msg} />
             ))}
 
-            {/* Starter Questions (shown if chat is fresh) */}
+            {/* Role-Specific Starter Questions */}
             {messages.length === 1 && !isLoading && (
               <div className="pt-2 space-y-1.5">
                 <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-1">
-                  Suggested Questions:
+                  Role Quick Actions:
                 </p>
                 <div className="grid grid-cols-1 gap-1.5">
-                  {STARTER_PROMPTS.map((prompt, idx) => (
+                  {rolePrompts.map((item, idx) => (
                     <button
                       key={idx}
-                      onClick={() => handleSendMessage(prompt)}
+                      onClick={() => handleSendMessage(item.prompt)}
                       className="text-left text-xs px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-primary/60 hover:bg-primary/5 hover:text-primary transition-all text-slate-700 font-medium flex items-center justify-between group cursor-pointer shadow-xs"
                     >
-                      <span>{prompt}</span>
+                      <span>{item.label}</span>
                       <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-primary transition-colors shrink-0" />
                     </button>
                   ))}
@@ -312,7 +428,7 @@ How can I help you today?`,
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
-                  <span className="text-xs text-slate-500 font-medium ml-1.5">Finding answer...</span>
+                  <span className="text-xs text-slate-500 font-medium ml-1.5">Retrieving grounded records...</span>
                 </div>
               </div>
             )}
@@ -329,7 +445,13 @@ How can I help you today?`,
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask a question..."
+                placeholder={
+                  isAdmin
+                    ? "Ask for KPIs, department stats, or policies..."
+                    : isTeacher
+                    ? "Ask to generate a quiz, check class attendance..."
+                    : "Ask for your attendance, fees, CGPA, or rules..."
+                }
                 className="flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 py-1 font-medium"
               />
               <button
