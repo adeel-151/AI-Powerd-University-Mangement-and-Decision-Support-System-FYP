@@ -429,7 +429,7 @@ export default function StudentDashboard() {
       {/* ================================================================= */}
       {/* SECTION 1: CLEAN STUDENT IDENTITY & WELCOME BANNER                */}
       {/* ================================================================= */}
-      <div className="bento-card p-6 sm:p-7 bg-card/90 backdrop-blur-md relative overflow-hidden">
+      <div className="bento-card p-6 sm:p-7 relative overflow-hidden">
         {/* Subtle accent glow */}
         <div className="absolute top-0 right-0 w-80 h-40 bg-gradient-to-l from-primary/15 via-[#16345C]/10 to-transparent pointer-events-none rounded-full blur-2xl" />
 
@@ -478,7 +478,7 @@ export default function StudentDashboard() {
             <button
               onClick={handleRefreshAll}
               disabled={isRefetchingStudent}
-              className="px-4 py-2.5 rounded-xl bg-card border border-border hover:border-primary/40 hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+              className="btn-secondary"
               title="Sync live attendance, courses, and schedules"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefetchingStudent ? 'animate-spin text-primary' : ''}`} />
@@ -492,7 +492,7 @@ export default function StudentDashboard() {
       {/* SECTION 2: OFFICIAL STUDENT CREDENTIALS & DOCUMENTS HUB          */}
       {/* (Dedicated, prominent placement for ID Card, Admit Card, Challan) */}
       {/* ================================================================= */}
-      <div className="bento-card p-6 sm:p-7 bg-card/90 backdrop-blur-md space-y-5">
+      <div className="bento-card p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border/80">
           <div>
             <div className="flex items-center gap-2.5">
@@ -1133,8 +1133,9 @@ export default function StudentDashboard() {
             <button
               type="button"
               onClick={() => openAiCopilot('Meri attendance summary, fee status, aur CGPA academic standing ka review batao')}
-              className="px-4 py-2.5 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 flex items-center gap-2 shrink-0 transition-all cursor-pointer self-start sm:self-auto"
+              className="btn-ai"
             >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
               <span>Ask AI Copilot</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -1145,7 +1146,7 @@ export default function StudentDashboard() {
       {/* ================================================================= */}
       {/* SECTION 4: CLASSROOM TIMETABLE & LECTURE SCHEDULE (Compact Gateway) */}
       {/* ================================================================= */}
-      <div className="bento-card p-5 sm:p-6 bg-card/80 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <Clock className="w-6 h-6" />
@@ -1167,7 +1168,7 @@ export default function StudentDashboard() {
 
         <button
           onClick={() => navigate('/student/timetable')}
-          className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 shrink-0 transition-all cursor-pointer self-start sm:self-auto"
+          className="btn-primary"
         >
           <span>Open Full Timetable ({timetableSlots.length} Slots)</span>
           <ArrowRight className="w-3.5 h-3.5" />

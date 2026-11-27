@@ -435,7 +435,7 @@ export default function TeacherDashboard() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleSyncAll}
-            className="px-3 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="btn-secondary"
           >
             <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Sync Telemetry</span>
@@ -443,7 +443,7 @@ export default function TeacherDashboard() {
 
           <button
             onClick={() => setIsAiModalOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-indigo-700 hover:from-teal-500 hover:to-indigo-600 text-white text-xs font-semibold shadow-md shadow-teal-500/20 hover:scale-[1.02] active:scale-[0.98] flex items-center gap-1.5 transition-all cursor-pointer"
+            className="btn-ai"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
             <span>⚡ AI Quiz Generator</span>
@@ -452,7 +452,7 @@ export default function TeacherDashboard() {
       </div>
 
       {/* Faculty Quick Command Deck */}
-      <div className="bento-card p-4 bg-card/60 backdrop-blur-md">
+      <div className="bento-card p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-primary" />

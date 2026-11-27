@@ -180,7 +180,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   return (
     <div className="h-screen max-h-screen overflow-hidden bg-background flex flex-col lg:flex-row text-foreground">
       {/* Mobile Header */}
-      <header className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-50">
+      <header className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-border bg-card/95 backdrop-blur-xl sticky top-0 z-50 shadow-xs">
         <NavLink to={`/${portalType}`} className="flex items-center gap-2">
           <BrandLogo
             theme={theme === 'dark' ? 'dark' : 'light'}
@@ -287,7 +287,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         </nav>
 
         {/* User Card & Logout Footer (Fixed/Pinned at bottom) */}
-        <div className={`shrink-0 border-t border-border/60 space-y-2 overflow-x-hidden bg-card/50 ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
+        <div className={`shrink-0 border-t border-border/60 space-y-2 overflow-x-hidden bg-card ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
           <NavLink
             to={`/${portalType}/profile`}
             className={`flex items-center rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer group overflow-hidden ${
@@ -340,7 +340,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       {/* Main Content Area - Independently Scrollable */}
       <div className="flex-1 flex flex-col min-w-0 h-full lg:h-screen lg:max-h-screen overflow-hidden">
         {/* Desktop Top Header Bar (Fixed / Pinned) */}
-        <header className="shrink-0 hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-30">
+        <header className="shrink-0 hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card/95 backdrop-blur-xl sticky top-0 z-30 shadow-xs">
           <div className="flex items-center gap-3">
             <button
               onClick={toggleSidebar}

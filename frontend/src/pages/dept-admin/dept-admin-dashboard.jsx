@@ -338,7 +338,7 @@ export default function DeptAdminDashboard() {
           <button
             onClick={handleSyncAll}
             disabled={isFetching}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+            className="btn-secondary"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-primary ${isFetching ? 'animate-spin' : ''}`} />
             <span>{isFetching ? 'Syncing...' : 'Sync Telemetry'}</span>
@@ -346,7 +346,7 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/sections')}
-            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Manage Sections</span>
@@ -355,7 +355,7 @@ export default function DeptAdminDashboard() {
       </div>
 
       {/* 2. Executive Quick Command Deck (Super Admin Style) */}
-      <div className="bento-card p-4 bg-card/60 backdrop-blur-md">
+      <div className="bento-card p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-primary" />
