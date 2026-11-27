@@ -41,6 +41,32 @@ function MessageBubble({ msg }) {
   const isUser = msg.senderRole === 'user';
   const [showSources, setShowSources] = useState(false);
 
+  // Helper to parse inline markdown (**bold** and `code`)
+  const renderInline = (str) => {
+    if (!str) return null;
+    const parts = str.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    return parts.map((part, pIdx) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return (
+          <strong key={pIdx} className="font-semibold text-foreground">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (part.startsWith('`') && part.endsWith('`')) {
+        return (
+          <code
+            key={pIdx}
+            className="px-1 py-0.5 rounded bg-muted text-foreground font-mono text-[10px] border border-border/50"
+          >
+            {part.slice(1, -1)}
+          </code>
+        );
+      }
+      return part;
+    });
+  };
+
   // Helper to format markdown text, tables, quotes, and bullet points
   const renderFormattedText = (text) => {
     if (!text) return null;
@@ -52,7 +78,11 @@ function MessageBubble({ msg }) {
     const flushTable = (key) => {
       if (tableBuffer.length < 2) {
         tableBuffer.forEach((tblLine, idx) => {
-          elements.push(<p key={`${key}-fallback-${idx}`} className="text-slate-800">{tblLine}</p>);
+          elements.push(
+            <p key={`${key}-fallback-${idx}`} className="text-card-foreground">
+              {renderInline(tblLine)}
+            </p>
+          );
         });
         tableBuffer = [];
         return;
@@ -64,29 +94,23 @@ function MessageBubble({ msg }) {
       const headers = headerLine.split('|').map(c => c.trim()).filter(Boolean);
 
       elements.push(
-        <div key={`${key}-table`} className="overflow-x-auto my-2 rounded-lg border border-slate-200 bg-white shadow-xs">
+        <div key={`${key}-table`} className="overflow-x-auto my-2.5 rounded-xl border border-border bg-card shadow-xs">
           <table className="w-full text-left text-[11px] sm:text-xs">
-            <thead className="bg-slate-100 border-b border-slate-200 text-slate-800 font-semibold">
+            <thead className="bg-muted border-b border-border text-foreground font-semibold">
               <tr>
                 {headers.map((h, hIdx) => (
-                  <th key={hIdx} className="px-2.5 py-1.5 whitespace-nowrap">{h}</th>
+                  <th key={hIdx} className="px-3 py-2 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="divide-y divide-border text-card-foreground">
               {dataLines.map((rowLine, rIdx) => {
                 const cells = rowLine.split('|').map(c => c.trim()).filter(Boolean);
                 return (
-                  <tr key={rIdx} className="hover:bg-slate-50 transition-colors">
+                  <tr key={rIdx} className="hover:bg-muted/40 transition-colors">
                     {cells.map((cell, cIdx) => (
-                      <td key={cIdx} className="px-2.5 py-1.5 whitespace-normal">
-                        {cell.startsWith('**') && cell.endsWith('**') ? (
-                          <strong className="text-slate-900 font-semibold">{cell.replace(/\*\*/g, '')}</strong>
-                        ) : cell.startsWith('`') && cell.endsWith('`') ? (
-                          <code className="px-1 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[10px]">{cell.replace(/`/g, '')}</code>
-                        ) : (
-                          cell
-                        )}
+                      <td key={cIdx} className="px-3 py-2 whitespace-normal">
+                        {renderInline(cell)}
                       </td>
                     ))}
                   </tr>
@@ -113,33 +137,40 @@ function MessageBubble({ msg }) {
 
       if (trimmed.startsWith('### ')) {
         elements.push(
-          <h4 key={idx} className="font-bold text-slate-900 mt-2 mb-1 text-sm text-primary">
-            {trimmed.replace(/^###\s+/, '')}
+          <h4 key={idx} className="font-bold text-primary mt-2.5 mb-1 text-sm">
+            {renderInline(trimmed.replace(/^###\s+/, ''))}
           </h4>
         );
       } else if (trimmed.startsWith('#### ')) {
         elements.push(
-          <h5 key={idx} className="font-semibold text-slate-800 mt-1.5 mb-0.5 text-xs text-slate-900">
-            {trimmed.replace(/^####\s+/, '')}
+          <h5 key={idx} className="font-semibold text-foreground mt-2 mb-0.5 text-xs">
+            {renderInline(trimmed.replace(/^####\s+/, ''))}
           </h5>
         );
       } else if (trimmed.startsWith('> ')) {
         elements.push(
-          <div key={idx} className="my-1.5 p-2 rounded-lg bg-primary/5 border-l-2 border-primary text-[11px] sm:text-xs text-slate-700 font-medium">
-            {trimmed.replace(/^>\s+/, '')}
+          <div
+            key={idx}
+            className="my-2 p-2.5 rounded-lg bg-primary/10 border-l-2 border-primary text-[11px] sm:text-xs text-foreground font-medium"
+          >
+            {renderInline(trimmed.replace(/^>\s+/, ''))}
           </div>
         );
       } else if (trimmed.startsWith('* ') || trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
         elements.push(
-          <div key={idx} className="flex items-start gap-2 pl-1 py-0.5 text-slate-800">
+          <div key={idx} className="flex items-start gap-2 pl-1 py-0.5 text-card-foreground">
             <span className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-            <span>{trimmed.replace(/^[\*\-•]\s+/, '')}</span>
+            <span className="leading-relaxed">{renderInline(trimmed.replace(/^[\*\-•]\s+/, ''))}</span>
           </div>
         );
       } else if (!trimmed) {
         elements.push(<div key={idx} className="h-1.5" />);
       } else {
-        elements.push(<p key={idx} className="text-slate-800">{trimmed}</p>);
+        elements.push(
+          <p key={idx} className="text-card-foreground leading-relaxed">
+            {renderInline(trimmed)}
+          </p>
+        );
       }
     });
 
@@ -159,19 +190,19 @@ function MessageBubble({ msg }) {
       )}
 
       <div
-        className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-xs ${
+        className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-xs transition-colors ${
           isUser
-            ? 'bg-primary text-white rounded-br-none ml-6'
+            ? 'bg-primary text-primary-foreground rounded-br-none ml-6 font-medium'
             : msg.isError
-            ? 'bg-rose-50 text-rose-700 border border-rose-200 rounded-bl-none'
-            : 'bg-white border border-slate-200 text-slate-900 rounded-bl-none'
+            ? 'bg-destructive/10 text-destructive border border-destructive/20 rounded-bl-none'
+            : 'bg-card border border-border text-card-foreground rounded-bl-none'
         }`}
       >
         <div className="space-y-1">{renderFormattedText(msg.content)}</div>
 
         {/* References / Sources if available */}
         {!isUser && msg.sources && msg.sources.length > 0 && (
-          <div className="mt-2.5 pt-2 border-t border-slate-200 text-[11px] text-slate-500">
+          <div className="mt-2.5 pt-2 border-t border-border text-[11px] text-muted-foreground">
             <button
               onClick={() => setShowSources(!showSources)}
               className="flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
@@ -181,12 +212,12 @@ function MessageBubble({ msg }) {
             </button>
 
             {showSources && (
-              <div className="mt-1.5 space-y-1 bg-slate-50 border border-slate-200 p-2 rounded-lg">
+              <div className="mt-1.5 space-y-1 bg-muted/50 border border-border p-2 rounded-lg">
                 {msg.sources.map((src, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-[10px] text-slate-700">
+                  <div key={i} className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                     <span className="w-1 h-1 rounded-full bg-primary" />
-                    <span className="font-semibold text-slate-900">{src.doc || 'Regulation Handbook'}</span>
-                    {src.section && <span className="text-slate-500">({src.section})</span>}
+                    <span className="font-semibold text-foreground">{src.doc || 'Regulation Handbook'}</span>
+                    {src.section && <span className="text-muted-foreground">({src.section})</span>}
                   </div>
                 ))}
               </div>
@@ -196,7 +227,7 @@ function MessageBubble({ msg }) {
       </div>
 
       {isUser && (
-        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 mt-0.5 border border-slate-200 shadow-xs">
+        <div className="w-8 h-8 rounded-full bg-muted text-muted-foreground flex items-center justify-center shrink-0 mt-0.5 border border-border shadow-xs">
           <User className="w-4 h-4" />
         </div>
       )}
@@ -355,7 +386,7 @@ export default function AiCopilotWidget() {
         {!isOpen && (
           <button
             onClick={() => setIsOpen(true)}
-            className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-primary text-white font-medium shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-white/20"
+            className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-primary text-primary-foreground font-medium shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-primary/20"
             aria-label="Open AI Assistant"
           >
             <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
@@ -364,23 +395,23 @@ export default function AiCopilotWidget() {
         )}
       </div>
 
-      {/* Chat Window: Solid White & Slate (Consistent with standard app modals) */}
+      {/* Chat Window: Full Semantic Light & Dark Theme Adaptation */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[460px] h-[600px] max-h-[88vh] z-50 flex flex-col shadow-2xl border border-slate-200 bg-white rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-slate-900">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[460px] h-[600px] max-h-[88vh] z-50 flex flex-col shadow-2xl border border-border bg-card rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-card-foreground">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-slate-50 border-b border-slate-200">
+          <div className="flex items-center justify-between px-4 py-3 bg-muted/40 border-b border-border">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                 {isAdmin ? <BarChart3 className="w-4 h-4" /> : (isTeacher ? <FileQuestion className="w-4 h-4" /> : <GraduationCap className="w-4 h-4" />)}
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">UniSmart Copilot</h3>
+                  <h3 className="text-sm font-bold text-card-foreground">UniSmart Copilot</h3>
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-primary/10 text-primary border border-primary/20">
                     {roleCategory}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span>RAG & DB Connected</span>
                 </div>
@@ -390,7 +421,7 @@ export default function AiCopilotWidget() {
             <div className="flex items-center gap-1">
               <button
                 onClick={handleClearChat}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                 title="Clear Chat"
                 aria-label="Clear Chat"
               >
@@ -398,7 +429,7 @@ export default function AiCopilotWidget() {
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 title="Close"
                 aria-label="Close"
               >
@@ -407,8 +438,8 @@ export default function AiCopilotWidget() {
             </div>
           </div>
 
-          {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/70 dashboard-scrollbar">
+          {/* Messages Area Feed */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-muted/20 dashboard-scrollbar">
             {messages.map((msg) => (
               <MessageBubble key={msg.id} msg={msg} />
             ))}
@@ -416,7 +447,7 @@ export default function AiCopilotWidget() {
             {/* Role-Specific Starter Questions */}
             {messages.length === 1 && !isLoading && (
               <div className="pt-2 space-y-1.5">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-1">
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-1">
                   Role Quick Actions:
                 </p>
                 <div className="grid grid-cols-1 gap-1.5">
@@ -424,10 +455,10 @@ export default function AiCopilotWidget() {
                     <button
                       key={idx}
                       onClick={() => handleSendMessage(item.prompt)}
-                      className="text-left text-xs px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-primary/60 hover:bg-primary/5 hover:text-primary transition-all text-slate-700 font-medium flex items-center justify-between group cursor-pointer shadow-xs"
+                      className="text-left text-xs px-3.5 py-2.5 rounded-xl bg-card border border-border hover:border-primary/60 hover:bg-primary/5 hover:text-primary transition-all text-card-foreground font-medium flex items-center justify-between group cursor-pointer shadow-xs"
                     >
                       <span>{item.label}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-primary transition-colors shrink-0" />
+                      <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -440,11 +471,11 @@ export default function AiCopilotWidget() {
                 <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
                   <Bot className="w-4 h-4 animate-spin" />
                 </div>
-                <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-none px-4 py-2.5 flex items-center gap-1.5 shadow-xs">
+                <div className="bg-card border border-border rounded-2xl rounded-bl-none px-4 py-2.5 flex items-center gap-1.5 shadow-xs">
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
-                  <span className="text-xs text-slate-500 font-medium ml-1.5">Retrieving grounded records...</span>
+                  <span className="text-xs text-muted-foreground font-medium ml-1.5">Retrieving grounded records...</span>
                 </div>
               </div>
             )}
@@ -453,8 +484,8 @@ export default function AiCopilotWidget() {
           </div>
 
           {/* Input Box Footer */}
-          <div className="p-3 bg-white border-t border-slate-200">
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary focus-within:bg-white transition-all">
+          <div className="p-3 bg-card border-t border-border">
+            <div className="flex items-center gap-2 bg-muted/50 border border-border rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary focus-within:bg-card transition-all">
               <input
                 ref={inputRef}
                 type="text"
@@ -468,12 +499,12 @@ export default function AiCopilotWidget() {
                     ? "Ask to generate a quiz, check class attendance..."
                     : "Ask for your attendance, fees, CGPA, or rules..."
                 }
-                className="flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 py-1 font-medium"
+                className="flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm text-foreground placeholder:text-muted-foreground py-1 font-medium"
               />
               <button
                 onClick={() => handleSendMessage()}
                 disabled={!inputValue.trim() || isLoading}
-                className="p-1.5 rounded-lg bg-primary text-white hover:bg-primary/90 disabled:opacity-40 transition-all cursor-pointer shrink-0 shadow-xs"
+                className="p-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 transition-all cursor-pointer shrink-0 shadow-xs"
                 aria-label="Send"
               >
                 <Send className="w-4 h-4" />
