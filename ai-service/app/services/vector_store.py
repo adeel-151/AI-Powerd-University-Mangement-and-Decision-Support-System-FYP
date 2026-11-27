@@ -249,9 +249,9 @@ class VectorKnowledgeStore:
         # Calculate cosine similarity with each document
         scores = []
         for idx, doc_entry in enumerate(self.documents):
-            # Check role permissions
+            # Check role permissions (Super Admin has unrestricted access, other roles must match)
             if role and "roles" in doc_entry:
-                if role not in doc_entry["roles"] and "super_admin" not in doc_entry["roles"]:
+                if role != "super_admin" and role not in doc_entry["roles"]:
                     continue
 
             doc_vec = self.doc_vectors[idx]

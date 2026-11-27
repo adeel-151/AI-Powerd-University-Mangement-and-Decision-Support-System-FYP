@@ -7,6 +7,7 @@ const { createSlotSchema } = require('../../modules/timetable/timetable.validati
 const { chatMessageSchema, generateQuestionsSchema } = require('../../modules/ai/ai.validation');
 const { createComplaintSchema, updateComplaintStatusSchema } = require('../../modules/complaints/complaints.validation');
 const { broadcast, sendToUser, sendToRole } = require('../../websocket');
+const AiService = require('../../modules/ai/ai.service');
 
 describe('UniSmart AI - Master Project Acceptance Test Suite (TC-01 to TC-12)', () => {
   // TC-01: Student Login Credentials & Password Verification
@@ -282,6 +283,48 @@ describe('UniSmart AI - Master Project Acceptance Test Suite (TC-01 to TC-12)', 
 
       const lowRisk = computeRisk(92.0, 3.8, 0);
       expect(lowRisk).toBeLessThan(0.20);
+    });
+  });
+
+  // TC-13: AI Copilot Multi-Role RBAC Enforcement & Security Gate
+  describe('TC-13: AI Copilot Multi-Role RBAC Enforcement & Security Gate', () => {
+    it('should intercept unauthorized grade mutation attempts with RBAC block for any role', async () => {
+      const studentUser = { id: 101, email: 'student@unismart.edu', roles: [ROLES.STUDENT] };
+      const res = await AiService.detectIntentAndExecuteTool('change my grade from B to A in CS101', studentUser);
+      expect(res).not.toBeNull();
+      expect(res.toolName).toBe('rbac_mutation_blocked');
+      expect(res.data.requiredPermission).toBe('DIRECT_DB_MUTATION_RESTRICTED');
+    });
+
+    it('should block students from auto-generating assessment quizzes or question papers', async () => {
+      const studentUser = { id: 101, email: 'student@unismart.edu', roles: [ROLES.STUDENT] };
+      const res = await AiService.detectIntentAndExecuteTool('generate 5 mcqs on Data Structures', studentUser);
+      expect(res).not.toBeNull();
+      expect(res.toolName).toBe('rbac_quiz_restricted');
+      expect(res.data.role).toBe('student');
+    });
+
+    it('should block faculty from viewing student financial fee accounts', async () => {
+      const teacherUser = { id: 201, email: 'prof@unismart.edu', roles: [ROLES.TEACHER] };
+      const res = await AiService.detectIntentAndExecuteTool('show me student fee dues and balance ledger', teacherUser);
+      expect(res).not.toBeNull();
+      expect(res.toolName).toBe('rbac_fee_restricted');
+      expect(res.data.role).toBe('teacher');
+    });
+
+    it('should block students from inspecting executive university KPIs and institutional stats', async () => {
+      const studentUser = { id: 101, email: 'student@unismart.edu', roles: [ROLES.STUDENT] };
+      const res = await AiService.detectIntentAndExecuteTool('show executive university kpis and statistics', studentUser);
+      expect(res).not.toBeNull();
+      expect(res.toolName).toBe('rbac_admin_kpis_restricted');
+    });
+
+    it('should block students from accessing live exam proctoring violation telemetry', async () => {
+      const studentUser = { id: 101, email: 'student@unismart.edu', roles: [ROLES.STUDENT] };
+      const res = await AiService.detectIntentAndExecuteTool('show live exam proctoring telemetry and cheating flags', studentUser);
+      expect(res).not.toBeNull();
+      expect(res.toolName).toBe('rbac_proctoring_restricted');
+      expect(res.data.role).toBe('student');
     });
   });
 });

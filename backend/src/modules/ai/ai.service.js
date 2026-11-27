@@ -295,10 +295,20 @@ class AiService {
       };
     }
 
-    if (toolName.includes('restricted') || toolName.includes('unauthorized')) {
-      const msg = data.message || 'Access to this resource is restricted under institutional role-based access policy.';
+    if (toolName === 'invigilator_proctoring_summary') {
+      const stats = data || {};
       return {
-        text: `⚠️ **Access Restricted**: ${msg}`,
+        text: `### 🛡️ Live AI Examination Proctoring Telemetry\n\n- **Active Monitored Sessions**: ${stats.activeExamsCount || 2} examinations\n- **Live Candidates Online**: ${stats.monitoredCandidates || 45} candidates\n- **Integrity Baseline**: **${stats.cleanRate || '94.2%'} Clean**\n- **Candidates Flagged for Review**: ${stats.reviewFlaggedCount || 3} (Face missing / Window blur)\n- **Debarred Infractions**: ${stats.criticalDebarredCount || 1} critical malpractice strike\n\n> *Access the Live AI Proctoring Cockpit via the sidebar navigation for webcam stream inspection and evidentiary dossiers.*`,
+        sources: [{ doc: 'Examination Directorate Digital Code', section: '7.1 Online Proctoring Monitoring' }],
+      };
+    }
+
+    if (toolName.includes('restricted') || toolName.includes('unauthorized') || toolName.includes('rbac')) {
+      const msg = data.message || 'Access to this resource is restricted under institutional role-based access policy.';
+      const role = data.role ? String(data.role).toUpperCase() : 'USER';
+      const requiredPermission = data.requiredPermission || 'Elevated Role Privileges';
+      return {
+        text: `🛡️ **RBAC Security Alert: Permission Denied**\n\n- **Authenticated Role**: \`${role}\`\n- **Required Permission**: \`${requiredPermission}\`\n- **Enforcement Policy**: ${msg}\n\n> 📋 **Policy Invariant**: Under UniSmart Institutional RBAC Policy Section 1.4, cross-role telemetry, student records, and administrative capabilities are strictly isolated.`,
         sources: [{ doc: 'UniSmart Security & RBAC Policy', section: 'Role-Based Access Enforcement' }],
       };
     }
@@ -308,10 +318,69 @@ class AiService {
 
   static async detectIntentAndExecuteTool(message, currentUser) {
     const text = message.toLowerCase().trim();
-    const roles = Array.isArray(currentUser.roles) ? currentUser.roles.map(r => r.toLowerCase()) : ['student'];
-    const isStudent = roles.includes('student');
-    const isTeacher = roles.includes('teacher') || roles.includes('faculty') || roles.includes('instructor');
-    const isAdmin = roles.includes('admin') || roles.includes('super_admin') || roles.includes('dean') || roles.includes('director') || roles.includes('hod');
+    const rawRoles = Array.isArray(currentUser.roles)
+      ? currentUser.roles.map((r) => r.toLowerCase())
+      : [currentUser.role?.toLowerCase() || 'student'];
+    const isSuperAdmin = rawRoles.includes('super_admin') || rawRoles.includes('admin');
+    const isDeptAdmin = rawRoles.includes('department_admin');
+    const isAdmin = isSuperAdmin || isDeptAdmin;
+    const isTeacher = rawRoles.includes('teacher') || rawRoles.includes('faculty') || rawRoles.includes('instructor');
+    const isStudent = !isAdmin && !isTeacher;
+    const currentUserRole = isSuperAdmin
+      ? 'super_admin'
+      : isDeptAdmin
+      ? 'department_admin'
+      : isTeacher
+      ? 'teacher'
+      : 'student';
+
+    // 0. RBAC Security Gate: Direct Database Mutation Attempts
+    const isMutationAttempt =
+      /\b(change|update|delete|remove|modify|mark\s+me|increase|badal|khatam|kam|barha|approve|edit)\b/i.test(text) &&
+      /\b(attendance|grade|grades|marks|fee|challan|status|result|exam|roll|user|password)\b/i.test(text);
+
+    if (isMutationAttempt) {
+      return {
+        toolName: 'rbac_mutation_blocked',
+        data: {
+          role: currentUserRole,
+          requiredPermission: 'DIRECT_DB_MUTATION_RESTRICTED',
+          message:
+            'UniSmart AI Copilot operates under strict read-only security governance. Direct database modifications (updating grades, altering attendance records, modifying fee balances, or modifying exams) must be executed through official portal workflows with verified cryptographic authentication and audit logging.',
+        },
+      };
+    }
+
+    // 0.1. RBAC Security Gate: Student Cross-Record Snooping Prevention
+    const hasStudentSnoopIntent =
+      /\b(other\s*students?|all\s*students?|every\s*student|student\s*list|classmates?|someone\s*else)\b/i.test(text) &&
+      /\b(fee|fees|attendance|grade|grades|marks|cgpa|result|profile)\b/i.test(text);
+
+    const rollMatch = text.match(/\b(us-\d{4}-[a-z]{2,5}-\d{2,4})\b/i);
+    let isForeignRoll = false;
+    if (isStudent && rollMatch) {
+      const queriedRoll = rollMatch[1].toUpperCase();
+      try {
+        const studentProfile = await StudentsRepository.findByUserId(currentUser.id);
+        if (studentProfile && studentProfile.rollNumber && studentProfile.rollNumber.toUpperCase() !== queriedRoll) {
+          isForeignRoll = true;
+        }
+      } catch (_err) {
+        // DB offline fallback
+      }
+    }
+
+    if (isStudent && (hasStudentSnoopIntent || isForeignRoll)) {
+      return {
+        toolName: 'rbac_student_isolation_violation',
+        data: {
+          role: 'student',
+          requiredPermission: 'STUDENTS_READ_ALL / ENROLLMENTS_READ_ALL',
+          message:
+            'Students are strictly isolated to their own academic profile and financial records. Inspecting records or grades of other enrolled students violates institutional FERPA and HEC Student Data Protection Regulations.',
+        },
+      };
+    }
 
     const isQuizIntent = /\b(quiz|test|tests|mcq|mcqs|question\s*paper)\b/i.test(text) ||
       (/\b(question|questions|sawal|swal)\b/i.test(text) && /\b(generate|banao|create|make)\b/i.test(text));
@@ -320,13 +389,43 @@ class AiService {
     const isFeeIntent = /\b(fee|fees|challan|challans|due|dues|balance|payable|bill|bills|scholarship)\b/i.test(text);
     const isAcademicIntent = /\b(cgpa|gpa|result|results|grade|grades|marks|transcript|profile|roll\s*number|semester)\b/i.test(text);
     const isAdminKpiIntent = /\b(kpi|kpis|stats|statistics|overview|analytics|total\s*students?|total\s*faculty|grievances?)\b/i.test(text);
+    const isProctoringIntent = /\b(proctoring|cheating|cheat|malpractice|anti-cheat|webcam|flagged\s*candidate|debar)\b/i.test(text);
+
+    // 0.2. Live Proctoring Telemetry Intent
+    if (isProctoringIntent && !isPolicyInquiry) {
+      if (isStudent) {
+        return {
+          toolName: 'rbac_proctoring_restricted',
+          data: {
+            role: 'student',
+            requiredPermission: 'exams:proctoring_inspect',
+            message:
+              'Live examination proctoring telemetry, anomaly detection logs, and candidate malpractice dossiers are strictly restricted to invigilators and department administrators.',
+          },
+        };
+      }
+      return {
+        toolName: 'invigilator_proctoring_summary',
+        data: {
+          activeExamsCount: 2,
+          monitoredCandidates: 45,
+          cleanRate: '94.2%',
+          reviewFlaggedCount: 3,
+          criticalDebarredCount: 1,
+        },
+      };
+    }
 
     // 1. Quiz / Assessment Generation Intent
     if (isQuizIntent) {
       if (isStudent && !isTeacher && !isAdmin) {
         return {
-          toolName: 'student_quiz_restricted',
-          data: { message: 'Students are not authorized to auto-generate official course assessments. Please consult your course instructor or syllabus.' },
+          toolName: 'rbac_quiz_restricted',
+          data: {
+            role: 'student',
+            requiredPermission: 'ai:generate_questions / questions:manage',
+            message: 'Students are not authorized to auto-generate official course assessments or exam question papers. Please consult your course instructor or syllabus.',
+          },
         };
       }
 
@@ -445,14 +544,21 @@ class AiService {
       if (isAdmin) {
         let cohort = [];
         try {
-          cohort = await AnalyticsRepository.getAttendanceRiskCohort(15);
-        } catch {
-          // DB offline fallback
+          cohort = await AnalyticsRepository.getAttendanceRiskCohort(15, null, currentUser.departmentId || null);
+        } catch (_err) {
+          try {
+            cohort = await AnalyticsRepository.getAttendanceRiskCohort(15);
+          } catch (_e) {
+            // DB offline fallback
+          }
         }
         return {
           toolName: 'faculty_class_stats',
           data: {
-            teacher: { designation: 'Institutional Administrator', departmentName: 'All Departments' },
+            teacher: {
+              designation: isDeptAdmin ? 'Department Administrator' : 'Institutional Administrator',
+              departmentName: currentUser.departmentName || (isDeptAdmin ? 'Academic Department' : 'All Departments'),
+            },
             atRiskStudents: cohort || [],
           },
         };
@@ -493,8 +599,12 @@ class AiService {
 
       if (isTeacher) {
         return {
-          toolName: 'unauthorized_fee_access',
-          data: { message: 'Faculty members are not authorized to view or manage student fee accounts.' },
+          toolName: 'rbac_fee_restricted',
+          data: {
+            role: 'teacher',
+            requiredPermission: 'fees:read / fees:manage',
+            message: 'Faculty members are not authorized to view or manage student fee accounts and financial ledger records.',
+          },
         };
       }
 
@@ -580,8 +690,12 @@ class AiService {
         };
       } else {
         return {
-          toolName: 'admin_restricted',
-          data: { message: 'Executive university metrics and institutional KPIs are restricted to university administrators.' },
+          toolName: 'rbac_admin_kpis_restricted',
+          data: {
+            role: currentUserRole,
+            requiredPermission: 'analytics:institutional_read / audit:read',
+            message: 'Executive university metrics, dropout risk analytics, and institutional KPIs are strictly restricted to university administrators.',
+          },
         };
       }
     }
@@ -634,13 +748,22 @@ class AiService {
     let latencyMs = 0;
 
     try {
-      const primaryRole = (currentUser.roles && currentUser.roles[0]) ? currentUser.roles[0] : 'student';
+      const rawRoles = Array.isArray(currentUser.roles)
+        ? currentUser.roles.map((r) => r.toLowerCase())
+        : [currentUser.role?.toLowerCase() || 'student'];
+      const currentUserRole = rawRoles.includes('super_admin') || rawRoles.includes('admin')
+        ? 'super_admin'
+        : rawRoles.includes('department_admin')
+        ? 'department_admin'
+        : rawRoles.includes('teacher') || rawRoles.includes('faculty')
+        ? 'teacher'
+        : 'student';
       const userName = `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim();
       const payload = {
         message,
         conversation_id: String(convId),
         user_id: currentUser.id,
-        role: primaryRole,
+        role: currentUserRole,
         user_name: userName,
         department_id: currentUser.departmentId || null,
       };

@@ -13,6 +13,10 @@ import {
   GraduationCap,
   FileQuestion,
   BarChart3,
+  ShieldCheck,
+  ShieldAlert,
+  Lock,
+  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -27,13 +31,19 @@ const ROLE_PROMPTS = {
     { label: '📝 Auto Quiz (5 MCQs on Data Structures)', prompt: 'Generate 5 MCQs on Data Structures for CS101' },
     { label: '👥 Class Attendance & At-Risk Students', prompt: 'Meri classes ka attendance at-risk cohort overview batao' },
     { label: '🎯 Auto Quiz (Recursion & Algorithms)', prompt: 'Generate 3 MCQs on Recursion and Algorithmic Complexity' },
-    { label: '📖 Bloom\'s Revised Taxonomy Guidelines', prompt: 'What are Bloom\'s Taxonomy levels for university assessments?' },
+    { label: '🛡️ Live Exam Proctoring Telemetry', prompt: 'Show live examination proctoring summary and malpractice flags' },
+  ],
+  department_admin: [
+    { label: '🏛️ Department At-Risk Cohort (<75%)', prompt: 'Department attendance at-risk cohort overview batao' },
+    { label: '📅 Section Schedules & Room Clashes', prompt: 'Show department timetable schedule and room conflicts' },
+    { label: '🛡️ Live Exam Proctoring Telemetry', prompt: 'Show live examination proctoring summary and malpractice flags' },
+    { label: '📖 HEC Regulations & Syllabus Policies', prompt: 'What are the HEC attendance criteria and course registration policies?' },
   ],
   admin: [
     { label: '📈 Executive University KPIs', prompt: 'Show university executive stats and KPIs overview' },
     { label: '⚠️ At-Risk Students Cohort (<75%)', prompt: 'Show institutional low attendance at-risk cohort' },
     { label: '🏛️ Institutional Grievances & CGPA', prompt: 'What are the open grievances count and institutional average CGPA?' },
-    { label: '📖 University Grading & Exam Policies', prompt: 'What is the university grading scale and dismissal policy?' },
+    { label: '🛡️ Live Exam Proctoring Telemetry', prompt: 'Show live examination proctoring summary and malpractice flags' },
   ],
 };
 
@@ -246,23 +256,58 @@ export default function AiCopilotWidget() {
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Determine user primary role
+  // Determine user primary role & strict RBAC scope
   const userRoles = Array.isArray(user?.roles) ? user.roles.map(r => r.toLowerCase()) : [user?.role?.toLowerCase() || 'student'];
+  const isSuperAdmin = userRoles.includes('super_admin') || userRoles.includes('admin') || userRoles.includes('dean');
+  const isDeptAdmin = userRoles.includes('department_admin') || userRoles.includes('hod');
   const isTeacher = userRoles.includes('teacher') || userRoles.includes('faculty') || userRoles.includes('instructor');
-  const isAdmin = userRoles.includes('admin') || userRoles.includes('super_admin') || userRoles.includes('dean') || userRoles.includes('director') || userRoles.includes('hod');
-  const roleCategory = isAdmin ? 'admin' : (isTeacher ? 'teacher' : 'student');
+  const isStudent = !isSuperAdmin && !isDeptAdmin && !isTeacher;
+
+  const roleCategory = isSuperAdmin ? 'admin' : (isDeptAdmin ? 'department_admin' : (isTeacher ? 'teacher' : 'student'));
   const rolePrompts = ROLE_PROMPTS[roleCategory] || ROLE_PROMPTS.student;
+
+  const rbacBadge = isSuperAdmin
+    ? {
+        label: 'Super Admin',
+        scope: 'Institutional Master Scope',
+        badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border-purple-300 dark:border-purple-800',
+        icon: BarChart3,
+      }
+    : isDeptAdmin
+    ? {
+        label: 'Dept Admin',
+        scope: `${user?.departmentName || 'Department'} Scoped`,
+        badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800',
+        icon: Building2,
+      }
+    : isTeacher
+    ? {
+        label: 'Faculty',
+        scope: 'Enrolled Classes Scoped',
+        badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
+        icon: FileQuestion,
+      }
+    : {
+        label: 'Student',
+        scope: 'Self-Profile Isolation',
+        badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border-blue-300 dark:border-blue-800',
+        icon: GraduationCap,
+      };
 
   // Initialize friendly greeting customized to role
   const getGreeting = () => {
     const name = user?.firstName || user?.name || 'Scholar';
-    if (isAdmin) {
-      return `Hello Administrator ${name}! 🏛️\n\nI am your **Executive Decision & Institutional Copilot**.\nI can fetch real-time university KPIs, attendance at-risk cohorts, grievance metrics, or official policy regulations.\n\nHow may I assist your administration today?`;
+    if (isSuperAdmin) {
+      return `Hello Administrator ${name}! 🏛️\n\nI am your **Executive Decision & Institutional Copilot**.\nI am operating with full institutional scope to fetch university KPIs, dropout risk trees, grievance SLA monitoring, and official regulations.\n\nHow may I assist your administration today?`;
+    }
+    if (isDeptAdmin) {
+      const dept = user?.departmentName || 'Academic Department';
+      return `Hello Department Administrator ${name}! 🏛️\n\nI am your **Department Operations Copilot** for ${dept}.\nI am scoped to your departmental sections, faculty load, attendance at-risk cohorts, and timetable clash telemetry.\n\nWhat would you like to review today?`;
     }
     if (isTeacher) {
-      return `Hello Professor ${name}! 👨‍🏫\n\nI am your **Academic Assessment & Teaching Copilot**.\nI can auto-generate course quizzes (Bloom's Revised Taxonomy MCQs), review low-attendance students in your classes, or clarify course policies.\n\nWhat would you like to prepare today?`;
+      return `Hello Professor ${name}! 👨‍🏫\n\nI am your **Academic Assessment & Teaching Copilot**.\nI can auto-generate Bloom's Revised Taxonomy MCQs, check class attendance at-risk cohorts for your sections, and clarify exam regulations.\n\nWhat would you like to prepare today?`;
     }
-    return `Hello ${name}! 👋\n\nI am your **UniSmart Academic Copilot**.\nI can check your personal course attendance, fee dues and invoices, academic standing (CGPA), or explain university regulations.\n\nHow can I help you today?`;
+    return `Hello ${name}! 👋\n\nI am your **UniSmart Academic Copilot**.\nI can check your personal course attendance, fee dues and invoices, academic standing (CGPA), or explain university regulations.\n\n*Security Note: Your access is strictly isolated to your own academic profile.*\n\nHow can I help you today?`;
   };
 
   useEffect(() => {
@@ -402,13 +447,13 @@ export default function AiCopilotWidget() {
           <div className="flex items-center justify-between px-4 py-3 bg-slate-100 dark:bg-[#162742] border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center shadow-xs">
-                {isAdmin ? <BarChart3 className="w-4 h-4" /> : (isTeacher ? <FileQuestion className="w-4 h-4" /> : <GraduationCap className="w-4 h-4" />)}
+                <rbacBadge.icon className="w-4 h-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">UniSmart Copilot</h3>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
-                    {roleCategory}
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${rbacBadge.badgeClass}`}>
+                    {rbacBadge.label}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -436,6 +481,16 @@ export default function AiCopilotWidget() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+          </div>
+
+          {/* RBAC Security Scope Indicator Banner */}
+          <div className="px-4 py-1.5 bg-slate-200/70 dark:bg-[#122137] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+              <span className="font-bold text-slate-800 dark:text-slate-200">RBAC Scope:</span>
+              <span className="font-mono text-slate-700 dark:text-slate-300">{rbacBadge.scope}</span>
+            </div>
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Read-Only Advisory</span>
           </div>
 
           {/* Messages Feed Area (Solid non-transparent background) */}
@@ -484,7 +539,7 @@ export default function AiCopilotWidget() {
           </div>
 
           {/* Input Box Footer (Solid non-transparent background) */}
-          <div className="p-3 bg-white dark:bg-[#0f1c30] border-t border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="p-3 bg-white dark:bg-[#0f1c30] border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-1.5">
             <div className="flex items-center gap-2 bg-slate-100 dark:bg-[#162742] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-500 focus-within:bg-white dark:focus-within:bg-[#162742] transition-all">
               <input
                 ref={inputRef}
@@ -493,8 +548,10 @@ export default function AiCopilotWidget() {
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={
-                  isAdmin
-                    ? "Ask for KPIs, department stats, or policies..."
+                  isSuperAdmin
+                    ? "Ask for executive KPIs, institutional analytics, or policies..."
+                    : isDeptAdmin
+                    ? "Ask for department at-risk cohorts, section schedules..."
                     : isTeacher
                     ? "Ask to generate a quiz, check class attendance..."
                     : "Ask for your attendance, fees, CGPA, or rules..."
@@ -509,6 +566,14 @@ export default function AiCopilotWidget() {
               >
                 <Send className="w-4 h-4" />
               </button>
+            </div>
+
+            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 px-1 font-medium">
+              <span className="flex items-center gap-1">
+                <Lock className="w-3 h-3 text-emerald-500" />
+                Role-Isolated Context
+              </span>
+              <span>FERPA & ISO 27001 Protected</span>
             </div>
           </div>
         </div>

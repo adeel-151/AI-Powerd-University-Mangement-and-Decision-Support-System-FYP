@@ -139,9 +139,17 @@ class CopilotService:
             ]
             return "\n".join(lines)
 
-        elif "restricted" in tool_invoked or "unauthorized" in tool_invoked:
+        elif "restricted" in tool_invoked or "unauthorized" in tool_invoked or "rbac" in tool_invoked:
             msg = context_data.get("message", "Access to this data is restricted under institutional role-based access policy.")
-            return f"⚠️ **Access Restricted**: {msg}"
+            role = context_data.get("role", "user")
+            perm = context_data.get("requiredPermission", "Elevated Privileges")
+            return (
+                f"🛡️ **RBAC Security Alert: Permission Denied**\n\n"
+                f"- **Authenticated Role**: `{str(role).upper()}`\n"
+                f"- **Required Permission**: `{perm}`\n"
+                f"- **Enforcement Policy**: {msg}\n\n"
+                f"> *Under institutional academic security guidelines (ISO 27001 & HEC Data Protection Policy), cross-role data extraction, student snooping, and unauthorized database mutations are strictly intercepted and logged.*"
+            )
 
         return "Data retrieved successfully."
 

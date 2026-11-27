@@ -188,6 +188,26 @@ def run_tests():
     else:
         print(f"[TEST 6/{total}] FAIL: Clean Exam Evaluation (Got score: {clean_res.integrity_score})")
 
+    # -------------------------------------------------------------
+    # Test 7: Copilot Semantic RAG RBAC Role-Filtering Enforcement
+    # -------------------------------------------------------------
+    total += 1
+    # Document "Bloom's Revised Taxonomy" has roles: ["teacher", "department_admin", "super_admin"]
+    student_query = "Bloom's Revised Taxonomy Question Bank Guidelines"
+    student_hits = vector_store.search(student_query, role="student", top_k=2)
+    student_has_bloom = any("Bloom" in h["section"] for h in student_hits)
+
+    teacher_hits = vector_store.search(student_query, role="teacher", top_k=2)
+    teacher_has_bloom = any("Bloom" in h["section"] for h in teacher_hits)
+
+    if not student_has_bloom and teacher_has_bloom:
+        passed += 1
+        print(f"[TEST 7/{total}] PASS: Copilot Semantic RAG RBAC Role-Filtering Enforcement")
+        print("       -> Student Role Access: BLOCKED (0 confidential assessment docs exposed)")
+        print(f"       -> Teacher Role Access: GRANTED ([{teacher_hits[0]['section']}])")
+    else:
+        print(f"[TEST 7/{total}] FAIL: RBAC Filtering (student_bloom={student_has_bloom}, teacher_bloom={teacher_has_bloom})")
+
     print("=" * 65)
     print(f"RESULT: {passed}/{total} AI microservice tests passed successfully!")
     print("=" * 65)
