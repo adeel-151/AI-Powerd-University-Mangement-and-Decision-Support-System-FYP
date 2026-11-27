@@ -119,6 +119,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Academic Catalog', path: '/admin/academics', icon: GraduationCap },
         { label: 'Timetable Scheduling', path: '/admin/timetable', icon: Calendar },
         { label: 'Examination Desk', path: '/admin/exams', icon: FileSpreadsheet },
+        { label: 'AI Exam Proctoring', path: '/admin/proctoring', icon: ShieldAlert, badge: 'Live' },
         { label: 'AI Risk Intelligence', path: '/admin/ai-analytics', icon: Sparkles, badge: 'AI' },
         { label: 'System & Metrics', path: '/admin/system', icon: Settings },
         { label: 'Audit & Compliance Logs', path: '/admin/audit-logs', icon: ShieldCheck },
@@ -134,6 +135,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Student Roster', path: '/dept-admin/students', icon: GraduationCap },
         { label: 'Class Timetable', path: '/dept-admin/timetable', icon: Calendar },
         { label: 'Exam Datesheets', path: '/dept-admin/exams', icon: FileSpreadsheet },
+        { label: 'AI Exam Proctoring', path: '/dept-admin/proctoring', icon: ShieldAlert, badge: 'Live' },
         { label: 'AI Risk Intelligence', path: '/dept-admin/ai-analytics', icon: Sparkles, badge: 'AI' },
         { label: 'Grievance Desk', path: '/dept-admin/complaints', icon: HelpCircle },
         { label: 'Profile & Settings', path: '/dept-admin/profile', icon: UserCheck },
@@ -145,6 +147,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'My Classes & Schedule', path: '/teacher/classes', icon: Calendar },
         { label: 'Interactive Attendance', path: '/teacher/attendance', icon: ClipboardCheck },
         { label: 'Assessment & Grading', path: '/teacher/assessments', icon: Award },
+        { label: 'AI Exam Proctoring', path: '/teacher/proctoring', icon: ShieldAlert, badge: 'Live' },
         { label: 'Bloom Question Bank', path: '/teacher/questions', icon: FileQuestion },
         { label: 'Profile & Settings', path: '/teacher/profile', icon: UserCheck },
       ];

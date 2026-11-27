@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -89,6 +90,7 @@ function exportToCSV(filename, rows) {
 
 export default function TeacherAssessmentsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { user } = useAuthStore();
 
   // 5 Main Tabs
@@ -578,6 +580,15 @@ export default function TeacherAssessmentsPage() {
 
         {/* Global Quick Actions */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => navigate('/teacher/proctoring')}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 shadow-xs"
+          >
+            <ShieldAlert className="w-4 h-4 text-rose-500" />
+            <span>Live AI Proctoring</span>
+          </button>
+
           <button
             type="button"
             onClick={() => openAiCopilot('Generate 5 MCQs on Data Structures for CS101')}

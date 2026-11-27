@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -16,6 +17,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Printer,
+  ShieldAlert,
   Building2,
   Layers,
   X,
@@ -26,6 +28,7 @@ import { printElementById } from '../../lib/print-document';
 import { BrandLogo } from '../../components/common/brand-logo';
 
 export default function DeptExamsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const departmentId = user?.departmentId || 1;
@@ -306,6 +309,14 @@ export default function DeptExamsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => navigate('/dept-admin/proctoring')}
+              className="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            >
+              <ShieldAlert className="w-4 h-4 text-rose-500" />
+              <span>Live AI Proctoring</span>
+            </button>
+
             <button
               onClick={() => setIsPrintModalOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-card border border-border hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs"

@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Printer,
   ShieldCheck,
+  ShieldAlert,
   Building2,
   Users,
   Layers,
@@ -316,6 +317,14 @@ export default function ExamsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => navigate('/admin/proctoring')}
+              className="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            >
+              <ShieldAlert className="w-4 h-4 text-rose-500" />
+              <span>Live AI Proctoring</span>
+            </button>
+
             <button
               onClick={() => setIsPrintModalOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-card border border-border hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs"

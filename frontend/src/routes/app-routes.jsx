@@ -40,6 +40,7 @@ import DeptStudentsPage from '../pages/dept-admin/dept-students-page';
 import DeptTimetablePage from '../pages/dept-admin/dept-timetable-page';
 import DeptComplaintsPage from '../pages/dept-admin/dept-complaints-page';
 import DeptExamsPage from '../pages/dept-admin/dept-exams-page';
+import ExamProctoringPage from '../pages/common/exam-proctoring-page';
 
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
@@ -91,6 +92,7 @@ export default function AppRoutes() {
         <Route path="students" element={<DeptStudentsPage />} />
         <Route path="timetable" element={<DeptTimetablePage />} />
         <Route path="exams" element={<DeptExamsPage />} />
+        <Route path="proctoring" element={<ExamProctoringPage />} />
         <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="complaints" element={<DeptComplaintsPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
@@ -112,6 +114,7 @@ export default function AppRoutes() {
         <Route path="academics" element={<AcademicsPage />} />
         <Route path="timetable" element={<TimetablePage />} />
         <Route path="exams" element={<ExamsPage />} />
+        <Route path="proctoring" element={<ExamProctoringPage />} />
         <Route path="ai-analytics" element={<AiAnalyticsPage />} />
         <Route path="system" element={<SystemPage />} />
         <Route path="audit-logs" element={<AuditLogsPage />} />
@@ -132,6 +135,7 @@ export default function AppRoutes() {
         <Route path="attendance" element={<TeacherAttendancePage />} />
         <Route path="assessments" element={<TeacherAssessmentsPage />} />
         <Route path="questions" element={<TeacherQuestionsPage />} />
+        <Route path="proctoring" element={<ExamProctoringPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
