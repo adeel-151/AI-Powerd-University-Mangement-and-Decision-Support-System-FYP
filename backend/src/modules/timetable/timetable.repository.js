@@ -49,6 +49,12 @@ class TimetableRepository {
         r.room_number AS "roomNumber",
         r.building,
         r.capacity AS "roomCapacity",
+        COALESCE(
+          (SELECT COUNT(*) FROM enrollments e WHERE e.section_id = sec.id AND e.status = 'enrolled'),
+          sec.max_capacity,
+          35
+        )::int AS "enrolledCount",
+        sec.max_capacity AS "sectionMaxCapacity",
         sec.teacher_id AS "teacherId",
         u.first_name || ' ' || u.last_name AS "teacherName",
         ses.id AS "sessionId",
