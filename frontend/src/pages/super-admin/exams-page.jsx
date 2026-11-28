@@ -320,15 +320,15 @@ export default function ExamsPage() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => navigate('/admin/proctoring')}
-              className="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+              className="btn-soft-danger"
             >
-              <ShieldAlert className="w-4 h-4 text-rose-500" />
+              <ShieldAlert className="w-4 h-4" />
               <span>Live AI Proctoring</span>
             </button>
 
             <button
               onClick={() => setIsPrintModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-card border border-border hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+              className="btn-secondary"
             >
               <Printer className="w-4 h-4 text-primary" />
               <span>Print Consolidated Datesheet</span>
@@ -336,7 +336,7 @@ export default function ExamsPage() {
 
             <button
               onClick={() => openScheduleModal(null)}
-              className="px-4 py-2.5 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md shadow-primary/25 active:scale-95"
+              className="btn-primary"
             >
               <Plus className="w-4 h-4" />
               <span>Schedule Examination</span>
@@ -605,7 +605,7 @@ export default function ExamsPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => openScheduleModal(exam)}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            className="btn-icon-sm"
                             title="Edit schedule slot"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -623,7 +623,7 @@ export default function ExamsPage() {
                                 deleteExamMutation.mutate(exam.id);
                               }
                             }}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            className="btn-icon-sm hover:!text-rose-500 hover:!bg-rose-500/10"
                             title="Delete exam"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -644,7 +644,7 @@ export default function ExamsPage() {
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg bg-card border border-border disabled:opacity-40 text-muted-foreground hover:text-foreground cursor-pointer"
+              className="btn-secondary btn-sm"
             >
               Previous
             </button>
@@ -654,7 +654,7 @@ export default function ExamsPage() {
             <button
               disabled={page >= pagination.totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="px-3 py-1.5 rounded-lg bg-card border border-border disabled:opacity-40 text-muted-foreground hover:text-foreground cursor-pointer"
+              className="btn-secondary btn-sm"
             >
               Next
             </button>
@@ -685,7 +685,7 @@ export default function ExamsPage() {
               </div>
               <button
                 onClick={closeScheduleModal}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -925,14 +925,14 @@ export default function ExamsPage() {
                 <button
                   type="button"
                   onClick={closeScheduleModal}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saveExamMutation.isPending || clashState?.hasConflict}
-                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md disabled:opacity-50 transition-all cursor-pointer flex items-center gap-2"
+                  className="btn-primary"
                 >
                   {saveExamMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{editingExam ? 'Save Changes' : 'Confirm & Schedule'}</span>
@@ -960,14 +960,14 @@ export default function ExamsPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => printElementById('printable-consolidated-datesheet', 'UniSmart_AI_Datesheet_Fall_2026')}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs"
+                  className="btn-primary"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print Datesheet</span>
                 </button>
                 <button
                   onClick={() => setIsPrintModalOpen(false)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                  className="btn-icon-sm"
                 >
                   <X className="w-4 h-4" />
                 </button>

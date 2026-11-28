@@ -78,7 +78,7 @@ export default function HotkeysModal({ isOpen, onClose }) {
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            className="btn-icon-sm"
             title="Close (Esc)"
           >
             <X className="w-4 h-4" />

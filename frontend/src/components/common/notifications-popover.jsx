@@ -235,7 +235,7 @@ export default function NotificationsPopover() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="btn-icon relative group focus:outline-none focus:ring-2 focus:ring-primary/20"
         title="Notifications"
         aria-label="Notifications"
       >
@@ -276,7 +276,7 @@ export default function NotificationsPopover() {
               <button
                 type="button"
                 onClick={toggleSound}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="btn-icon-sm"
                 title={isSoundEnabled ? 'Mute chime notifications' : 'Enable chime notifications'}
                 aria-label={isSoundEnabled ? 'Mute chime notifications' : 'Enable chime notifications'}
               >
@@ -290,7 +290,7 @@ export default function NotificationsPopover() {
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="btn-icon-sm"
                 title="Refresh notifications"
               >
                 <RefreshCw
@@ -323,11 +323,7 @@ export default function NotificationsPopover() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === tab.id
-                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                }`}
+                className={activeTab === tab.id ? 'btn-tab-active' : 'btn-tab'}
               >
                 {tab.label}
               </button>

@@ -70,33 +70,27 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
           {/* Action Buttons */}
           <div className="flex items-center gap-2 self-end sm:self-auto">
             {/* View Mode Switcher */}
-            <div className="hidden sm:flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+            <div className="hidden sm:flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs gap-0.5">
               <button
                 onClick={() => setActiveSide('both')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  activeSide === 'both'
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                className={`btn-tab ${
+                  activeSide === 'both' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Full (Both)
               </button>
               <button
                 onClick={() => setActiveSide('front')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  activeSide === 'front'
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                className={`btn-tab ${
+                  activeSide === 'front' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Front
               </button>
               <button
                 onClick={() => setActiveSide('back')}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  activeSide === 'back'
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                className={`btn-tab ${
+                  activeSide === 'back' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Back
@@ -105,7 +99,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
 
             <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/25 flex items-center gap-2 transition-all cursor-pointer"
+              className="btn-primary"
             >
               <Printer className="w-4 h-4" />
               <span>Print Official Card</span>
@@ -113,10 +107,11 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer border border-slate-200"
+              className="btn-icon"
               title="Close (Esc)"
+              aria-label="Close ID card modal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -336,7 +331,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium transition-colors cursor-pointer"
+            className="btn-secondary btn-sm"
           >
             Dismiss
           </button>

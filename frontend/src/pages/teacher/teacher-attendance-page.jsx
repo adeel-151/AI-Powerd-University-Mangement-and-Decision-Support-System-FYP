@@ -869,11 +869,7 @@ export default function TeacherAttendancePage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('sheet')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'sheet'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'sheet' ? 'btn-tab-active' : 'btn-tab'}
         >
           <ClipboardCheck className="w-4 h-4" />
           <span>Interactive Roll Call</span>
@@ -881,11 +877,7 @@ export default function TeacherAttendancePage() {
 
         <button
           onClick={() => setActiveTab('history')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'history'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'history' ? 'btn-tab-active' : 'btn-tab'}
         >
           <History className="w-4 h-4" />
           <span>Section History & Past Sheets ({pastSessions.length})</span>
@@ -1038,7 +1030,7 @@ export default function TeacherAttendancePage() {
               <button
                 type="button"
                 onClick={() => handleMarkAll('present')}
-                className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                className="btn-soft-success btn-sm"
               >
                 Mark All Present
               </button>
@@ -1046,7 +1038,7 @@ export default function TeacherAttendancePage() {
               <button
                 type="button"
                 onClick={() => handleMarkAll('absent')}
-                className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-500/30 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                className="btn-soft-danger btn-sm"
               >
                 Mark All Absent
               </button>
@@ -1102,44 +1094,28 @@ export default function TeacherAttendancePage() {
                               <button
                                 type="button"
                                 onClick={() => handleStatusChange(sid, 'present')}
-                                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                  current.status === 'present'
-                                    ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-400/30'
-                                    : 'bg-muted text-muted-foreground hover:bg-emerald-500/20 hover:text-emerald-700 dark:hover:text-emerald-300'
-                                }`}
+                                className={current.status === 'present' ? 'btn-success btn-sm' : 'btn-tab'}
                               >
                                 Present
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleStatusChange(sid, 'absent')}
-                                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                  current.status === 'absent'
-                                    ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-400/30'
-                                    : 'bg-muted text-muted-foreground hover:bg-rose-500/20 hover:text-rose-700 dark:hover:text-rose-300'
-                                }`}
+                                className={current.status === 'absent' ? 'btn-danger btn-sm' : 'btn-tab'}
                               >
                                 Absent
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleStatusChange(sid, 'late')}
-                                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                  current.status === 'late'
-                                    ? 'bg-amber-500 text-white shadow-sm ring-2 ring-amber-400/30'
-                                    : 'bg-muted text-muted-foreground hover:bg-amber-500/20 hover:text-amber-700 dark:hover:text-amber-300'
-                                }`}
+                                className={current.status === 'late' ? 'btn-gold btn-sm' : 'btn-tab'}
                               >
                                 Late
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleStatusChange(sid, 'excused')}
-                                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                  current.status === 'excused'
-                                    ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-400/30'
-                                    : 'bg-muted text-muted-foreground hover:bg-blue-500/20 hover:text-blue-700 dark:hover:text-blue-300'
-                                }`}
+                                className={current.status === 'excused' ? 'btn-tab-active' : 'btn-tab'}
                               >
                                 Excused
                               </button>
@@ -1177,9 +1153,9 @@ export default function TeacherAttendancePage() {
                 type="button"
                 onClick={handleSaveDraftClick}
                 disabled={submitAttendanceMutation.isPending || enrollments.length === 0}
-                className="px-4 py-2.5 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                className="btn-secondary"
               >
-                <Save className="w-4 h-4 text-muted-foreground" />
+                <Save className="w-4 h-4" />
                 <span>Save as Draft</span>
               </button>
 
@@ -1187,7 +1163,7 @@ export default function TeacherAttendancePage() {
                 type="button"
                 onClick={handleFinalizeAttendanceClick}
                 disabled={submitAttendanceMutation.isPending || enrollments.length === 0}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer disabled:opacity-50"
+                className="btn-success"
               >
                 {submitAttendanceMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1317,16 +1293,16 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={handleExportClassRegisterCSV}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="btn-secondary btn-sm"
                 >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <Download className="w-3.5 h-3.5" />
                   <span>Export CSV</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => printElementById('class-register-print-doc', 'Daily Class Attendance Register')}
-                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  className="btn-primary btn-sm"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Sheet</span>
@@ -1335,9 +1311,9 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={() => setIsClassRegisterOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
+                  className="btn-icon-sm"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -1482,9 +1458,9 @@ export default function TeacherAttendancePage() {
                   type="button"
                   onClick={handleExportSectionDailyCSV}
                   disabled={!sectionDailyReportData}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="btn-secondary btn-sm"
                 >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <Download className="w-3.5 h-3.5" />
                   <span>Export CSV</span>
                 </button>
 
@@ -1492,7 +1468,7 @@ export default function TeacherAttendancePage() {
                   type="button"
                   onClick={() => printElementById('section-matrix-print-doc', 'Daily Section Attendance Matrix')}
                   disabled={!sectionDailyReportData}
-                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+                  className="btn-primary btn-sm"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Matrix</span>
@@ -1501,9 +1477,9 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={() => setIsSectionReportOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
+                  className="btn-icon-sm"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>

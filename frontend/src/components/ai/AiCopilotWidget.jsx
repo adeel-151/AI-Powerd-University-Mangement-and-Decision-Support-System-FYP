@@ -563,7 +563,7 @@ export default function AiCopilotWidget() {
             <div className="flex items-center gap-1">
               <button
                 onClick={handleClearChat}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="btn-icon-sm"
                 title="Clear Chat"
                 aria-label="Clear Chat"
               >
@@ -571,7 +571,7 @@ export default function AiCopilotWidget() {
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                className="btn-icon-sm hover:!text-destructive hover:!bg-destructive/10"
                 title="Close"
                 aria-label="Close"
               >
@@ -678,7 +678,7 @@ export default function AiCopilotWidget() {
               <button
                 onClick={() => handleSendMessage()}
                 disabled={!inputValue.trim() || isLoading}
-                className="p-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer shrink-0 shadow-xs"
+                className="btn-icon-sm !bg-primary !text-primary-foreground hover:opacity-90 disabled:opacity-40"
                 aria-label="Send"
               >
                 <Send className="w-4 h-4" />

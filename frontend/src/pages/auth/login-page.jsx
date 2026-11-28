@@ -234,7 +234,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-gradient-to-r from-[#10A6A6] via-teal-700 to-[#16345C] hover:opacity-95 text-white shadow-lg shadow-teal-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="btn-ai btn-lg w-full"
               >
                 {isSubmitting ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

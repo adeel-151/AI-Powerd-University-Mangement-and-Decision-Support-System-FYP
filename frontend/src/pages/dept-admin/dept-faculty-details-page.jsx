@@ -260,7 +260,7 @@ export default function DeptFacultyDetailsPage() {
         </p>
         <button
           onClick={() => navigate('/dept-admin/faculty')}
-          className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground inline-flex items-center gap-2 cursor-pointer shadow-md shadow-primary/20"
+          className="btn-primary"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Return to Faculty Directory</span>
@@ -308,7 +308,7 @@ export default function DeptFacultyDetailsPage() {
           <button
             onClick={() => refetchTeacher()}
             disabled={isTeacherFetching}
-            className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="btn-secondary btn-sm"
             title="Sync Profile Telemetry"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-primary ${isTeacherFetching ? 'animate-spin' : ''}`} />
@@ -317,10 +317,10 @@ export default function DeptFacultyDetailsPage() {
 
           <button
             onClick={() => window.print()}
-            className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="btn-secondary btn-sm"
             title="Print Executive Dossier"
           >
-            <Printer className="w-3.5 h-3.5 text-muted-foreground" />
+            <Printer className="w-3.5 h-3.5 text-primary" />
             <span>Print Dossier</span>
           </button>
         </div>
@@ -709,7 +709,7 @@ export default function DeptFacultyDetailsPage() {
                 </div>
                 <button
                   onClick={handleOpenEditModal}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-muted hover:bg-muted/80 text-foreground transition-colors cursor-pointer"
+                  className="btn-secondary btn-sm"
                 >
                   Edit Dossier
                 </button>
@@ -735,7 +735,7 @@ export default function DeptFacultyDetailsPage() {
             </div>
             <button
               onClick={() => setActiveTab('allocate')}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground flex items-center gap-1.5 shadow-md shadow-primary/20 hover:opacity-95 cursor-pointer self-start sm:self-auto"
+              className="btn-primary btn-sm self-start sm:self-auto"
             >
               <Plus className="w-4 h-4" />
               <span>Allocate More Sections</span>
@@ -755,7 +755,7 @@ export default function DeptFacultyDetailsPage() {
               </p>
               <button
                 onClick={() => setActiveTab('allocate')}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground inline-flex items-center gap-1.5 cursor-pointer"
+                className="btn-primary"
               >
                 <Plus className="w-4 h-4" />
                 <span>Open Allocation Engine</span>
@@ -1208,7 +1208,7 @@ export default function DeptFacultyDetailsPage() {
               </div>
               <button
                 onClick={() => setIsPasswordModalOpen(false)}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1225,7 +1225,7 @@ export default function DeptFacultyDetailsPage() {
                   <span>{generatedPassword}</span>
                   <button
                     onClick={handleCopyPassword}
-                    className="p-1.5 rounded-md hover:bg-slate-100 text-primary cursor-pointer transition-colors"
+                    className="btn-icon-sm text-primary"
                     title="Copy Password"
                   >
                     {copiedPassword ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
@@ -1237,7 +1237,7 @@ export default function DeptFacultyDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setIsPasswordModalOpen(false)}
-                  className="w-full py-2 rounded-xl text-xs font-bold bg-primary text-white cursor-pointer shadow-xs hover:opacity-95"
+                  className="btn-primary w-full"
                 >
                   Done
                 </button>
@@ -1250,22 +1250,14 @@ export default function DeptFacultyDetailsPage() {
                     <button
                       type="button"
                       onClick={() => setPasswordMode('auto')}
-                      className={`p-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                        passwordMode === 'auto'
-                          ? 'bg-primary/10 border-primary text-primary font-black'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                      }`}
+                      className={passwordMode === 'auto' ? 'btn-tab-active justify-center' : 'btn-tab justify-center'}
                     >
                       Auto-Generate Secure
                     </button>
                     <button
                       type="button"
                       onClick={() => setPasswordMode('custom')}
-                      className={`p-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                        passwordMode === 'custom'
-                          ? 'bg-primary/10 border-primary text-primary font-black'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                      }`}
+                      className={passwordMode === 'custom' ? 'btn-tab-active justify-center' : 'btn-tab justify-center'}
                     >
                       Set Custom Password
                     </button>
@@ -1289,14 +1281,14 @@ export default function DeptFacultyDetailsPage() {
                   <button
                     type="button"
                     onClick={() => setIsPasswordModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="btn-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={resetPasswordMutation.isPending}
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                    className="btn-gold"
                   >
                     {resetPasswordMutation.isPending ? 'Resetting Password...' : 'Execute Password Reset'}
                   </button>

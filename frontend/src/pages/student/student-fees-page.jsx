@@ -155,16 +155,16 @@ export default function StudentFeesPage() {
           <button
             type="button"
             onClick={() => openAiCopilot('Meri fee dues aur balance status check karo')}
-            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            className="btn-ai"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span>Check Fees with AI</span>
           </button>
 
           <button
             onClick={() => refetch()}
             disabled={isFetching}
-            className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+            className="btn-secondary"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             <span>Sync Accounts</span>
@@ -306,11 +306,7 @@ export default function StudentFeesPage() {
             <button
               key={st.id}
               onClick={() => setStatusFilter(st.id)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                statusFilter === st.id
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/70'
-              }`}
+              className={`capitalize ${statusFilter === st.id ? 'btn-tab-active' : 'btn-tab'}`}
             >
               {st.label}
             </button>
@@ -476,7 +472,7 @@ export default function StudentFeesPage() {
                           {/* Print / Save PDF Challan Button */}
                           <button
                             onClick={() => handleOpenChallan(inv)}
-                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:opacity-95 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                            className="btn-primary btn-sm"
                             title="Generate and Print Official 3-Copy Bank Challan / Save as PDF"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -487,10 +483,10 @@ export default function StudentFeesPage() {
                           {Array.isArray(inv.payments) && inv.payments.length > 0 && (
                             <button
                               onClick={() => setViewReceiptsInvoice(inv)}
-                              className="px-2.5 py-1.5 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                              className="btn-secondary btn-sm"
                               title="View Verified Payment Receipts"
                             >
-                              <History className="w-3.5 h-3.5 text-muted-foreground" />
+                              <History className="w-3.5 h-3.5" />
                               <span>Receipts</span>
                             </button>
                           )}
@@ -520,9 +516,9 @@ export default function StudentFeesPage() {
               </div>
               <button
                 onClick={() => setViewReceiptsInvoice(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -572,7 +568,7 @@ export default function StudentFeesPage() {
             <div className="p-4 border-t border-slate-200 bg-white flex justify-end">
               <button
                 onClick={() => setViewReceiptsInvoice(null)}
-                className="px-4 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                className="btn-secondary btn-sm"
               >
                 Close
               </button>

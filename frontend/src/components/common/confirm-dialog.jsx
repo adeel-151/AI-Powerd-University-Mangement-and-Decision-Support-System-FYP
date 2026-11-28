@@ -94,7 +94,7 @@ export default function ConfirmDialog() {
         <button
           type="button"
           onClick={() => close(false)}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+          className="btn-icon-sm absolute top-4 right-4"
           aria-label="Close confirmation dialog"
         >
           <X className="w-4 h-4" />
@@ -118,7 +118,7 @@ export default function ConfirmDialog() {
           <button
             type="button"
             onClick={() => close(false)}
-            className="btn-secondary !px-4 !py-2"
+            className="btn-secondary"
             autoFocus
           >
             {options.cancelText}
@@ -126,7 +126,7 @@ export default function ConfirmDialog() {
           <button
             type="button"
             onClick={() => close(true)}
-            className={`${confirmBtnClass} !px-4 !py-2`}
+            className={confirmBtnClass}
           >
             {options.confirmText}
           </button>

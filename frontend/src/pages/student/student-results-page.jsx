@@ -187,9 +187,9 @@ export default function StudentResultsPage() {
 
         <button
           onClick={() => setShowTranscriptModal(true)}
-          className="px-4 py-2.5 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-sm self-start sm:self-auto"
+          className="btn-secondary self-start sm:self-auto"
         >
-          <Printer className="w-4 h-4 text-purple-400" />
+          <Printer className="w-4 h-4 text-primary" />
           <span>View & Print Official Transcript</span>
         </button>
       </div>
@@ -265,11 +265,7 @@ export default function StudentResultsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('transcript')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'transcript'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'transcript' ? 'btn-tab-active' : 'btn-tab'}
         >
           <FileText className="w-4 h-4" />
           <span>Semester-wise Official Transcript ({semesterGroups.length} Terms)</span>
@@ -277,11 +273,7 @@ export default function StudentResultsPage() {
 
         <button
           onClick={() => setActiveTab('exams')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'exams'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'exams' ? 'btn-tab-active' : 'btn-tab'}
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>Exam Assessments & Component Scores ({examResultsData.length})</span>
@@ -295,16 +287,12 @@ export default function StudentResultsPage() {
           <div className="glass-card p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-muted-foreground">Filter by Academic Term:</span>
-              <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
                 {sessionOptions.slice(0, 6).map((term) => (
                   <button
                     key={term}
                     onClick={() => setSelectedSemester(term)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      selectedSemester === term
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={selectedSemester === term ? 'btn-tab-active' : 'btn-tab'}
                   >
                     {term === 'all' ? 'All Semesters' : term}
                   </button>
@@ -515,16 +503,16 @@ export default function StudentResultsPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={handlePrintTranscript}
-                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                  className="btn-primary btn-sm"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Document</span>
                 </button>
                 <button
                   onClick={() => setShowTranscriptModal(false)}
-                  className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="btn-icon-sm"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>

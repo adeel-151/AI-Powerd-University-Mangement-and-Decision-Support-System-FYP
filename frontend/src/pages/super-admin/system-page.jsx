@@ -100,7 +100,7 @@ export default function SystemPage() {
               refetchFlags();
               refetchMetrics();
             }}
-            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="btn-icon"
             title="Refresh System Status"
           >
             <RefreshCw className="w-4 h-4" />
@@ -109,7 +109,7 @@ export default function SystemPage() {
           <button
             onClick={handleManualBackup}
             disabled={isBackingUp}
-            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <HardDriveDownload className="w-4 h-4" />
             <span>{isBackingUp ? 'Snapshotting...' : 'Trigger PostgreSQL Backup'}</span>

@@ -108,7 +108,7 @@ export default function DeptStudentsPage() {
             <button
               onClick={() => refetch()}
               disabled={isFetching}
-              className="p-2.5 rounded-xl border border-border bg-white dark:bg-card hover:bg-muted text-foreground transition-colors cursor-pointer"
+              className="btn-icon"
               title="Refresh Student Roster"
             >
               <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
@@ -131,7 +131,7 @@ export default function DeptStudentsPage() {
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-secondary hover:bg-secondary/80 text-secondary-foreground transition-colors cursor-pointer"
+              className="btn-secondary"
             >
               Search
             </button>
@@ -178,7 +178,7 @@ export default function DeptStudentsPage() {
                   setStatusFilter('');
                   setPage(1);
                 }}
-                className="px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="btn-ghost"
               >
                 Clear Filters
               </button>
@@ -287,14 +287,14 @@ export default function DeptStudentsPage() {
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="p-1.5 rounded-lg border border-border bg-white dark:bg-card hover:bg-muted text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="p-1.5 rounded-lg border border-border bg-white dark:bg-card hover:bg-muted text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

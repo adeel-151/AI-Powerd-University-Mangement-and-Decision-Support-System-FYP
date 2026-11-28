@@ -495,9 +495,9 @@ export default function TimetableCollisionStudio({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={() => printElementById('printable-timetable-datesheet', 'UniSmart_Schedule_Matrix')}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162742] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+              className="btn-secondary"
             >
-              <Printer className="w-4 h-4 text-indigo-500" />
+              <Printer className="w-4 h-4 text-primary" />
               <span>Print Schedule</span>
             </button>
 
@@ -506,7 +506,7 @@ export default function TimetableCollisionStudio({
                 setAiSimulationResult(null);
                 setIsAiSolverOpen(true);
               }}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold flex items-center gap-2 shadow-md shadow-indigo-500/25 transition-all cursor-pointer active:scale-95"
+              className="btn-ai"
             >
               <Sparkles className="w-4 h-4" />
               <span>Solve with AI</span>
@@ -524,7 +524,7 @@ export default function TimetableCollisionStudio({
                 setPreflightStatus(null);
                 setIsScheduleModalOpen(true);
               }}
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all cursor-pointer active:scale-95"
+              className="btn-primary"
             >
               <Plus className="w-4 h-4" />
               <span>Schedule Slot</span>
@@ -544,7 +544,7 @@ export default function TimetableCollisionStudio({
             </div>
             <button
               onClick={() => setShowConflictsOnly(!showConflictsOnly)}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 transition-colors shrink-0 text-[11px] cursor-pointer"
+              className="btn-danger btn-sm shrink-0"
             >
               {showConflictsOnly ? 'Show All Slots' : 'Isolate Conflicts Only'}
             </button>
@@ -694,16 +694,12 @@ export default function TimetableCollisionStudio({
                 <button
                   key={d.id}
                   onClick={() => setActiveDay(d.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    activeDay === d.id
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'bg-slate-100 dark:bg-[#162742] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-                  }`}
+                  className={activeDay === d.id ? 'btn-tab-active' : 'btn-tab'}
                 >
                   <span>{d.label}</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                      activeDay === d.id ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      activeDay === d.id ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
                     }`}
                   >
                     {dayCount}
@@ -717,36 +713,24 @@ export default function TimetableCollisionStudio({
           </div>
 
           {/* View Mode Switcher */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#162742] rounded-xl border border-slate-200 dark:border-slate-700 self-end sm:self-auto">
+          <div className="flex items-center gap-1 p-1 bg-muted/60 rounded-xl border border-border self-end sm:self-auto">
             <button
               onClick={() => setViewMode('matrix')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'matrix'
-                  ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+              className={viewMode === 'matrix' ? 'btn-tab-active' : 'btn-tab'}
             >
               <Grid3X3 className="w-3.5 h-3.5" />
               <span>Collision Matrix</span>
             </button>
             <button
               onClick={() => setViewMode('cards')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+              className={viewMode === 'cards' ? 'btn-tab-active' : 'btn-tab'}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Day Cards</span>
             </button>
             <button
               onClick={() => setViewMode('audit')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'audit'
-                  ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+              className={viewMode === 'audit' ? 'btn-tab-active' : 'btn-tab'}
             >
               <List className="w-3.5 h-3.5" />
               <span>Audit Table</span>
@@ -1045,7 +1029,7 @@ export default function TimetableCollisionStudio({
                             deleteSlotMutation.mutate(slot.id);
                           }
                         }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
+                        className="btn-icon-sm hover:!text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-950/40"
                         title="Delete slot"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1320,14 +1304,14 @@ export default function TimetableCollisionStudio({
                 <button
                   type="button"
                   onClick={() => setIsScheduleModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createSlotMutation.isPending || preflightStatus?.hasCollision}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {createSlotMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Schedule Lecture</span>
@@ -1532,7 +1516,7 @@ export default function TimetableCollisionStudio({
                     setIsAiSolverOpen(false);
                     setAiSimulationResult(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Close
                 </button>
@@ -1542,7 +1526,7 @@ export default function TimetableCollisionStudio({
                     type="button"
                     disabled={aiOptimizeMutation.isPending}
                     onClick={() => aiOptimizeMutation.mutate({ mode: 'dry-run' })}
-                    className="px-4 py-2 rounded-xl border border-indigo-600 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                    className="btn-ai"
                   >
                     {aiOptimizeMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <Play className="w-3.5 h-3.5" />
@@ -1564,7 +1548,7 @@ export default function TimetableCollisionStudio({
                         aiOptimizeMutation.mutate({ mode: 'commit' });
                       }
                     }}
-                    className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                    className="btn-success"
                   >
                     {aiOptimizeMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1675,7 +1659,7 @@ export default function TimetableCollisionStudio({
                     }
                   }}
                   disabled={deleteSlotMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="btn-soft-danger"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Remove Slot</span>
@@ -1684,7 +1668,7 @@ export default function TimetableCollisionStudio({
                 <button
                   type="button"
                   onClick={() => setSelectedSlotForInspect(null)}
-                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold cursor-pointer"
+                  className="btn-primary"
                 >
                   Close
                 </button>

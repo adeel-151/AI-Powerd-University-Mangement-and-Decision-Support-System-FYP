@@ -316,9 +316,9 @@ export default function AiAnalyticsPage() {
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
             onClick={() => printElementById('printable-executive-ai-report', `UniSmart_AI_Executive_Retention_Report_${new Date().toISOString().slice(0, 10)}`)}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            className="btn-secondary"
           >
-            <Printer className="w-4 h-4 text-blue-600" />
+            <Printer className="w-4 h-4 text-primary" />
             <span>Print Report</span>
           </button>
 
@@ -326,7 +326,7 @@ export default function AiAnalyticsPage() {
           <button
             disabled={recalculateMutation.isPending}
             onClick={() => recalculateMutation.mutate()}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all cursor-pointer disabled:opacity-50"
+            className="btn-ai"
           >
             {recalculateMutation.isPending ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -397,11 +397,7 @@ export default function AiAnalyticsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('risk')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'risk'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'risk' ? 'btn-tab-active' : 'btn-tab'}
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Early Warning Risk Cohort ({riskAssessments.length})</span>
@@ -409,23 +405,15 @@ export default function AiAnalyticsPage() {
 
         <button
           onClick={() => setActiveTab('copilot')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'copilot'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'copilot' ? 'btn-tab-active' : 'btn-tab'}
         >
-          <BrainCircuit className="w-4 h-4 text-purple-400" />
+          <BrainCircuit className="w-4 h-4" />
           <span>AI Institutional Copilot</span>
         </button>
 
         <button
           onClick={() => setActiveTab('gpa')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'gpa'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'gpa' ? 'btn-tab-active' : 'btn-tab'}
         >
           <BarChart3 className="w-4 h-4" />
           <span>University GPA Distribution</span>
@@ -433,13 +421,9 @@ export default function AiAnalyticsPage() {
 
         <button
           onClick={() => setActiveTab('triage')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'triage'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'triage' ? 'btn-tab-active' : 'btn-tab'}
         >
-          <Zap className="w-4 h-4 text-amber-400" />
+          <Zap className="w-4 h-4" />
           <span>NLP Grievance Triage Classifier</span>
         </button>
       </div>
@@ -462,7 +446,7 @@ export default function AiAnalyticsPage() {
               </div>
 
               {/* Risk Band Buttons */}
-              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
                 {[
                   { id: 'all', label: 'All Tiers' },
                   { id: 'high', label: 'High Risk' },
@@ -472,11 +456,7 @@ export default function AiAnalyticsPage() {
                   <button
                     key={band.id}
                     onClick={() => setSelectedRiskBand(band.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                      selectedRiskBand === band.id
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={selectedRiskBand === band.id ? 'btn-tab-active' : 'btn-tab'}
                   >
                     {band.label}
                   </button>
@@ -1146,7 +1126,7 @@ export default function AiAnalyticsPage() {
                 <button
                   type="button"
                   onClick={() => setWarningModalItem(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
@@ -1159,7 +1139,7 @@ export default function AiAnalyticsPage() {
                       customMessage: customWarningMsg || undefined,
                     })
                   }
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-rose-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  className="btn-danger"
                 >
                   {sendWarningMutation.isPending && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1178,9 +1158,9 @@ export default function AiAnalyticsPage() {
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900">
             <button
               onClick={() => setCounselingModalItem(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute top-4 right-4"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
@@ -1227,7 +1207,7 @@ export default function AiAnalyticsPage() {
                         notes: 'Flag cleared after counseling session.',
                       })
                     }
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    className="btn-soft-danger btn-sm"
                   >
                     Clear Flag
                   </button>
@@ -1237,7 +1217,7 @@ export default function AiAnalyticsPage() {
                   <button
                     type="button"
                     onClick={() => setCounselingModalItem(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                    className="btn-secondary"
                   >
                     Cancel
                   </button>
@@ -1251,7 +1231,7 @@ export default function AiAnalyticsPage() {
                         notes: counselingNotes || 'Flagged for academic counseling session.',
                       })
                     }
-                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-rose-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                    className="btn-danger"
                   >
                     {toggleFlagMutation.isPending && (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1271,9 +1251,9 @@ export default function AiAnalyticsPage() {
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setDetailModalItem(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute top-4 right-4"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
@@ -1368,7 +1348,7 @@ export default function AiAnalyticsPage() {
               <button
                 type="button"
                 onClick={() => setDetailModalItem(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer transition-colors"
+                className="btn-primary"
               >
                 Close
               </button>

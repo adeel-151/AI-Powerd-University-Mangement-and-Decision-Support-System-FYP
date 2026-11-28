@@ -303,25 +303,17 @@ export default function StudentTimetablePage() {
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center">
           {/* View Switcher: Day vs Week */}
-          <div className="flex items-center p-1 rounded-xl bg-muted/60 border border-border text-xs font-semibold">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border text-xs font-semibold">
             <button
               onClick={() => setViewMode('day')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'day'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={viewMode === 'day' ? 'btn-tab-active' : 'btn-tab'}
             >
               <List className="w-3.5 h-3.5" />
               <span>Day View</span>
             </button>
             <button
               onClick={() => setViewMode('week')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'week'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={viewMode === 'week' ? 'btn-tab-active' : 'btn-tab'}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Full Week</span>
@@ -334,7 +326,7 @@ export default function StudentTimetablePage() {
               toast.success('Timetable schedule refreshed');
             }}
             disabled={isRefetching}
-            className="p-2.5 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-xs"
+            className="btn-icon"
             title="Refresh schedule"
           >
             <RefreshCw className={`w-4 h-4 ${isRefetching ? 'animate-spin text-primary' : ''}`} />
@@ -342,7 +334,7 @@ export default function StudentTimetablePage() {
 
           <button
             onClick={handlePrint}
-            className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Timetable</span>

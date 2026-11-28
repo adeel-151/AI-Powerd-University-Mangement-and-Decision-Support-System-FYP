@@ -443,7 +443,7 @@ export default function StudentDetailPage() {
           {isDirty && (
             <button
               onClick={handleReset}
-              className="px-3 py-2 rounded-xl bg-card border border-border text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="btn-secondary"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Discard Changes</span>
@@ -452,7 +452,7 @@ export default function StudentDetailPage() {
 
           <button
             onClick={() => setIsIdCardModalOpen(true)}
-            className="px-3 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:border-primary/50 text-foreground transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="btn-secondary"
           >
             <IdCard className="w-3.5 h-3.5 text-primary" />
             <span>ID Card Preview</span>
@@ -461,11 +461,7 @@ export default function StudentDetailPage() {
           <button
             onClick={handleSaveAll}
             disabled={updateMutation.isPending || !isDirty}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-2 cursor-pointer shadow-md ${
-              isDirty
-                ? 'bg-gradient-to-r from-[#10A6A6] to-[#16345C] text-white hover:opacity-95 shadow-teal-500/20 scale-100'
-                : 'bg-muted text-muted-foreground border border-border cursor-not-allowed opacity-60'
-            }`}
+            className={isDirty ? 'btn-ai' : 'btn-secondary opacity-50 cursor-not-allowed'}
           >
             {updateMutation.isPending ? (
               <>
@@ -546,14 +542,10 @@ export default function StudentDetailPage() {
       </div>
 
       {/* Tabs Bar */}
-      <div className="flex border-b border-border/80 gap-1 overflow-x-auto scrollbar-none">
+      <div className="flex border-b border-border/80 gap-1.5 pb-2 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveTab('profile')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'profile'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/40'
-          }`}
+          className={activeTab === 'profile' ? 'btn-tab-active' : 'btn-tab'}
         >
           <UserCheck className="w-4 h-4" />
           <span>Profile & Identity</span>
@@ -561,11 +553,7 @@ export default function StudentDetailPage() {
 
         <button
           onClick={() => setActiveTab('academics')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'academics'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/40'
-          }`}
+          className={activeTab === 'academics' ? 'btn-tab-active' : 'btn-tab'}
         >
           <GraduationCap className="w-4 h-4" />
           <span>Academics & Enrollment</span>
@@ -573,11 +561,7 @@ export default function StudentDetailPage() {
 
         <button
           onClick={() => setActiveTab('fees')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'fees'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/40'
-          }`}
+          className={activeTab === 'fees' ? 'btn-tab-active' : 'btn-tab'}
         >
           <CreditCard className="w-4 h-4" />
           <span>Fee & Financial Records</span>
@@ -590,11 +574,7 @@ export default function StudentDetailPage() {
 
         <button
           onClick={() => setActiveTab('courses')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'courses'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/40'
-          }`}
+          className={activeTab === 'courses' ? 'btn-tab-active' : 'btn-tab'}
         >
           <BookOpen className="w-4 h-4" />
           <span>Course Registrations & Results</span>
@@ -1145,7 +1125,7 @@ export default function StudentDetailPage() {
                               {hasPayments && (
                                 <button
                                   onClick={() => setExpandedInvoiceId(isExpanded ? null : inv.id)}
-                                  className="p-1 rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground text-[10px] font-medium transition-colors cursor-pointer inline-flex items-center gap-0.5"
+                                  className="btn-secondary btn-sm"
                                   title="View Receipts"
                                 >
                                   {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -1166,7 +1146,7 @@ export default function StudentDetailPage() {
                                     });
                                     setIsRecordPaymentOpen(true);
                                   }}
-                                  className="px-2 py-1 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/20 text-[10px] font-bold transition-colors cursor-pointer"
+                                  className="btn-soft-success btn-sm"
                                 >
                                   Pay Balance
                                 </button>
@@ -1177,7 +1157,7 @@ export default function StudentDetailPage() {
                                   setSelectedInvoiceForModal(inv);
                                   setIsChallanModalOpen(true);
                                 }}
-                                className="px-2 py-1 rounded-md bg-card border border-border hover:border-primary text-foreground text-[10px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                                className="btn-secondary btn-sm"
                               >
                                 <Printer className="w-3 h-3 text-primary" />
                                 <span>Challan</span>
@@ -1502,18 +1482,18 @@ export default function StudentDetailPage() {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsRecordPaymentOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={recordPaymentMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="btn-success"
                 >
                   {recordPaymentMutation.isPending ? 'Processing...' : 'Confirm & Record Payment'}
                 </button>
@@ -1545,7 +1525,7 @@ export default function StudentDetailPage() {
               </div>
               <button
                 onClick={() => setIsCreateInvoiceOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1622,14 +1602,14 @@ export default function StudentDetailPage() {
                 <button
                   type="button"
                   onClick={() => setIsCreateInvoiceOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createInvoiceMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-[#16345C] hover:bg-[#10A6A6] text-white font-bold text-xs shadow-md transition-all inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {createInvoiceMutation.isPending ? 'Generating...' : 'Issue Fee Invoice'}
                 </button>
@@ -1661,7 +1641,7 @@ export default function StudentDetailPage() {
               </div>
               <button
                 onClick={() => setIsApplyScholarshipOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1712,14 +1692,14 @@ export default function StudentDetailPage() {
                 <button
                   type="button"
                   onClick={() => setIsApplyScholarshipOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={updateInvoiceMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-md transition-all inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="btn-gold"
                 >
                   {updateInvoiceMutation.isPending ? 'Updating...' : 'Apply Concession'}
                 </button>
@@ -1746,7 +1726,7 @@ export default function StudentDetailPage() {
               </h3>
               <button
                 onClick={() => setIsIdCardModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1796,7 +1776,7 @@ export default function StudentDetailPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => printElementById('printable-superadmin-student-id-card', `Student_ID_${formData.rollNumber || 'Card'}`)}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md transition-colors"
+                className="btn-primary"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Official Card</span>
@@ -1826,7 +1806,7 @@ export default function StudentDetailPage() {
               </div>
               <button
                 onClick={() => setIsChallanModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1912,7 +1892,7 @@ export default function StudentDetailPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => printElementById('printable-superadmin-challan-voucher', `Fee_Voucher_${selectedInvoiceForModal.invoiceNumber || 'Record'}`)}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md transition-colors"
+                className="btn-primary"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print 3-Copy Voucher</span>

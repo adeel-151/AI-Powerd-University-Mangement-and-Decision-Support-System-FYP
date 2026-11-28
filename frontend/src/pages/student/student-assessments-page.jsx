@@ -487,7 +487,7 @@ export default function StudentAssessmentsPage() {
                         <button
                           type="button"
                           disabled
-                          className="w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-extrabold text-xs cursor-not-allowed flex items-center justify-center gap-1.5 opacity-90 shadow-sm"
+                          className="btn-soft-danger w-full cursor-not-allowed opacity-85"
                         >
                           <Ban className="w-4 h-4" />
                           <span>Assessment Disqualified</span>
@@ -496,7 +496,7 @@ export default function StudentAssessmentsPage() {
                         <button
                           type="button"
                           onClick={() => handleViewResult(a.myAttemptId)}
-                          className="w-full py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600 text-emerald-600 hover:text-white font-extrabold text-xs border border-emerald-500/30 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                          className="btn-soft-success w-full"
                         >
                           <Award className="w-4 h-4" />
                           <span>View Graded Result & Feedback</span>
@@ -505,7 +505,7 @@ export default function StudentAssessmentsPage() {
                         <button
                           type="button"
                           onClick={() => handleStartQuiz(a)}
-                          className="w-full py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                          className="btn-ai w-full"
                         >
                           <Clock className="w-4 h-4" />
                           <span>{a.myAttemptStatus === 'in_progress' ? 'Resume Online Quiz' : 'Start Online Quiz'}</span>
@@ -518,7 +518,7 @@ export default function StudentAssessmentsPage() {
                           setActiveAssignment(a);
                           setSubmissionModalOpen(true);
                         }}
-                        className="w-full py-2 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                        className="btn-soft-primary w-full"
                       >
                         <UploadCloud className="w-4 h-4" />
                         <span>Submit Assignment</span>
@@ -650,7 +650,7 @@ export default function StudentAssessmentsPage() {
                     type="button"
                     disabled={currentQuestionIndex === 0}
                     onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                    className="btn-secondary"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Previous Question</span>
@@ -660,7 +660,7 @@ export default function StudentAssessmentsPage() {
                     <button
                       type="button"
                       onClick={() => setCurrentQuestionIndex((prev) => Math.min(activeQuizSession.questions.length - 1, prev + 1))}
-                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                      className="btn-primary"
                     >
                       <span>Next Question</span>
                       <ChevronRight className="w-4 h-4" />
@@ -670,7 +670,7 @@ export default function StudentAssessmentsPage() {
                       type="button"
                       onClick={() => handleFinalSubmitQuiz(false)}
                       disabled={isSubmittingQuiz}
-                      className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                      className="btn-success"
                     >
                       {isSubmittingQuiz ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                       <span>Review & Submit Quiz</span>
@@ -726,7 +726,7 @@ export default function StudentAssessmentsPage() {
                     type="button"
                     onClick={() => handleFinalSubmitQuiz(false)}
                     disabled={isSubmittingQuiz}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    className="btn-success w-full"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Submit Quiz Now</span>
@@ -782,7 +782,7 @@ export default function StudentAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setActiveWarning(null)}
-                className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs shadow-md shadow-amber-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="btn-gold w-full"
               >
                 <Check className="w-4 h-4 stroke-[3]" />
                 <span>I Understand & Resume Test</span>
@@ -934,7 +934,7 @@ export default function StudentAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setResultModalData(null)}
-                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors"
+                className="btn-primary"
               >
                 Close & Return
               </button>
@@ -957,7 +957,7 @@ export default function StudentAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setSubmissionModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -991,7 +991,7 @@ export default function StudentAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setSubmissionModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -1000,7 +1000,7 @@ export default function StudentAssessmentsPage() {
                 type="button"
                 onClick={() => submitAssignmentMutation.mutate()}
                 disabled={submitAssignmentMutation.isPending || (!submissionText.trim() && !attachmentUrl.trim())}
-                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all disabled:opacity-50"
+                className="btn-primary"
               >
                 {submitAssignmentMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

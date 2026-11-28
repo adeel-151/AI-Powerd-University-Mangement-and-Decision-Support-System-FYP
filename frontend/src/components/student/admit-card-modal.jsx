@@ -151,7 +151,7 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
             {!isFinancialHoldActive && (
               <button
                 onClick={handlePrint}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all cursor-pointer active:scale-95"
+                className="btn-primary"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Slip</span>
@@ -159,7 +159,8 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
             )}
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer border border-slate-200"
+              className="btn-icon"
+              aria-label="Close admit card"
             >
               <X className="w-4 h-4" />
             </button>
@@ -221,7 +222,7 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
               <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
                 <button
                   onClick={handleNavigateFees}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-teal-600 to-[#16345C] hover:opacity-95 text-white font-bold text-xs shadow-lg shadow-teal-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="btn-primary btn-lg w-full sm:w-auto"
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>Settle Fees Online via Portal</span>
@@ -231,7 +232,7 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
                 {/* Viva / Examiner Demo Bypass Switch */}
                 <button
                   onClick={() => setVivaBypassHold(true)}
-                  className="w-full sm:w-auto px-4 py-3 rounded-xl bg-card border border-border hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="btn-secondary btn-lg w-full sm:w-auto"
                   title="Examiner Viva switch to preview verified print slip"
                 >
                   <Eye className="w-3.5 h-3.5 text-primary" />

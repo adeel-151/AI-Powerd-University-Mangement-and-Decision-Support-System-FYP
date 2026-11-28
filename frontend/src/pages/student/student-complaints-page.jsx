@@ -185,7 +185,7 @@ export default function StudentComplaintsPage() {
 
         <button
           onClick={() => setActiveTab('new')}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer self-start sm:self-auto"
+          className="btn-ai self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Lodge New Grievance</span>
@@ -231,11 +231,7 @@ export default function StudentComplaintsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('tickets')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'tickets'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'tickets' ? 'btn-tab-active' : 'btn-tab'}
         >
           <MessageSquare className="w-4 h-4" />
           <span>My Tickets ({complaints.length})</span>
@@ -243,11 +239,7 @@ export default function StudentComplaintsPage() {
 
         <button
           onClick={() => setActiveTab('new')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'new'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'new' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Plus className="w-4 h-4" />
           <span>Lodge New Grievance</span>
@@ -271,16 +263,12 @@ export default function StudentComplaintsPage() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-semibold">Status:</span>
-              <div className="flex items-center p-1 rounded-xl bg-muted/60 border border-border">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
                 {['all', 'open', 'in_progress', 'resolved'].map((st) => (
                   <button
                     key={st}
                     onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                      statusFilter === st
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={`capitalize ${statusFilter === st ? 'btn-tab-active' : 'btn-tab'}`}
                   >
                     {st.replace('_', ' ')}
                   </button>
@@ -451,7 +439,7 @@ export default function StudentComplaintsPage() {
                   type="button"
                   onClick={handleRunAiAnalysis}
                   disabled={triageMutation.isPending}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="btn-soft-primary w-full sm:w-auto"
                 >
                   {triageMutation.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -464,7 +452,7 @@ export default function StudentComplaintsPage() {
                 <button
                   type="submit"
                   disabled={submitComplaintMutation.isPending}
-                  className="w-full sm:flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer disabled:opacity-50"
+                  className="btn-ai w-full sm:flex-1"
                 >
                   {submitComplaintMutation.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -545,9 +533,9 @@ export default function StudentComplaintsPage() {
               </div>
               <button
                 onClick={() => setSelectedTicket(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -578,7 +566,7 @@ export default function StudentComplaintsPage() {
 
             <button
               onClick={() => setSelectedTicket(null)}
-              className="w-full py-2.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-800 transition-colors cursor-pointer mt-2"
+              className="btn-secondary w-full mt-2"
             >
               Close Ticket
             </button>

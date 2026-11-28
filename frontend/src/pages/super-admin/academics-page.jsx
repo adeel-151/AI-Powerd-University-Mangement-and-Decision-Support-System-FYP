@@ -172,7 +172,7 @@ export default function AcademicsPage() {
           {activeTab === 'courses' && (
             <button
               onClick={() => setIsAddCourseModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+              className="btn-primary"
             >
               <Plus className="w-4 h-4" />
               <span>Add Accredited Course</span>
@@ -182,7 +182,7 @@ export default function AcademicsPage() {
           {activeTab === 'sections' && (
             <button
               onClick={() => setIsAddSectionModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+              className="btn-primary"
             >
               <Plus className="w-4 h-4" />
               <span>Create Course Section</span>
@@ -192,14 +192,10 @@ export default function AcademicsPage() {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-border/80 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 border-b border-border/80 overflow-x-auto pb-2">
         <button
           onClick={() => setActiveTab('courses')}
-          className={`px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 cursor-pointer ${
-            activeTab === 'courses'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
+          className={activeTab === 'courses' ? 'btn-tab-active' : 'btn-tab'}
         >
           <BookOpen className="w-4 h-4" />
           <span>Courses Catalog ({courses.length})</span>
@@ -207,11 +203,7 @@ export default function AcademicsPage() {
 
         <button
           onClick={() => setActiveTab('sections')}
-          className={`px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 cursor-pointer ${
-            activeTab === 'sections'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
+          className={activeTab === 'sections' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Users className="w-4 h-4" />
           <span>Sections & Capacity ({sections.length})</span>
@@ -219,11 +211,7 @@ export default function AcademicsPage() {
 
         <button
           onClick={() => setActiveTab('departments')}
-          className={`px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 cursor-pointer ${
-            activeTab === 'departments'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
+          className={activeTab === 'departments' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Layers className="w-4 h-4" />
           <span>Departments ({departments.length})</span>
@@ -231,11 +219,7 @@ export default function AcademicsPage() {
 
         <button
           onClick={() => setActiveTab('faculties')}
-          className={`px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 cursor-pointer ${
-            activeTab === 'faculties'
-              ? 'border-primary text-primary bg-primary/5'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
+          className={activeTab === 'faculties' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Building className="w-4 h-4" />
           <span>Faculties ({faculties.length})</span>
@@ -552,15 +536,15 @@ export default function AcademicsPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddCourseModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-md transition-all cursor-pointer"
+                  className="btn-primary"
                 >
-                  Save & Publish Course
+                  Save &amp; Publish Course
                 </button>
               </div>
             </form>
@@ -574,7 +558,7 @@ export default function AcademicsPage() {
           <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative border border-slate-200 text-slate-900">
             <button
               onClick={() => setIsAddSectionModalOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute right-4 top-4"
             >
               <X className="w-4 h-4" />
             </button>
@@ -647,13 +631,13 @@ export default function AcademicsPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddSectionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-md transition-all cursor-pointer"
+                  className="btn-primary"
                 >
                   Create Section
                 </button>

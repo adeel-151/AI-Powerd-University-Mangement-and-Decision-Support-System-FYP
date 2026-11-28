@@ -333,7 +333,7 @@ export default function DeptComplaintsPage() {
             </div>
             <button
               type="submit"
-              className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+              className="btn-primary"
             >
               Search
             </button>
@@ -348,11 +348,7 @@ export default function DeptComplaintsPage() {
                   setStatusFilter(st.id);
                   setPage(1);
                 }}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                  statusFilter === st.id
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/70'
-                }`}
+                className={`capitalize ${statusFilter === st.id ? 'btn-tab-active' : 'btn-tab'}`}
               >
                 {st.label}
               </button>
@@ -406,7 +402,7 @@ export default function DeptComplaintsPage() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="w-full px-3 py-1.5 rounded-xl border border-border hover:bg-muted text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="btn-secondary w-full"
             >
               Clear All Filters
             </button>
@@ -562,7 +558,7 @@ export default function DeptComplaintsPage() {
                       <td className="p-3.5 text-right">
                         <button
                           onClick={() => openResolutionModal(item)}
-                          className="px-3 py-1.5 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="btn-soft-primary btn-sm"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Review & Resolve</span>
@@ -585,14 +581,14 @@ export default function DeptComplaintsPage() {
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="px-3 py-1 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+                className="btn-secondary btn-sm"
               >
                 Previous
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
                 disabled={page >= pagination.totalPages}
-                className="px-3 py-1 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+                className="btn-secondary btn-sm"
               >
                 Next
               </button>
@@ -615,9 +611,9 @@ export default function DeptComplaintsPage() {
               </div>
               <button
                 onClick={() => setActiveTicketId(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -774,14 +770,14 @@ export default function DeptComplaintsPage() {
                     <button
                       type="button"
                       onClick={() => setActiveTicketId(null)}
-                      className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                      className="btn-secondary"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={updateStatusMutation.isPending}
-                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      className="btn-primary"
                     >
                       {updateStatusMutation.isPending ? (
                         <>

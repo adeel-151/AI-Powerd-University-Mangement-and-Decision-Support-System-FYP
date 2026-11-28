@@ -462,7 +462,7 @@ export default function ProfileSettingsPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => refetch()}
-              className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
+              className="btn-secondary"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Refresh</span>
@@ -471,14 +471,10 @@ export default function ProfileSettingsPage() {
         </div>
 
         {/* 2. Top Navigation Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pt-6 border-t border-border/80 mt-6 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pt-6 border-t border-border/80 mt-6 scrollbar-none">
           <button
             onClick={() => setActiveTab('personal')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-              activeTab === 'personal'
-                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-            }`}
+            className={activeTab === 'personal' ? 'btn-tab-active' : 'btn-tab'}
           >
             <User className="w-3.5 h-3.5" />
             <span>Personal Information</span>
@@ -486,11 +482,7 @@ export default function ProfileSettingsPage() {
 
           <button
             onClick={() => setActiveTab('academic')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-              activeTab === 'academic'
-                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-            }`}
+            className={activeTab === 'academic' ? 'btn-tab-active' : 'btn-tab'}
           >
             {isStudent ? <GraduationCap className="w-3.5 h-3.5" /> : isTeacher ? <BookOpen className="w-3.5 h-3.5" /> : <Building2 className="w-3.5 h-3.5" />}
             <span>{isStudent ? 'Academic Record' : isTeacher ? 'Teaching & Faculty' : 'Institutional Scope'}</span>
@@ -498,11 +490,7 @@ export default function ProfileSettingsPage() {
 
           <button
             onClick={() => setActiveTab('security')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-              activeTab === 'security'
-                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-            }`}
+            className={activeTab === 'security' ? 'btn-tab-active' : 'btn-tab'}
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Security & Login</span>
@@ -510,11 +498,7 @@ export default function ProfileSettingsPage() {
 
           <button
             onClick={() => setActiveTab('preferences')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-              activeTab === 'preferences'
-                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-            }`}
+            className={activeTab === 'preferences' ? 'btn-tab-active' : 'btn-tab'}
           >
             <Bell className="w-3.5 h-3.5" />
             <span>Notifications & Preferences</span>
@@ -522,11 +506,7 @@ export default function ProfileSettingsPage() {
 
           <button
             onClick={() => setActiveTab('requests')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-              activeTab === 'requests'
-                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-            }`}
+            className={activeTab === 'requests' ? 'btn-tab-active' : 'btn-tab'}
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{isDeptAdmin || isSuperAdmin ? 'Review Requests Queue' : 'Official Change Requests'}</span>
@@ -1396,14 +1376,14 @@ export default function ProfileSettingsPage() {
                   <button
                     type="button"
                     onClick={() => setIsSubmittingRequest(false)}
-                    className="px-4 py-2 rounded-xl bg-muted text-foreground text-xs font-semibold cursor-pointer"
+                    className="btn-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitChangeRequestMutation.isPending}
-                    className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="btn-primary"
                   >
                     {submitChangeRequestMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>Submit for Administrative Approval</span>
@@ -1526,7 +1506,7 @@ export default function ProfileSettingsPage() {
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 onClick={() => setReviewModalData(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                className="btn-secondary btn-sm"
               >
                 Close
               </button>
@@ -1539,7 +1519,7 @@ export default function ProfileSettingsPage() {
                   })
                 }
                 disabled={reviewChangeRequestMutation.isPending}
-                className="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 cursor-pointer"
+                className="btn-soft-danger btn-sm"
               >
                 Reject Request
               </button>
@@ -1552,7 +1532,7 @@ export default function ProfileSettingsPage() {
                   })
                 }
                 disabled={reviewChangeRequestMutation.isPending}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer shadow-md"
+                className="btn-primary btn-sm"
               >
                 Approve & Apply
               </button>

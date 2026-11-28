@@ -170,9 +170,9 @@ export default function StudentAttendancePage() {
           <button
             type="button"
             onClick={() => openAiCopilot('Meri attendance summary check karo aur HEC 75% warning status batao')}
-            className="px-4 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            className="btn-ai"
           >
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+            <Sparkles className="w-4 h-4" />
             <span>Check with AI Advisor</span>
           </button>
 
@@ -276,11 +276,7 @@ export default function StudentAttendancePage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setActiveTab('courses')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'courses'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
+            className={activeTab === 'courses' ? 'btn-tab-active' : 'btn-tab'}
           >
             <ClipboardCheck className="w-4 h-4" />
             <span>Course Attendance Breakdown ({attendanceList.length})</span>
@@ -288,11 +284,7 @@ export default function StudentAttendancePage() {
 
           <button
             onClick={() => setActiveTab('schedule')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === 'schedule'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
+            className={activeTab === 'schedule' ? 'btn-tab-active' : 'btn-tab'}
           >
             <Calendar className="w-4 h-4" />
             <span>Lecture Timetable Schedule</span>
@@ -300,7 +292,7 @@ export default function StudentAttendancePage() {
         </div>
 
         {activeTab === 'courses' && attendanceList.length > 0 && (
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
             {[
               { id: 'all', label: 'All Courses' },
               { id: 'eligible', label: 'Eligible (≥75%)' },
@@ -309,11 +301,7 @@ export default function StudentAttendancePage() {
               <button
                 key={pill.id}
                 onClick={() => setFilterMode(pill.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  filterMode === pill.id
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className={filterMode === pill.id ? 'btn-tab-active' : 'btn-tab'}
               >
                 {pill.label}
               </button>

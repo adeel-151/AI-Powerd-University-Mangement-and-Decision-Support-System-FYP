@@ -498,7 +498,7 @@ export default function AdminDashboard() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => navigate('/admin/students')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <Users className="w-3.5 h-3.5 text-blue-500" />
             <span>Students Directory</span>
@@ -506,7 +506,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={() => navigate('/admin/teachers')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <GraduationCap className="w-3.5 h-3.5 text-purple-500" />
             <span>Faculty Roster</span>
@@ -514,7 +514,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={() => navigate('/admin/academics')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
             <span>Academics & Courses</span>
@@ -522,7 +522,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={() => navigate('/admin/ai-analytics')}
-            className="px-3 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-xs font-semibold text-primary flex items-center gap-2 transition-all cursor-pointer border border-primary/20"
+            className="btn-soft-primary"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>AI Risk Analytics Hub</span>
@@ -530,7 +530,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={() => navigate('/admin/audit-logs')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
             <span>System Audit Stream</span>
@@ -538,11 +538,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={() => navigate('/admin/students')}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border ${
-              openGrievances > 0
-                ? 'bg-rose-500/10 text-rose-500 border-rose-500/30 hover:bg-rose-500/20'
-                : 'bg-muted/60 text-muted-foreground border-transparent hover:text-foreground'
-            }`}
+            className={openGrievances > 0 ? 'btn-soft-danger' : 'btn-secondary'}
           >
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Unresolved Grievances</span>
@@ -1538,7 +1534,7 @@ export default function AdminDashboard() {
               </div>
               <button
                 onClick={() => setIsSimulatorOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1645,7 +1641,7 @@ export default function AdminDashboard() {
                     type="button"
                     onClick={handleRunSimulation}
                     disabled={isSimulating}
-                    className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shadow-md shadow-teal-600/20 flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+                    className="btn-ai"
                   >
                     {isSimulating ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1731,7 +1727,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => printElementById('executive-briefing-sheet', 'UniSmart Executive Briefing')}
-                      className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-500 flex items-center gap-1.5 cursor-pointer shadow-sm"
+                      className="btn-primary btn-sm"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       <span>Print Official Executive Briefing</span>
@@ -1749,7 +1745,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setIsSimulatorOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-colors"
+                className="btn-secondary"
               >
                 Close Deck
               </button>

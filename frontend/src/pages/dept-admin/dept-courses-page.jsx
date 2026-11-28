@@ -350,7 +350,7 @@ export default function DeptCoursesPage() {
           <button
             onClick={handleRefreshAll}
             disabled={isFetching}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-primary/40 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+            className="btn-secondary"
             title="Sync Courses"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-primary ${isFetching ? 'animate-spin' : ''}`} />
@@ -359,7 +359,7 @@ export default function DeptCoursesPage() {
 
           <button
             onClick={() => openAddModalForSemester(selectedSemester !== 'all' ? selectedSemester : 1)}
-            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <Plus className="w-4 h-4" />
             <span>Add Course</span>
@@ -425,24 +425,16 @@ export default function DeptCoursesPage() {
                 Select Academic Semester
               </span>
             </div>
-            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
               <button
                 onClick={() => setViewMode('roadmap')}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  viewMode === 'roadmap'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className={viewMode === 'roadmap' ? 'btn-tab-active' : 'btn-tab'}
               >
                 Roadmap View
               </button>
               <button
                 onClick={() => setViewMode('table')}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  viewMode === 'table'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className={viewMode === 'table' ? 'btn-tab-active' : 'btn-tab'}
               >
                 Catalog Table
               </button>
@@ -456,11 +448,7 @@ export default function DeptCoursesPage() {
                 setSelectedSemester('all');
                 setPage(1);
               }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer flex items-center gap-2 ${
-                selectedSemester === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                  : 'bg-card border border-border text-foreground hover:border-primary/40 hover:bg-muted/40'
-              }`}
+              className={selectedSemester === 'all' ? 'btn-tab-active' : 'btn-tab'}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>All Semesters</span>
@@ -488,11 +476,7 @@ export default function DeptCoursesPage() {
                     setSelectedSemester(String(sem));
                     setPage(1);
                   }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                      : 'bg-card border border-border text-foreground hover:border-primary/40 hover:bg-muted/40'
-                  }`}
+                  className={isSelected ? 'btn-tab-active' : 'btn-tab'}
                 >
                   <span className="whitespace-nowrap">Sem&nbsp;{sem}</span>
                   <div className="flex items-center gap-1">
@@ -532,7 +516,7 @@ export default function DeptCoursesPage() {
             </div>
             <button
               type="submit"
-              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-secondary hover:bg-secondary/80 text-secondary-foreground transition-colors cursor-pointer shrink-0"
+              className="btn-secondary shrink-0"
             >
               Filter
             </button>
@@ -544,7 +528,7 @@ export default function DeptCoursesPage() {
                   setSearchInput('');
                   setPage(1);
                 }}
-                className="px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                className="btn-ghost shrink-0"
               >
                 Clear
               </button>
@@ -558,11 +542,7 @@ export default function DeptCoursesPage() {
             </span>
             <button
               onClick={() => setSelectedType('all')}
-              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer shrink-0 ${
-                selectedType === 'all'
-                  ? 'bg-foreground text-background'
-                  : 'bg-muted text-muted-foreground hover:text-foreground'
-              }`}
+              className={selectedType === 'all' ? 'btn-tab-active' : 'btn-tab'}
             >
               All
             </button>
@@ -570,11 +550,7 @@ export default function DeptCoursesPage() {
               <button
                 key={type}
                 onClick={() => setSelectedType(type)}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer shrink-0 ${
-                  selectedType === type
-                    ? 'bg-foreground text-background'
-                    : 'bg-muted text-muted-foreground hover:text-foreground'
-                }`}
+                className={selectedType === type ? 'btn-tab-active' : 'btn-tab'}
               >
                 {type}
               </button>
@@ -837,7 +813,7 @@ export default function DeptCoursesPage() {
                       <td className="py-3.5 px-4 text-right">
                         <button
                           onClick={() => openEditModal(course)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                          className="btn-ghost btn-sm"
                         >
                           <Edit2 className="w-3.5 h-3.5 text-primary" />
                           <span>Edit</span>
@@ -861,14 +837,14 @@ export default function DeptCoursesPage() {
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+                  className="btn-icon-sm"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+                  className="btn-icon-sm"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -901,7 +877,7 @@ export default function DeptCoursesPage() {
                   setIsAddModalOpen(false);
                   setEditingCourse(null);
                 }}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1044,14 +1020,14 @@ export default function DeptCoursesPage() {
                     setIsAddModalOpen(false);
                     setEditingCourse(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {createMutation.isPending || updateMutation.isPending
                     ? 'Saving...'

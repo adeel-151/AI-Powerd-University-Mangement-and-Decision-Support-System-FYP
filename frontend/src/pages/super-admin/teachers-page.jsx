@@ -502,7 +502,7 @@ export default function TeachersPage() {
           <button
             onClick={() => refetch()}
             disabled={isRefetching}
-            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="btn-icon"
             title="Refresh List"
           >
             <RefreshCw className={`w-4 h-4 ${isRefetching ? 'animate-spin text-primary' : ''}`} />
@@ -510,10 +510,10 @@ export default function TeachersPage() {
 
           <button
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold text-foreground hover:bg-muted/60 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="btn-secondary"
             title="Export faculty to CSV"
           >
-            <Download className="w-4 h-4 text-teal-600" />
+            <Download className="w-4 h-4 text-primary" />
             <span>Export CSV {selectedTeacherIds.length > 0 ? `(${selectedTeacherIds.length})` : ''}</span>
           </button>
 
@@ -524,10 +524,10 @@ export default function TeachersPage() {
               setBulkImportFileName('');
               setIsBulkImportOpen(true);
             }}
-            className="px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:bg-teal-950/40 dark:border-teal-800 dark:text-teal-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="btn-soft-primary"
             title="Bulk import faculty via CSV dry-run engine"
           >
-            <UploadCloud className="w-4 h-4 text-teal-600" />
+            <UploadCloud className="w-4 h-4" />
             <span>Bulk Import (CSV)</span>
           </button>
 
@@ -536,7 +536,7 @@ export default function TeachersPage() {
               setFormData(initialFormData);
               setIsOnboardModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md shadow-primary/25 hover:opacity-95 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <Plus className="w-4 h-4" />
             <span>Onboard Faculty Member</span>
@@ -734,10 +734,10 @@ export default function TeachersPage() {
                       <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                         <button
                           onClick={() => handleOpenDetails(teacher)}
-                          className="px-2.5 py-1 rounded-lg bg-card border border-border text-xs font-semibold hover:border-primary hover:text-primary transition-all inline-flex items-center gap-1 cursor-pointer"
+                          className="btn-secondary btn-sm"
                           title="Manage Faculty Profile & Course Allocations"
                         >
-                          <BookOpen className="w-3.5 h-3.5 text-teal-600" />
+                          <BookOpen className="w-3.5 h-3.5 text-primary" />
                           <span>Courses & Profile</span>
                         </button>
                       </td>
@@ -760,14 +760,14 @@ export default function TeachersPage() {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="p-1.5 rounded-lg bg-card border border-border hover:bg-muted disabled:opacity-40 transition-colors cursor-pointer"
+              className="btn-icon-sm"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => setPage((p) => p + 1)}
               disabled={page >= (pagination.totalPages || 1)}
-              className="p-1.5 rounded-lg bg-card border border-border hover:bg-muted disabled:opacity-40 transition-colors cursor-pointer"
+              className="btn-icon-sm"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -789,7 +789,7 @@ export default function TeachersPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsBulkStatusModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 text-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="btn-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-teal-400" />
               <span>Update Status</span>
@@ -797,7 +797,7 @@ export default function TeachersPage() {
 
             <button
               onClick={handleExportCsv}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 text-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="btn-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
             >
               <Download className="w-3.5 h-3.5 text-emerald-400" />
               <span>Export CSV</span>
@@ -805,7 +805,7 @@ export default function TeachersPage() {
 
             <button
               onClick={() => setSelectedTeacherIds([])}
-              className="p-1.5 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer ml-1"
+              className="btn-icon-sm hover:bg-slate-800 text-slate-400 hover:text-white ml-1"
               title="Deselect All"
             >
               <X className="w-4 h-4" />
@@ -828,7 +828,7 @@ export default function TeachersPage() {
           >
             <button
               onClick={() => setIsDetailsOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute right-4 top-4"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1040,7 +1040,7 @@ export default function TeachersPage() {
                     });
                   }}
                   disabled={!selectedSectionId || allocateSectionMutation.isPending}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-md shadow-teal-600/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                  className="btn-ai w-full sm:w-auto shrink-0"
                 >
                   {allocateSectionMutation.isPending ? (
                     <>
@@ -1065,7 +1065,7 @@ export default function TeachersPage() {
               <button
                 type="button"
                 onClick={() => setIsDetailsOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                className="btn-secondary"
               >
                 Close Drawer
               </button>
@@ -1091,7 +1091,7 @@ export default function TeachersPage() {
             <button
               onClick={() => setIsBulkImportOpen(false)}
               disabled={commitBulkMutation.isPending}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+              className="btn-icon-sm absolute right-4 top-4"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1115,10 +1115,10 @@ export default function TeachersPage() {
               <button
                 type="button"
                 onClick={handleDownloadSampleCsv}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                className="btn-secondary btn-sm shrink-0 self-start sm:self-auto"
                 title="Download sample CSV format template"
               >
-                <Download className="w-3.5 h-3.5 text-slate-600" />
+                <Download className="w-3.5 h-3.5" />
                 <span>Sample Faculty CSV Template</span>
               </button>
             </div>
@@ -1128,22 +1128,14 @@ export default function TeachersPage() {
               <button
                 type="button"
                 onClick={() => setImportInputMode('file')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  importInputMode === 'file'
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                className={importInputMode === 'file' ? 'btn-tab-active' : 'btn-tab'}
               >
                 Upload CSV File
               </button>
               <button
                 type="button"
                 onClick={() => setImportInputMode('paste')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  importInputMode === 'paste'
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                className={importInputMode === 'paste' ? 'btn-tab-active' : 'btn-tab'}
               >
                 Paste CSV Text
               </button>
@@ -1200,12 +1192,12 @@ export default function TeachersPage() {
                   type="button"
                   onClick={handleValidatePastedCsv}
                   disabled={validateBulkMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  className="btn-ai"
                 >
                   {validateBulkMutation.isPending ? (
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-teal-400" />
+                    <Sparkles className="w-3.5 h-3.5" />
                   )}
                   <span>Inspect & Run Pre-Validation</span>
                 </button>
@@ -1273,33 +1265,21 @@ export default function TeachersPage() {
                     <button
                       type="button"
                       onClick={() => setBulkPreviewFilter('all')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        bulkPreviewFilter === 'all'
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
+                      className={bulkPreviewFilter === 'all' ? 'btn-tab-active' : 'btn-tab'}
                     >
                       All ({validationReport.results.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setBulkPreviewFilter('valid')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        bulkPreviewFilter === 'valid'
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                      }`}
+                      className={bulkPreviewFilter === 'valid' ? 'btn-success btn-sm' : 'btn-soft-success btn-sm'}
                     >
                       Valid ({validationReport.summary.validRows})
                     </button>
                     <button
                       type="button"
                       onClick={() => setBulkPreviewFilter('errors')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        bulkPreviewFilter === 'errors'
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                      }`}
+                      className={bulkPreviewFilter === 'errors' ? 'btn-danger btn-sm' : 'btn-soft-danger btn-sm'}
                     >
                       Rejected ({validationReport.summary.errorRows})
                     </button>
@@ -1406,7 +1386,7 @@ export default function TeachersPage() {
                       type="button"
                       onClick={() => setIsBulkImportOpen(false)}
                       disabled={commitBulkMutation.isPending}
-                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                      className="btn-secondary"
                     >
                       Cancel
                     </button>
@@ -1417,7 +1397,7 @@ export default function TeachersPage() {
                       disabled={
                         validationReport.summary.validRows === 0 || commitBulkMutation.isPending
                       }
-                      className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-md shadow-teal-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="btn-primary"
                     >
                       {commitBulkMutation.isPending ? (
                         <>
@@ -1428,7 +1408,7 @@ export default function TeachersPage() {
                         <>
                           <Check className="w-4 h-4" />
                           <span>
-                            Confirm & Import ({validationReport.summary.validRows}) Records
+                            Confirm &amp; Import ({validationReport.summary.validRows}) Records
                           </span>
                         </>
                       )}
@@ -1458,7 +1438,7 @@ export default function TeachersPage() {
             <button
               onClick={() => setIsBulkStatusModalOpen(false)}
               disabled={bulkStatusMutation.isPending}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute right-4 top-4"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1525,7 +1505,7 @@ export default function TeachersPage() {
                 type="button"
                 onClick={() => setIsBulkStatusModalOpen(false)}
                 disabled={bulkStatusMutation.isPending}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -1539,7 +1519,7 @@ export default function TeachersPage() {
                   })
                 }
                 disabled={bulkStatusMutation.isPending}
-                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-md shadow-teal-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="btn-primary"
               >
                 {bulkStatusMutation.isPending ? (
                   <>
@@ -1566,7 +1546,7 @@ export default function TeachersPage() {
           <div className="bg-white border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative text-slate-900 dashboard-scrollbar">
             <button
               onClick={() => setIsOnboardModalOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute right-4 top-4"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1687,15 +1667,15 @@ export default function TeachersPage() {
                 <button
                   type="button"
                   onClick={() => setIsOnboardModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-md shadow-teal-600/25 transition-all cursor-pointer"
+                  className="btn-primary"
                 >
-                  Confirm & Onboard Faculty
+                  Confirm &amp; Onboard Faculty
                 </button>
               </div>
             </form>

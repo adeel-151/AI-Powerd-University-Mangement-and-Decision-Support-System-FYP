@@ -168,7 +168,7 @@ export default function TeacherClassesPage() {
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             onClick={() => navigate('/teacher/attendance')}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <ClipboardCheck className="w-4 h-4" />
             <span>Launch Live Attendance</span>
@@ -382,23 +382,23 @@ export default function TeacherClassesPage() {
                     <button
                       type="button"
                       onClick={() => setRosterSection(sec)}
-                      className="w-full py-2 rounded-xl bg-muted/70 hover:bg-muted text-foreground text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-border/80 hover:border-primary/40"
+                      className="btn-secondary w-full"
                     >
-                      <Eye className="w-3.5 h-3.5 text-blue-400" />
+                      <Eye className="w-3.5 h-3.5 text-primary" />
                       <span>View Enrolled Student Roster ({enrolled})</span>
                     </button>
 
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => navigate('/teacher/attendance')}
-                        className="flex-1 py-2 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        className="btn-soft-primary flex-1"
                       >
                         <ClipboardCheck className="w-3.5 h-3.5" />
                         <span>Attendance</span>
                       </button>
                       <button
                         onClick={() => navigate('/teacher/assessments')}
-                        className="flex-1 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-600 text-purple-400 hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        className="btn-soft-primary flex-1"
                       >
                         <Award className="w-3.5 h-3.5" />
                         <span>Assignments</span>
@@ -423,11 +423,7 @@ export default function TeacherClassesPage() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             <button
               onClick={() => setActiveDay('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                activeDay === 'all'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-card border border-border text-muted-foreground hover:text-foreground'
-              }`}
+              className={activeDay === 'all' ? 'btn-tab-active' : 'btn-tab'}
             >
               All Days ({slots.length})
             </button>
@@ -437,11 +433,7 @@ export default function TeacherClassesPage() {
                 <button
                   key={d.id}
                   onClick={() => setActiveDay(d.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                    activeDay === d.id
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-card border border-border text-muted-foreground hover:text-foreground'
-                  }`}
+                  className={activeDay === d.id ? 'btn-tab-active' : 'btn-tab'}
                 >
                   {d.label} {dayCount > 0 ? `(${dayCount})` : ''}
                 </button>
@@ -518,9 +510,9 @@ export default function TeacherClassesPage() {
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl shadow-2xl p-6 relative max-h-[85vh] flex flex-col text-slate-900">
             <button
               onClick={() => setRosterSection(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute top-4 right-4"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
 
             {/* Modal Header with Full Academic Hierarchy */}
@@ -570,7 +562,7 @@ export default function TeacherClassesPage() {
                 <button
                   type="button"
                   onClick={() => printElementById('printable-class-roster-report', `Class_Roster_${rosterSection.sectionName}`)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  className="btn-primary btn-sm"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Roster</span>
@@ -650,7 +642,7 @@ export default function TeacherClassesPage() {
                 <button
                   type="button"
                   onClick={() => setRosterSection(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Close
                 </button>
@@ -660,7 +652,7 @@ export default function TeacherClassesPage() {
                     setRosterSection(null);
                     navigate('/teacher/attendance');
                   }}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer"
+                  className="btn-primary"
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" />
                   <span>Conduct Roll Call for this Section</span>

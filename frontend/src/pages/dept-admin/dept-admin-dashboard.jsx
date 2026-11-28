@@ -377,7 +377,7 @@ export default function DeptAdminDashboard() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => navigate('/dept-admin/sections')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <Layers className="w-3.5 h-3.5 text-amber-500" />
             <span>+ Assign Sections</span>
@@ -385,7 +385,7 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/courses')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <BookOpen className="w-3.5 h-3.5 text-purple-500" />
             <span>Curriculum Catalog</span>
@@ -393,7 +393,7 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/faculty')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <Users className="w-3.5 h-3.5 text-blue-500" />
             <span>Faculty Roster</span>
@@ -401,7 +401,7 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/students')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <GraduationCap className="w-3.5 h-3.5 text-emerald-500" />
             <span>Student Roster</span>
@@ -409,7 +409,7 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/timetable')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-secondary"
           >
             <Calendar className="w-3.5 h-3.5 text-indigo-500" />
             <span>Weekly Timetable</span>
@@ -417,11 +417,7 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/complaints')}
-            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer border ${
-              openGrievances > 0
-                ? 'bg-rose-500/10 text-rose-600 border-rose-500/30 hover:bg-rose-500/20'
-                : 'bg-muted/60 text-foreground border-transparent hover:text-primary'
-            }`}
+            className={openGrievances > 0 ? 'btn-soft-danger' : 'btn-secondary'}
           >
             <HelpCircle className="w-3.5 h-3.5 text-rose-500" />
             <span>Student Grievance Desk</span>
@@ -434,9 +430,9 @@ export default function DeptAdminDashboard() {
 
           <button
             onClick={() => navigate('/dept-admin/ai-analytics')}
-            className="px-3 py-2 rounded-xl bg-muted/60 hover:bg-muted text-xs font-bold text-foreground flex items-center gap-2 transition-all cursor-pointer hover:border-primary/40 border border-transparent"
+            className="btn-soft-primary"
           >
-            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span>AI Risk Intelligence</span>
           </button>
         </div>

@@ -584,44 +584,36 @@ export default function TeacherAssessmentsPage() {
           <button
             type="button"
             onClick={() => navigate('/teacher/proctoring')}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 shadow-xs"
+            className="btn-soft-danger"
           >
-            <ShieldAlert className="w-4 h-4 text-rose-500" />
+            <ShieldAlert className="w-4 h-4" />
             <span>Live AI Proctoring</span>
           </button>
 
           <button
             type="button"
             onClick={() => openAiCopilot('Generate 5 MCQs on Data Structures for CS101')}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer bg-purple-600 hover:bg-purple-700 text-white shadow-xs"
+            className="btn-ai"
           >
-            <BrainCircuit className="w-4 h-4 text-amber-300 animate-pulse" />
+            <BrainCircuit className="w-4 h-4" />
             <span>Chat Copilot</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('generator')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'generator'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'bg-white dark:bg-card border border-border hover:bg-muted text-foreground'
-            }`}
+            className={activeTab === 'generator' ? 'btn-tab-active' : 'btn-tab'}
           >
-            <Sparkles className="w-4 h-4 text-amber-500" />
+            <Sparkles className="w-4 h-4" />
             <span>AI Quiz Generator</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('gradebook')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'gradebook'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'bg-white dark:bg-card border border-border hover:bg-muted text-foreground'
-            }`}
+            className={activeTab === 'gradebook' ? 'btn-tab-active' : 'btn-tab'}
           >
-            <Award className="w-4 h-4 text-emerald-500" />
+            <Award className="w-4 h-4" />
             <span>Section Gradebook</span>
           </button>
         </div>
@@ -714,11 +706,7 @@ export default function TeacherAssessmentsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveTab('generator')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'generator'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'generator' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Sparkles className="w-4 h-4" />
           <span>AI Question Generator</span>
@@ -726,11 +714,7 @@ export default function TeacherAssessmentsPage() {
 
         <button
           onClick={() => setActiveTab('assessments')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'assessments'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'assessments' ? 'btn-tab-active' : 'btn-tab'}
         >
           <FileText className="w-4 h-4" />
           <span>My Quizzes & Assignments ({assessments.length})</span>
@@ -738,11 +722,7 @@ export default function TeacherAssessmentsPage() {
 
         <button
           onClick={() => setActiveTab('grading')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'grading'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'grading' ? 'btn-tab-active' : 'btn-tab'}
         >
           <CheckSquare className="w-4 h-4" />
           <span>Submissions & Grading</span>
@@ -750,11 +730,7 @@ export default function TeacherAssessmentsPage() {
 
         <button
           onClick={() => setActiveTab('gradebook')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'gradebook'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'gradebook' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Award className="w-4 h-4" />
           <span>Gradebook & Learning Analytics</span>
@@ -762,11 +738,7 @@ export default function TeacherAssessmentsPage() {
 
         <button
           onClick={() => setActiveTab('bank')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'bank'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'bank' ? 'btn-tab-active' : 'btn-tab'}
         >
           <FileQuestion className="w-4 h-4" />
           <span>Question Bank</span>
@@ -883,7 +855,7 @@ export default function TeacherAssessmentsPage() {
                 type="button"
                 onClick={() => generateQuestionsMutation.mutate()}
                 disabled={generateQuestionsMutation.isPending || !aiForm.topic.trim()}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer disabled:opacity-50"
+                className="btn-ai"
               >
                 {generateQuestionsMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -924,7 +896,7 @@ export default function TeacherAssessmentsPage() {
                     type="button"
                     onClick={() => publishAssessmentMutation.mutate({ status: 'draft' })}
                     disabled={publishAssessmentMutation.isPending}
-                    className="px-4 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold transition-all cursor-pointer"
+                    className="btn-secondary"
                   >
                     Save as Draft
                   </button>
@@ -932,7 +904,7 @@ export default function TeacherAssessmentsPage() {
                   <button
                     type="button"
                     onClick={() => setIsPublishModalOpen(true)}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                    className="btn-success"
                   >
                     <span>Configure & Publish Quiz</span>
                     <ChevronRight className="w-4 h-4" />
@@ -968,7 +940,7 @@ export default function TeacherAssessmentsPage() {
                           type="button"
                           onClick={() => handleSaveToQuestionBank(q)}
                           title="Save to permanent Question Bank"
-                          className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                          className="btn-icon-sm"
                         >
                           <BookOpen className="w-4 h-4" />
                         </button>
@@ -976,7 +948,7 @@ export default function TeacherAssessmentsPage() {
                           type="button"
                           onClick={() => handleRejectQuestion(idx)}
                           title="Reject and remove question"
-                          className="p-1.5 rounded-lg hover:bg-rose-500/10 text-muted-foreground hover:text-rose-500 transition-colors cursor-pointer"
+                          className="btn-icon-sm hover:!text-rose-500 hover:!bg-rose-500/10"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1498,7 +1470,7 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsWeightsModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="btn-secondary"
               >
                 <Sliders className="w-4 h-4 text-primary" />
                 <span>Configure Weights</span>
@@ -1507,16 +1479,16 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={handleExportGradebookCSV}
-                className="px-3.5 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="btn-secondary"
               >
-                <Download className="w-4 h-4 text-muted-foreground" />
+                <Download className="w-4 h-4 text-primary" />
                 <span>Export CSV</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => printElementById('printable-teacher-gradebook-report', `Gradebook_${selectedSection?.courseCode || 'Section'}`)}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="btn-primary"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Gradebook</span>
@@ -1923,7 +1895,7 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsPublishModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -1932,7 +1904,7 @@ export default function TeacherAssessmentsPage() {
                 type="button"
                 onClick={() => publishAssessmentMutation.mutate({ status: 'published' })}
                 disabled={publishAssessmentMutation.isPending}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer transition-all disabled:opacity-50"
+                className="btn-success"
               >
                 {publishAssessmentMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -2010,7 +1982,7 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setGradingDrawerData(null)}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors"
+                className="btn-primary"
               >
                 Close Review
               </button>
@@ -2216,7 +2188,7 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsWeightsModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-800 cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2319,7 +2291,7 @@ export default function TeacherAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsWeightsModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -2334,7 +2306,7 @@ export default function TeacherAssessmentsPage() {
                   toast.success('Gradebook weighting schema updated successfully!');
                   setIsWeightsModalOpen(false);
                 }}
-                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                className="btn-primary"
               >
                 Save Policy
               </button>

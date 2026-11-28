@@ -94,25 +94,17 @@ export function DataTableProToolbar({
 
         {/* Density Toggle */}
         {onDensityChange && (
-          <div className="flex items-center bg-muted/40 rounded-xl p-0.5 border border-border">
+          <div className="flex items-center gap-1 bg-muted/40 rounded-xl p-0.5 border border-border">
             <button
               onClick={() => onDensityChange('comfortable')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                density === 'comfortable'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={density === 'comfortable' ? 'btn-tab-active' : 'btn-tab'}
               title="Comfortable spacing"
             >
               Comfortable
             </button>
             <button
               onClick={() => onDensityChange('compact')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                density === 'compact'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={density === 'compact' ? 'btn-tab-active' : 'btn-tab'}
               title="Compact rows"
             >
               Compact
@@ -126,7 +118,7 @@ export function DataTableProToolbar({
             <button
               onClick={handleExportCsv}
               disabled={isExporting || data.length === 0}
-              className="btn-secondary !py-1.5 !px-3 !text-xs"
+              className="btn-secondary btn-sm"
               title="Download formatted CSV spreadsheet"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
@@ -136,10 +128,10 @@ export function DataTableProToolbar({
             <button
               onClick={handlePrint}
               disabled={data.length === 0}
-              className="btn-secondary !py-1.5 !px-3 !text-xs"
+              className="btn-secondary btn-sm"
               title="Print table or Save as PDF"
             >
-              <Printer className="w-3.5 h-3.5 text-blue-500" />
+              <Printer className="w-3.5 h-3.5 text-primary" />
               <span>Print</span>
             </button>
           </div>

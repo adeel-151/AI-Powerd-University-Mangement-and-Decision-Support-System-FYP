@@ -227,11 +227,7 @@ export default function StudentCoursesPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('enrolled')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'enrolled'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'enrolled' ? 'btn-tab-active' : 'btn-tab'}
         >
           <BookOpen className="w-4 h-4" />
           <span>My Enrolled Courses ({enrollments.length})</span>
@@ -239,11 +235,7 @@ export default function StudentCoursesPage() {
 
         <button
           onClick={() => setActiveTab('catalog')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-            activeTab === 'catalog'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'catalog' ? 'btn-tab-active' : 'btn-tab'}
         >
           <Plus className="w-4 h-4" />
           <span>Browse Open Sections & Electives ({availableSectionsToRegister.length})</span>
@@ -264,7 +256,7 @@ export default function StudentCoursesPage() {
               </p>
               <button
                 onClick={() => setActiveTab('catalog')}
-                className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-2 cursor-pointer shadow-md"
+                className="btn-primary mt-4"
               >
                 <span>Browse Available Sections</span>
                 <ArrowRight className="w-4 h-4" />
@@ -327,7 +319,7 @@ export default function StudentCoursesPage() {
                         }
                       }}
                       disabled={dropMutation.isPending}
-                      className="w-full py-2 rounded-xl hover:bg-destructive/10 text-muted-foreground hover:text-destructive border border-border/60 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      className="btn-soft-danger w-full"
                     >
                       {dropMutation.isPending ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -360,7 +352,7 @@ export default function StudentCoursesPage() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-semibold">Filter:</span>
-              <div className="flex items-center p-1 rounded-xl bg-muted/60 border border-border">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
                 {[
                   { id: 'all', label: 'All Sections' },
                   { id: 'CS', label: 'Computing & Tech' },
@@ -369,11 +361,7 @@ export default function StudentCoursesPage() {
                   <button
                     key={item.id}
                     onClick={() => setDepartmentFilter(item.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      departmentFilter === item.id
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={departmentFilter === item.id ? 'btn-tab-active' : 'btn-tab'}
                   >
                     {item.label}
                   </button>
@@ -444,11 +432,11 @@ export default function StudentCoursesPage() {
                           remainingSeats <= 0 ||
                           wouldExceedCreditLimit
                         }
-                        className={`w-full py-2.5 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer ${
+                        className={
                           wouldExceedCreditLimit || remainingSeats <= 0
-                            ? 'bg-muted text-muted-foreground cursor-not-allowed opacity-60'
-                            : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-500/20'
-                        }`}
+                            ? 'btn-secondary w-full cursor-not-allowed opacity-60'
+                            : 'btn-success w-full'
+                        }
                       >
                         {enrollMutation.isPending ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />

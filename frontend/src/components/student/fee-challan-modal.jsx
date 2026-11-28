@@ -225,7 +225,7 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
           <div className="flex items-center gap-2.5 self-end sm:self-auto">
             <button
               onClick={handlePrint}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-[#16345C] hover:opacity-95 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all cursor-pointer active:scale-95"
+              className="btn-primary"
               title="Print or Save PDF (A4 Landscape 3-Copy)"
             >
               <Printer className="w-4 h-4" />
@@ -233,7 +233,8 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer border border-slate-200"
+              className="btn-icon"
+              aria-label="Close fee challan"
             >
               <X className="w-4 h-4" />
             </button>
@@ -243,43 +244,35 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
         {/* 2. Controls & Fast Telemetry Banner */}
         <div className="px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
           {/* View Mode Tabs */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-200/80 border border-slate-200">
+          <div className="flex items-center p-1 rounded-xl bg-slate-200/80 border border-slate-200 gap-0.5">
             <button
               onClick={() => setActiveTab('all')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'all'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`btn-tab ${
+                activeTab === 'all' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               3-Copy Side-by-Side
             </button>
             <button
               onClick={() => setActiveTab('bank')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'bank'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`btn-tab ${
+                activeTab === 'bank' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Bank Copy
             </button>
             <button
               onClick={() => setActiveTab('institute')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'institute'
-                  ? 'bg-purple-700 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`btn-tab ${
+                activeTab === 'institute' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Institute Copy
             </button>
             <button
               onClick={() => setActiveTab('student')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'student'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`btn-tab ${
+                activeTab === 'student' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Student Copy

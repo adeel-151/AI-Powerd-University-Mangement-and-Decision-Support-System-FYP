@@ -246,15 +246,15 @@ export default function TeacherQuestionsPage() {
               const courseLabel = selectedCourse ? selectedCourse.courseCode : 'CS101';
               openAiCopilot(`Generate 5 MCQs on ${aiForm.topic || 'Data Structures'} for ${courseLabel}`);
             }}
-            className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            className="btn-ai"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span>Chat Copilot Generator</span>
           </button>
 
           <button
             onClick={() => printElementById('printable-exam-question-paper', 'Official_Examination_Paper')}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+            className="btn-primary"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Question Paper</span>
@@ -266,23 +266,15 @@ export default function TeacherQuestionsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('generator')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-            activeTab === 'generator'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'generator' ? 'btn-tab-active' : 'btn-tab'}
         >
-          <BrainCircuit className="w-4 h-4 text-purple-400" />
+          <BrainCircuit className="w-4 h-4" />
           <span>AI Synthesis Studio</span>
         </button>
 
         <button
           onClick={() => setActiveTab('bank')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-            activeTab === 'bank'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'bank' ? 'btn-tab-active' : 'btn-tab'}
         >
           <FileQuestion className="w-4 h-4" />
           <span>Question Bank Catalog ({questions.length})</span>
@@ -290,13 +282,9 @@ export default function TeacherQuestionsPage() {
 
         <button
           onClick={() => setActiveTab('paper')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
-            activeTab === 'paper'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          }`}
+          className={activeTab === 'paper' ? 'btn-tab-active' : 'btn-tab'}
         >
-          <Printer className="w-4 h-4 text-emerald-400" />
+          <Printer className="w-4 h-4" />
           <span>Official Exam Paper Studio ({activeExamQuestions.length})</span>
         </button>
       </div>
@@ -395,7 +383,7 @@ export default function TeacherQuestionsPage() {
               <button
                 type="submit"
                 disabled={generateQuestionsMutation.isPending}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer disabled:opacity-50"
+                className="btn-ai w-full"
               >
                 {generateQuestionsMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -494,7 +482,7 @@ export default function TeacherQuestionsPage() {
                       <button
                         onClick={() => saveToBankMutation.mutate(q)}
                         disabled={saveToBankMutation.isPending}
-                        className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
+                        className="btn-primary btn-sm"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add to Question Bank</span>
@@ -599,7 +587,7 @@ export default function TeacherQuestionsPage() {
                           deleteQuestionMutation.mutate(q.id);
                         }
                       }}
-                      className="p-1 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                      className="btn-icon-sm hover:!text-destructive hover:!bg-destructive/10"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

@@ -548,7 +548,7 @@ export default function StudentDashboard() {
 
             <button
               onClick={() => setIsIdCardModalOpen(true)}
-              className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="btn-primary w-full"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>View & Print ID Card</span>
@@ -579,7 +579,7 @@ export default function StudentDashboard() {
 
             <button
               onClick={() => setIsAdmitCardModalOpen(true)}
-              className="w-full py-2.5 px-4 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="btn-primary w-full"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>View & Print Admit Card</span>
@@ -656,7 +656,7 @@ export default function StudentDashboard() {
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 onClick={() => setIsChallanModalOpen(true)}
-                className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 text-white text-xs font-bold shadow-md shadow-cyan-600/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+                className="btn-ai w-full truncate"
                 title="Open real-time 3-copy fee challan and print / save as PDF"
               >
                 <Printer className="w-3.5 h-3.5 shrink-0" />
@@ -664,7 +664,7 @@ export default function StudentDashboard() {
               </button>
               <button
                 onClick={() => navigate('/student/fees')}
-                className="py-2.5 px-2 rounded-xl bg-card border border-border hover:bg-muted text-foreground text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate"
+                className="btn-secondary w-full truncate"
               >
                 <CreditCard className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                 <span className="truncate">Fees Portal</span>
@@ -798,9 +798,9 @@ export default function StudentDashboard() {
           <button
             type="button"
             onClick={() => openAiCopilot('Meri academic standing, course attendance, aur CGPA forecast ka detailed analysis batao')}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-primary hover:from-teal-500 hover:to-primary text-white text-xs font-bold shadow-md shadow-primary/20 flex items-center gap-2 self-start sm:self-auto transition-all cursor-pointer"
+            className="btn-ai self-start sm:self-auto"
           >
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+            <Sparkles className="w-4 h-4" />
             <span>AI Academic Forecast</span>
           </button>
         </div>
@@ -1228,7 +1228,7 @@ export default function StudentDashboard() {
             </div>
             <button
               onClick={() => navigate('/student/courses')}
-              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-all cursor-pointer inline-flex items-center gap-1.5"
+              className="btn-primary"
             >
               <span>Open Course Registration Catalog</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -1357,7 +1357,7 @@ export default function StudentDashboard() {
                     </div>
                     <button
                       onClick={() => navigate('/student/assessments')}
-                      className="px-3.5 py-1.5 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground text-xs font-semibold transition-all cursor-pointer"
+                      className="btn-soft-primary btn-sm"
                     >
                       View & Submit
                     </button>
@@ -1380,7 +1380,7 @@ export default function StudentDashboard() {
             </div>
             <button
               onClick={() => navigate('/student/complaints')}
-              className="px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-xs hover:opacity-90 transition-all cursor-pointer"
+              className="btn-primary btn-sm"
             >
               New Ticket
             </button>

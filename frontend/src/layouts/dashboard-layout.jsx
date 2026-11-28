@@ -415,7 +415,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
           <div className="flex items-center gap-3">
             <button
               onClick={toggleSidebar}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+              className="btn-icon-sm"
               title={isSidebarOpen ? "Collapse sidebar (Ctrl+B)" : "Expand sidebar (Ctrl+B)"}
             >
               {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
@@ -439,7 +439,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             <button
               onClick={() => setIsHotkeysOpen(true)}
-              className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all cursor-pointer group"
+              className="btn-icon group"
               title="Keyboard Shortcuts (?)"
               aria-label="Keyboard Shortcuts"
             >
@@ -448,7 +448,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             <button
               onClick={() => setIsAnnouncementsModalOpen(true)}
-              className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all cursor-pointer group"
+              className="btn-icon relative group"
               title="Campus Announcements & Circulars"
               aria-label="Campus Announcements"
             >

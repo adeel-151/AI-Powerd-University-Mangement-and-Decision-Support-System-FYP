@@ -207,7 +207,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
             <button
               type="button"
               onClick={() => refetch()}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 border border-transparent hover:border-slate-300 transition-all cursor-pointer"
+              className="btn-icon-sm"
               title="Refresh bulletins"
             >
               <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin text-primary' : ''}`} />
@@ -217,9 +217,9 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setIsPublishing(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-90 transition-opacity cursor-pointer"
+                className="btn-primary btn-sm"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>Publish Notice</span>
               </button>
             )}
@@ -227,7 +227,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 border border-transparent hover:border-slate-300 transition-all cursor-pointer"
+              className="btn-icon-sm"
               title="Close dialog"
             >
               <X className="w-4 h-4" />
@@ -248,7 +248,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setIsPublishing(false)}
-                className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="btn-ghost btn-sm"
               >
                 Cancel
               </button>
@@ -320,14 +320,14 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setIsPublishing(false)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                className="btn-secondary btn-sm"
               >
                 Discard
               </button>
               <button
                 type="submit"
                 disabled={createMutation.isPending}
-                className="px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
+                className="btn-primary btn-sm"
               >
                 {createMutation.isPending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -590,7 +590,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-semibold cursor-pointer transition-colors shadow-xs"
+            className="btn-secondary btn-sm"
           >
             Close Bulletin
           </button>

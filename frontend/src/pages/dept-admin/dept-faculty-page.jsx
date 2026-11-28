@@ -313,7 +313,7 @@ export default function DeptFacultyPage() {
             <button
               onClick={() => refetch()}
               disabled={isFetching}
-              className="px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+              className="btn-secondary"
               title="Sync Telemetry"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-primary ${isFetching ? 'animate-spin' : ''}`} />
@@ -322,10 +322,10 @@ export default function DeptFacultyPage() {
 
             <button
               onClick={handleExportCSV}
-              className="px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+              className="btn-secondary"
               title="Export to CSV"
             >
-              <Download className="w-3.5 h-3.5 text-muted-foreground" />
+              <Download className="w-3.5 h-3.5 text-primary" />
               <span>Export CSV</span>
             </button>
 
@@ -335,7 +335,7 @@ export default function DeptFacultyPage() {
                 setOnboardForm((prev) => ({ ...prev, employeeId: randomId }));
                 setIsOnboardModalOpen(true);
               }}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground flex items-center gap-1.5 shadow-md shadow-primary/20 hover:opacity-95 cursor-pointer transition-all"
+              className="btn-primary"
             >
               <UserPlus className="w-4 h-4" />
               <span>Onboard Faculty</span>
@@ -457,11 +457,7 @@ export default function DeptFacultyPage() {
                   setDesignationFilter(pill.value);
                   setPage(1);
                 }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer whitespace-nowrap ${
-                  isSelected
-                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                    : 'bg-card border border-border text-foreground hover:border-primary/40 hover:bg-muted/40'
-                }`}
+                className={isSelected ? 'btn-tab-active' : 'btn-tab'}
               >
                 {pill.label}
               </button>
@@ -485,7 +481,7 @@ export default function DeptFacultyPage() {
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:opacity-95 transition-colors cursor-pointer shadow-xs"
+              className="btn-primary"
             >
               Search
             </button>
@@ -876,14 +872,14 @@ export default function DeptFacultyPage() {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+              className="btn-icon-sm"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+              className="btn-icon-sm"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -916,7 +912,7 @@ export default function DeptFacultyPage() {
               </div>
               <button
                 onClick={() => setIsOnboardModalOpen(false)}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1057,14 +1053,14 @@ export default function DeptFacultyPage() {
                 <button
                   type="button"
                   onClick={() => setIsOnboardModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={onboardMutation.isPending}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-white shadow-md shadow-primary/20 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {onboardMutation.isPending ? 'Onboarding...' : 'Onboard Faculty Member'}
                 </button>
@@ -1098,7 +1094,7 @@ export default function DeptFacultyPage() {
               </div>
               <button
                 onClick={() => setEditingTeacher(null)}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1190,14 +1186,14 @@ export default function DeptFacultyPage() {
                 <button
                   type="button"
                   onClick={() => setEditingTeacher(null)}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="btn-secondary btn-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editMutation.isPending}
-                  className="px-4 py-1.5 rounded-xl text-xs font-bold bg-primary text-white shadow-xs hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                  className="btn-primary btn-sm"
                 >
                   {editMutation.isPending ? 'Saving...' : 'Save Changes'}
                 </button>
