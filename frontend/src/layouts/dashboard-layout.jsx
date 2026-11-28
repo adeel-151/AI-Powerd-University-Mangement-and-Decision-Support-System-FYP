@@ -34,11 +34,14 @@ import {
   Layers,
   CreditCard,
   FileSpreadsheet,
+  Keyboard,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
 import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
+import HotkeysModal from '../components/common/hotkeys-modal';
+import Breadcrumbs from '../components/navigation/breadcrumbs';
 import AiCopilotWidget from '../components/ai/AiCopilotWidget';
 import { BrandLogo, BrandIcon } from '../components/common/brand-logo';
 import { useWebSocket } from '../hooks/use-websocket';
@@ -55,6 +58,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isAnnouncementsModalOpen, setIsAnnouncementsModalOpen] = useState(false);
+  const [isHotkeysOpen, setIsHotkeysOpen] = useState(false);
 
   const { user, logout } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
@@ -88,20 +92,55 @@ export default function DashboardLayout({ portalType = 'admin' }) {
     });
   };
 
-  // Listen for Ctrl+K (Command Palette) and Ctrl+B (Toggle Sidebar)
+  // Power-User Global Shortcuts (Ctrl+K, Ctrl+B, ?, sequences g+h, g+s, g+t, g+p, c)
   useEffect(() => {
+    let gPressed = false;
+    let gTimeout = null;
+
     const handleKeyDown = (e) => {
+      const isInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleSidebar();
+      } else if ((e.key === '?' || ((e.ctrlKey || e.metaKey) && e.key === '/')) && !isInput) {
+        e.preventDefault();
+        setIsHotkeysOpen((prev) => !prev);
+      } else if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === 'c') {
+          window.dispatchEvent(new CustomEvent('unismart:open-copilot'));
+        } else if (e.key === 't') {
+          toggleTheme();
+        } else if (e.key === 'g') {
+          gPressed = true;
+          clearTimeout(gTimeout);
+          gTimeout = setTimeout(() => {
+            gPressed = false;
+          }, 1000);
+        } else if (gPressed) {
+          gPressed = false;
+          clearTimeout(gTimeout);
+          if (e.key === 'h') {
+            navigate(`/${portalType}`);
+          } else if (e.key === 's') {
+            navigate(portalType === 'admin' ? '/admin/students' : portalType === 'dept-admin' ? '/dept-admin/students' : portalType === 'teacher' ? '/teacher/classes' : '/student/courses');
+          } else if (e.key === 't') {
+            navigate(portalType === 'student' ? '/student/timetable' : `/${portalType}/timetable`);
+          } else if (e.key === 'p') {
+            navigate(`/${portalType}/proctoring`);
+          }
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      clearTimeout(gTimeout);
+    };
+  }, [portalType, navigate, toggleTheme]);
 
   const handleLogout = async () => {
     await logout();
@@ -350,13 +389,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
               {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
             </button>
             <div className="h-4 w-[1px] bg-border/80 mx-1" />
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Portal</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-              <span className="font-semibold text-foreground capitalize">
-                {portalType === 'dept-admin' ? `${user?.departmentCode || 'Dept'} Admin` : portalType}
-              </span>
-            </div>
+            <Breadcrumbs portalType={portalType} />
           </div>
 
           {/* Right Header Utilities */}
@@ -370,6 +403,15 @@ export default function DashboardLayout({ portalType = 'admin' }) {
               <kbd className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-mono bg-muted text-muted-foreground border border-border">
                 Ctrl+K
               </kbd>
+            </button>
+
+            <button
+              onClick={() => setIsHotkeysOpen(true)}
+              className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all cursor-pointer group"
+              title="Keyboard Shortcuts (?)"
+              aria-label="Keyboard Shortcuts"
+            >
+              <Keyboard className="w-4 h-4 transition-transform group-hover:scale-110" />
             </button>
 
             <button
@@ -420,6 +462,12 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
+      />
+
+      {/* Power-User Keyboard Shortcuts Cheatsheet */}
+      <HotkeysModal
+        isOpen={isHotkeysOpen}
+        onClose={() => setIsHotkeysOpen(false)}
       />
 
       {/* Campus Announcements Modal */}

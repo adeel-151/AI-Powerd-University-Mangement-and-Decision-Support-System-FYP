@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import {
@@ -19,10 +19,24 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
+import { DataTableProToolbar, TableEmptyState } from '../../components/common/data-table-pro';
+
+const EXPORT_COLUMNS = [
+  { header: 'Event ID', key: 'id' },
+  { header: 'Timestamp', accessor: (l) => new Date(l.createdAt).toLocaleString() },
+  { header: 'Action', key: 'action' },
+  { header: 'Entity Name', key: 'entityName' },
+  { header: 'Entity ID', key: 'entityId' },
+  { header: 'Actor Name', key: 'actorName' },
+  { header: 'Actor Email', key: 'actorEmail' },
+  { header: 'IP Address', key: 'ipAddress' },
+];
 
 export default function AuditLogsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [actionFilter, setActionFilter] = useState('all');
+  const [density, setDensity] = useState('comfortable'); // 'comfortable' | 'compact'
   const [selectedLog, setSelectedLog] = useState(null);
 
   // 1. Fetch Audit Logs
@@ -96,7 +110,7 @@ export default function AuditLogsPage() {
 
         <button
           onClick={() => refetch()}
-          className="px-3.5 py-2 rounded-xl border border-border bg-card/60 hover:bg-muted text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer self-start sm:self-auto"
+          className="btn-secondary"
         >
           <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
           <span>Refresh Logs</span>
@@ -154,27 +168,28 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search action, actor email, entity name, or IP address..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-background/60 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Unified Pro Data Table Toolbar */}
+      <DataTableProToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        placeholder="Search action, actor email, entity name, or IP address..."
+        totalRecords={logs.length}
+        filteredRecordsCount={filteredLogs.length}
+        density={density}
+        onDensityChange={setDensity}
+        exportFilename="audit-logs-export"
+        exportTitle="Security & Compliance Audit Logs"
+        columns={EXPORT_COLUMNS}
+        data={filteredLogs}
+      >
+        <div className="flex flex-wrap items-center gap-1.5 mr-2">
           {['all', 'CREATE', 'UPDATE', 'DELETE', 'ATTENDANCE', 'TIMETABLE'].map((filter) => (
             <button
               key={filter}
               onClick={() => setActionFilter(filter)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
                 actionFilter === filter
-                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted'
               }`}
             >
@@ -182,36 +197,38 @@ export default function AuditLogsPage() {
             </button>
           ))}
         </div>
-      </div>
+      </DataTableProToolbar>
 
       {/* Audit Logs Table */}
       {isLoading ? (
-        <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Querying security audit log repository...</p>
-        </div>
+        <TableSkeleton rows={8} cols={6} />
       ) : filteredLogs.length === 0 ? (
-        <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
-          No audit logs matching this search filter.
-        </div>
+        <TableEmptyState
+          title="No audit events found"
+          description="No security or forensic records match your active search query or action filter."
+          onReset={() => {
+            setSearchQuery('');
+            setActionFilter('all');
+          }}
+        />
       ) : (
         <div className="glass-card rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="p-3.5">Timestamp</th>
-                  <th className="p-3.5">Action Event</th>
-                  <th className="p-3.5">Resource Entity</th>
-                  <th className="p-3.5">Actor / Operator</th>
-                  <th className="p-3.5">IP Address</th>
-                  <th className="p-3.5 text-right">Payload</th>
+                  <th className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>Timestamp</th>
+                  <th className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>Action Event</th>
+                  <th className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>Resource Entity</th>
+                  <th className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>Actor / Operator</th>
+                  <th className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>IP Address</th>
+                  <th className={`${density === 'compact' ? 'py-2 px-3' : 'p-3.5'} text-right`}>Payload</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-3.5 text-muted-foreground font-mono">
+                    <td className={`${density === 'compact' ? 'py-2 px-3' : 'p-3.5'} text-muted-foreground font-mono`}>
                       {new Date(log.createdAt).toLocaleString([], {
                         month: 'short',
                         day: 'numeric',
@@ -220,7 +237,7 @@ export default function AuditLogsPage() {
                         second: '2-digit',
                       })}
                     </td>
-                    <td className="p-3.5">
+                    <td className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>
                       <span
                         className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono border ${getActionColor(
                           log.action
@@ -229,7 +246,7 @@ export default function AuditLogsPage() {
                         {log.action}
                       </span>
                     </td>
-                    <td className="p-3.5 font-medium text-foreground">
+                    <td className={`${density === 'compact' ? 'py-2 px-3' : 'p-3.5'} font-medium text-foreground`}>
                       <span className="font-mono">{log.entityName}</span>
                       {log.entityId && (
                         <span className="text-muted-foreground text-[11px] ml-1">
@@ -237,7 +254,7 @@ export default function AuditLogsPage() {
                         </span>
                       )}
                     </td>
-                    <td className="p-3.5">
+                    <td className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>
                       <div className="font-bold text-foreground">
                         {log.actorName || 'System Process'}
                       </div>
@@ -245,13 +262,13 @@ export default function AuditLogsPage() {
                         {log.actorEmail || 'system@unismart.internal'}
                       </div>
                     </td>
-                    <td className="p-3.5 font-mono text-[11px] text-muted-foreground">
+                    <td className={`${density === 'compact' ? 'py-2 px-3' : 'p-3.5'} font-mono text-[11px] text-muted-foreground`}>
                       <div className="flex items-center gap-1">
                         <Globe className="w-3 h-3 text-muted-foreground/60" />
                         <span>{log.ipAddress || '127.0.0.1'}</span>
                       </div>
                     </td>
-                    <td className="p-3.5 text-right">
+                    <td className={`${density === 'compact' ? 'py-2 px-3' : 'p-3.5'} text-right`}>
                       <button
                         onClick={() => setSelectedLog(log)}
                         className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground text-xs font-semibold flex items-center gap-1 ml-auto transition-colors cursor-pointer"

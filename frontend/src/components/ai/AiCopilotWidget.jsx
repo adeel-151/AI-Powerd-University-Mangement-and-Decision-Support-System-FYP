@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { api } from '../../lib/api';
 import {
@@ -19,6 +20,95 @@ import {
   Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+
+function getContextualChips(pathname = '', userRoles = []) {
+  const isSuperAdmin = userRoles.includes('super_admin') || userRoles.includes('admin') || userRoles.includes('dean');
+  const isDeptAdmin = userRoles.includes('department_admin') || userRoles.includes('hod');
+  const isTeacher = userRoles.includes('teacher') || userRoles.includes('faculty') || userRoles.includes('instructor');
+
+  if (pathname.includes('/timetable')) {
+    return [
+      { label: '⚡ Check Collisions', prompt: 'Timetable mein koi room ya teacher collision detect hui hai?' },
+      { label: '🏢 Room Utilization', prompt: 'Current semester timetable mein room capacity and utilization summary batao' },
+      { label: '📅 Friday Slot Rules', prompt: 'What are the HEC slot constraints for Friday prayers in the timetable?' },
+    ];
+  }
+
+  if (pathname.includes('/proctoring')) {
+    return [
+      { label: '🚨 Integrity Violations', prompt: 'Exam proctoring telemetry mein critical integrity violations kya hain?' },
+      { label: '🔍 Malpractice Thresholds', prompt: 'Explain the multi-face and unauthorized gaze proctoring thresholds' },
+      { label: '📜 Disciplinary Policy', prompt: 'What is the institutional disciplinary procedure for exam cheating?' },
+    ];
+  }
+
+  if (pathname.includes('/fees') || pathname.includes('/fee')) {
+    return [
+      { label: '💳 My Due Balance', prompt: 'Mera current unpaid fee balance aur invoice status batao' },
+      { label: '📅 Installment Due Dates', prompt: 'What is the fee payment deadline and late fine policy?' },
+      { label: '📄 3-Part Challan Info', prompt: 'Where can I pay my university fee challan?' },
+    ];
+  }
+
+  if (pathname.includes('/attendance')) {
+    if (isTeacher) {
+      return [
+        { label: '⚠️ Students Below 75%', prompt: 'Mere courses mein kaun se students ki attendance 75% se kam hai?' },
+        { label: '📋 Roll Call Instructions', prompt: 'How do I submit lecture attendance records?' },
+        { label: '📊 Section Attendance Average', prompt: 'Current term ki section-wise attendance average batao' },
+      ];
+    }
+    return [
+      { label: '⚠️ Courses Below 75%', prompt: 'Meri kin subjects mein attendance 75% shortfall par hai?' },
+      { label: '🏥 Medical Leave Policy', prompt: 'What is the medical leave quota and exemption procedure?' },
+      { label: '📊 Safe Absences Calc', prompt: 'Can I miss lectures without getting debarred from exams?' },
+    ];
+  }
+
+  if (pathname.includes('/students') || pathname.includes('/student-detail')) {
+    return [
+      { label: '📉 At-Risk Dropout Tree', prompt: 'Academic warning aur probation boundary students ki list batao' },
+      { label: '🏅 Dean\'s Honor Roll', prompt: 'What is the minimum CGPA requirement for the Dean\'s Honor List?' },
+      { label: '📜 Grading Scale System', prompt: 'Explain the HEC 4.0 GPA grading distribution scale' },
+    ];
+  }
+
+  if (pathname.includes('/complaints') || pathname.includes('/grievance')) {
+    return [
+      { label: '⏱️ SLA Urgency Metrics', prompt: 'Pending student grievances ka category-wise SLA status batao' },
+      { label: '🛡️ Harassment Triage Rule', prompt: 'What is the statutory protocol for urgent harassment complaints?' },
+    ];
+  }
+
+  // Fallbacks by role
+  if (isSuperAdmin) {
+    return [
+      { label: '🏛️ University KPIs', prompt: 'Show institutional overview and key telemetry metrics' },
+      { label: '⚠️ Attrition Risk Summary', prompt: 'Institutional dropout risk aur retention rate summary batao' },
+      { label: '📖 HEC Regulations', prompt: 'Explain the minimum CGPA requirement for graduation' },
+    ];
+  }
+
+  if (isDeptAdmin) {
+    return [
+      { label: '🏛️ Department Telemetry', prompt: 'Mera departmental faculty load and section allocation review batao' },
+      { label: '⚠️ At-Risk Cohorts', prompt: 'Departmental students with attendance or GPA risk cohorts batao' },
+    ];
+  }
+
+  if (isTeacher) {
+    return [
+      { label: '❓ Bloom\'s Taxonomy Quiz', prompt: 'Generate 3 Bloom\'s Taxonomy MCQs on Data Structures' },
+      { label: '⚠️ Section At-Risk Cohort', prompt: 'Meri class sections mein at-risk students ki summary batao' },
+    ];
+  }
+
+  return [
+    { label: '📊 Attendance Summary', prompt: 'Meri attendance summary check karo' },
+    { label: '💳 Fee Dues Status', prompt: 'Meri fee dues aur balance status check karo' },
+    { label: '🎓 Academic Standing', prompt: 'Mera academic standing aur CGPA status batao' },
+  ];
+}
 
 const ROLE_PROMPTS = {
   student: [
@@ -246,6 +336,7 @@ function MessageBubble({ msg }) {
 }
 
 export default function AiCopilotWidget() {
+  const location = useLocation();
   const { user } = useAuthStore();
   const [isOpen, setIsOpen] = useState(false);
   const [conversationId, setConversationId] = useState(null);
@@ -265,6 +356,12 @@ export default function AiCopilotWidget() {
 
   const roleCategory = isSuperAdmin ? 'admin' : (isDeptAdmin ? 'department_admin' : (isTeacher ? 'teacher' : 'student'));
   const rolePrompts = ROLE_PROMPTS[roleCategory] || ROLE_PROMPTS.student;
+
+  // Page-aware action chips
+  const contextualChips = useMemo(
+    () => getContextualChips(location.pathname, userRoles),
+    [location.pathname, userRoles]
+  );
 
   const rbacBadge = isSuperAdmin
     ? {
@@ -539,7 +636,27 @@ export default function AiCopilotWidget() {
           </div>
 
           {/* Input Box Footer (Solid non-transparent background) */}
-          <div className="p-3 bg-white dark:bg-[#0f1c30] border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-1.5">
+          <div className="p-3 bg-white dark:bg-[#0f1c30] border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
+            {/* Contextual Page-Aware Action Chips */}
+            {contextualChips.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 shrink-0 pl-0.5 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  Ask:
+                </span>
+                {contextualChips.map((chip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSendMessage(chip.prompt)}
+                    className="text-[11px] font-medium whitespace-nowrap px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#162742] hover:bg-teal-500/10 text-slate-700 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-300 border border-slate-200 dark:border-slate-700 hover:border-teal-500/30 transition-all cursor-pointer shrink-0 shadow-2xs"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="flex items-center gap-2 bg-slate-100 dark:bg-[#162742] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-500 focus-within:bg-white dark:focus-within:bg-[#162742] transition-all">
               <input
                 ref={inputRef}
