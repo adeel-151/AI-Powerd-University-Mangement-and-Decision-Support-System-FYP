@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
+import { CardGridSkeleton, ListSkeleton } from '../../components/common/skeleton-loaders';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -325,10 +326,7 @@ export default function StudentAttendancePage() {
         /* Course Breakdown */
         <div className="space-y-4">
           {isLoadingAttendance ? (
-            <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 text-primary animate-spin" />
-              <p className="text-sm text-muted-foreground">Loading attendance logs...</p>
-            </div>
+            <CardGridSkeleton count={6} cols={3} />
           ) : filteredAttendance.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
               <CheckCircle2 className="w-10 h-10 text-muted-foreground/30 mx-auto mb-2" />
@@ -430,10 +428,7 @@ export default function StudentAttendancePage() {
           </div>
 
           {isLoadingSchedule ? (
-            <div className="p-8 text-center text-xs text-muted-foreground">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
-              Loading schedule slots...
-            </div>
+            <ListSkeleton count={4} />
           ) : weeklyScheduleData.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
               No lecture timetable slots registered for your enrolled sections yet.

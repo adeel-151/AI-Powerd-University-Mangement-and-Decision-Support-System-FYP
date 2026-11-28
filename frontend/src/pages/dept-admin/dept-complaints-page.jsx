@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
   HelpCircle,
   AlertTriangle,
@@ -415,10 +416,7 @@ export default function DeptComplaintsPage() {
 
       {/* Complaints Table */}
       {isLoadingList ? (
-        <div className="p-12 rounded-2xl bg-card border border-border flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading departmental grievance tickets...</p>
-        </div>
+        <TableSkeleton rows={8} cols={7} />
       ) : complaints.length === 0 ? (
         <div className="p-12 rounded-2xl bg-card border border-border text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto mb-3" />

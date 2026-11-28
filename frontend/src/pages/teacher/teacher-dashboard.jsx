@@ -5,6 +5,15 @@ import api from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
 import {
+  EXECUTIVE_CHART_COLORS,
+  EXECUTIVE_GRID_PROPS,
+  EXECUTIVE_AXIS_TICK,
+  EXECUTIVE_AXIS_LINE,
+  EXECUTIVE_TOOLTIP_STYLE,
+  EXECUTIVE_TOOLTIP_LABEL_STYLE,
+  EXECUTIVE_TOOLTIP_ITEM_STYLE,
+} from '../../lib/chart-theme';
+import {
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -395,24 +404,24 @@ export default function TeacherDashboard() {
 
   // Visual Analytics 2: Grade Distribution Bell Curve
   const gradeDistributionData = [
-    { grade: 'A (85-100%)', count: 14, percentage: 28, label: 'Honors Bracket', fill: '#10b981' },
-    { grade: 'B (70-84%)', count: 21, percentage: 42, label: 'Proficient Bracket', fill: '#0e9494' },
-    { grade: 'C (55-69%)', count: 10, percentage: 20, label: 'Satisfactory Passing', fill: '#f59e0b' },
-    { grade: 'D (50-54%)', count: 3, percentage: 6, label: 'Probation Vulnerable', fill: '#f97316' },
-    { grade: 'F (<50%)', count: 2, percentage: 4, label: 'Failing Bracket', fill: '#f43f5e' },
+    { grade: 'A (85-100%)', count: 14, percentage: 28, label: 'Honors Bracket', fill: EXECUTIVE_CHART_COLORS.emerald },
+    { grade: 'B (70-84%)', count: 21, percentage: 42, label: 'Proficient Bracket', fill: EXECUTIVE_CHART_COLORS.teal },
+    { grade: 'C (55-69%)', count: 10, percentage: 20, label: 'Satisfactory Passing', fill: EXECUTIVE_CHART_COLORS.sapphire },
+    { grade: 'D (50-54%)', count: 3, percentage: 6, label: 'Probation Vulnerable', fill: EXECUTIVE_CHART_COLORS.amber },
+    { grade: 'F (<50%)', count: 2, percentage: 4, label: 'Failing Bracket', fill: EXECUTIVE_CHART_COLORS.crimson },
   ];
 
   // Visual Analytics 3: Course Syllabus Coverage & Weightage
   const syllabusMilestonesData = [
-    { name: 'Lectures Delivered', value: 84, color: '#0e9494' },
-    { name: 'Remaining Lectures', value: 16, color: '#64748b' },
+    { name: 'Lectures Delivered', value: 84, color: EXECUTIVE_CHART_COLORS.teal },
+    { name: 'Remaining Lectures', value: 16, color: EXECUTIVE_CHART_COLORS.slate },
   ];
 
   const assessmentWeightageData = [
-    { name: 'Quizzes (4x)', weight: 15, color: '#3b82f6', status: '4/4 Completed' },
-    { name: 'Assignments (3x)', weight: 20, color: '#10b981', status: '2/3 Completed' },
-    { name: 'Midterm Exam', weight: 25, color: '#f59e0b', status: 'Graded (Avg 74.2%)' },
-    { name: 'Final Exam / Project', weight: 40, color: '#8b5cf6', status: 'Scheduled W16' },
+    { name: 'Quizzes (4x)', weight: 15, color: EXECUTIVE_CHART_COLORS.sapphire, status: '4/4 Completed' },
+    { name: 'Assignments (3x)', weight: 20, color: EXECUTIVE_CHART_COLORS.emerald, status: '2/3 Completed' },
+    { name: 'Midterm Exam', weight: 25, color: EXECUTIVE_CHART_COLORS.gold, status: 'Graded (Avg 74.2%)' },
+    { name: 'Final Exam / Project', weight: 40, color: EXECUTIVE_CHART_COLORS.teal, status: 'Scheduled W16' },
   ];
 
   return (
@@ -653,19 +662,19 @@ export default function TeacherDashboard() {
               <div className="h-64 w-full pt-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={sectionAttendanceData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} />
                     <XAxis
                       dataKey="code"
-                      tick={{ fontSize: 11 }}
+                      tick={EXECUTIVE_AXIS_TICK}
                       tickLine={false}
-                      axisLine={{ opacity: 0.3 }}
+                      axisLine={EXECUTIVE_AXIS_LINE}
                     />
                     <YAxis
                       domain={[0, 100]}
                       ticks={[0, 25, 50, 75, 100]}
-                      tick={{ fontSize: 11 }}
+                      tick={EXECUTIVE_AXIS_TICK}
                       tickLine={false}
-                      axisLine={{ opacity: 0.3 }}
+                      axisLine={EXECUTIVE_AXIS_LINE}
                       unit="%"
                     />
                     <Tooltip
@@ -674,27 +683,27 @@ export default function TeacherDashboard() {
                           const data = payload[0].payload;
                           const isSafe = data.attendance >= 75;
                           return (
-                            <div className="p-3 rounded-xl bg-card border border-border shadow-xl text-xs space-y-1">
+                            <div className="p-3 rounded-xl bg-popover border border-border shadow-xl text-xs space-y-1">
                               <p className="font-bold text-foreground">{data.name}</p>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Attendance Rate:</span>
-                                <span className={`font-mono font-bold ${isSafe ? 'text-emerald-500' : 'text-rose-500'}`}>
+                                <span className={`font-mono font-bold tabular-nums ${isSafe ? 'text-emerald-500' : 'text-rose-500'}`}>
                                   {data.attendance}%
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Lectures Delivered:</span>
-                                <span className="font-mono">{data.lectures} sessions</span>
+                                <span className="font-mono tabular-nums">{data.lectures} sessions</span>
                               </div>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Total Enrolled:</span>
-                                <span className="font-mono">{data.enrolled} students</span>
+                                <span className="font-mono tabular-nums">{data.enrolled} students</span>
                               </div>
                               <div className="pt-1 border-t border-border/50 text-[10px]">
                                 {isSafe ? (
                                   <span className="text-emerald-500 font-semibold">✓ Meets HEC Final Exam Eligibility</span>
                                 ) : (
-                                  <span className="text-rose-500 font-semibold">⚠️ Requires Attendance Warning Notice</span>
+                                  <span className="text-rose-500 font-semibold">Requires Attendance Warning Notice</span>
                                 )}
                               </div>
                             </div>
@@ -705,13 +714,13 @@ export default function TeacherDashboard() {
                     />
                     <ReferenceLine
                       y={75}
-                      stroke="#ef4444"
+                      stroke={EXECUTIVE_CHART_COLORS.crimson}
                       strokeDasharray="4 4"
                       strokeWidth={1.5}
                       label={{
                         value: 'HEC 75% Rule',
                         position: 'insideTopRight',
-                        fill: '#ef4444',
+                        fill: EXECUTIVE_CHART_COLORS.crimson,
                         fontSize: 10,
                         fontWeight: 700,
                       }}
@@ -723,7 +732,7 @@ export default function TeacherDashboard() {
                       {sectionAttendanceData.map((entry, index) => (
                         <Cell
                           key={`cell-${index}`}
-                          fill={entry.attendance >= 75 ? '#0e9494' : '#f43f5e'}
+                          fill={entry.attendance >= 75 ? EXECUTIVE_CHART_COLORS.teal : EXECUTIVE_CHART_COLORS.crimson}
                         />
                       ))}
                     </Bar>
@@ -753,7 +762,7 @@ export default function TeacherDashboard() {
           </div>
 
           {/* Chart 2: Grade Distribution Bell Curve (5 cols) */}
-          <div className="lg:col-span-5 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-5 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div>
@@ -765,7 +774,7 @@ export default function TeacherDashboard() {
                     Student marks distribution across historical assessment evaluations
                   </p>
                 </div>
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
+                <span className="badge-success font-mono">
                   Median: 76.5%
                 </span>
               </div>
@@ -776,21 +785,21 @@ export default function TeacherDashboard() {
                   <AreaChart data={gradeDistributionData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
                     <defs>
                       <linearGradient id="teacherGradeGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.emerald} stopOpacity={0.26} />
+                        <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.emerald} stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} />
                     <XAxis
                       dataKey="grade"
-                      tick={{ fontSize: 10 }}
+                      tick={EXECUTIVE_AXIS_TICK}
                       tickLine={false}
-                      axisLine={{ opacity: 0.3 }}
+                      axisLine={EXECUTIVE_AXIS_LINE}
                     />
                     <YAxis
-                      tick={{ fontSize: 11 }}
+                      tick={EXECUTIVE_AXIS_TICK}
                       tickLine={false}
-                      axisLine={{ opacity: 0.3 }}
+                      axisLine={EXECUTIVE_AXIS_LINE}
                       unit="%"
                     />
                     <Tooltip
@@ -798,12 +807,12 @@ export default function TeacherDashboard() {
                         if (active && payload && payload.length) {
                           const data = payload[0].payload;
                           return (
-                            <div className="p-3 rounded-xl bg-card border border-border shadow-xl text-xs space-y-1">
+                            <div className="p-3 rounded-xl bg-popover border border-border shadow-xl text-xs space-y-1">
                               <p className="font-bold text-foreground">{data.grade}</p>
                               <p className="text-muted-foreground">{data.label}</p>
                               <div className="flex items-center justify-between gap-4 text-foreground pt-1 border-t border-border/50">
                                 <span>Cohort Share:</span>
-                                <span className="font-mono font-bold text-emerald-500">{data.percentage}% ({data.count} students)</span>
+                                <span className="font-mono font-bold text-emerald-500 tabular-nums">{data.percentage}% ({data.count} students)</span>
                               </div>
                             </div>
                           );
@@ -814,7 +823,7 @@ export default function TeacherDashboard() {
                     <Area
                       type="monotone"
                       dataKey="percentage"
-                      stroke="#10b981"
+                      stroke={EXECUTIVE_CHART_COLORS.emerald}
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#teacherGradeGradient)"
@@ -828,32 +837,32 @@ export default function TeacherDashboard() {
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="p-2 rounded-xl bg-muted/30 border border-border/60">
                 <p className="text-[10px] text-muted-foreground uppercase">Top Score</p>
-                <p className="font-bold text-emerald-500 text-sm">96.5%</p>
+                <p className="font-bold text-emerald-500 text-sm tabular-nums">96.5%</p>
               </div>
               <div className="p-2 rounded-xl bg-muted/30 border border-border/60">
                 <p className="text-[10px] text-muted-foreground uppercase">Class Mean</p>
-                <p className="font-bold text-primary text-sm">74.2%</p>
+                <p className="font-bold text-primary text-sm tabular-nums">74.2%</p>
               </div>
               <div className="p-2 rounded-xl bg-muted/30 border border-border/60">
                 <p className="text-[10px] text-muted-foreground uppercase">At-Risk / F</p>
-                <p className="font-bold text-rose-500 text-sm">4.0%</p>
+                <p className="font-bold text-rose-500 text-sm tabular-nums">4.0%</p>
               </div>
             </div>
           </div>
 
           {/* Chart 3: Syllabus Coverage & Assessment Weightages (6 cols) */}
-          <div className="lg:col-span-6 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-6 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <PieChartIcon className="w-4 h-4 text-purple-500" />
+                  <PieChartIcon className="w-4 h-4 text-primary" />
                   <h3 className="font-bold text-sm">Course Syllabus & Assessment Milestones</h3>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Lectures delivered vs planned curriculum & grading policy weights
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
+              <span className="badge-ai font-mono">
                 84.4% Covered
               </span>
             </div>
@@ -874,10 +883,14 @@ export default function TeacherDashboard() {
                       paddingAngle={3}
                     >
                       {syllabusMilestonesData.map((entry, idx) => (
-                        <Cell key={`donut-${idx}`} fill={entry.color} />
+                        <Cell key={`donut-${idx}`} fill={entry.color} stroke="transparent" />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip
+                      contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                      itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                      labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

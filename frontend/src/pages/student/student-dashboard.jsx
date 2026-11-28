@@ -5,6 +5,14 @@ import api from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
 import {
+  EXECUTIVE_CHART_COLORS,
+  EXECUTIVE_GRID_PROPS,
+  EXECUTIVE_AXIS_TICK,
+  EXECUTIVE_TOOLTIP_STYLE,
+  EXECUTIVE_TOOLTIP_LABEL_STYLE,
+  EXECUTIVE_TOOLTIP_ITEM_STYLE,
+} from '../../lib/chart-theme';
+import {
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -338,11 +346,11 @@ export default function StudentDashboard() {
   const courseAttendanceChartData = useMemo(() => {
     if (!enrolledCourses || enrolledCourses.length === 0) {
       return [
-        { courseCode: 'CS101', courseTitle: 'Programming Fundamentals', attendance: 88, status: 'Eligible', color: '#10b981' },
-        { courseCode: 'CS201', courseTitle: 'Data Structures & Algorithms', attendance: 92, status: 'Eligible', color: '#10b981' },
-        { courseCode: 'SE302', courseTitle: 'Software Architecture & Design', attendance: 71, status: 'Warning (<75%)', color: '#f43f5e' },
-        { courseCode: 'CS304', courseTitle: 'Database Systems & SQL', attendance: 85, status: 'Eligible', color: '#10b981' },
-        { courseCode: 'MATH201', courseTitle: 'Linear Algebra & Calculus', attendance: 79, status: 'Eligible', color: '#0ea5e9' },
+        { courseCode: 'CS101', courseTitle: 'Programming Fundamentals', attendance: 88, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.emerald },
+        { courseCode: 'CS201', courseTitle: 'Data Structures & Algorithms', attendance: 92, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.emerald },
+        { courseCode: 'SE302', courseTitle: 'Software Architecture & Design', attendance: 71, status: 'Warning (<75%)', color: EXECUTIVE_CHART_COLORS.crimson },
+        { courseCode: 'CS304', courseTitle: 'Database Systems & SQL', attendance: 85, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.teal },
+        { courseCode: 'MATH201', courseTitle: 'Linear Algebra & Calculus', attendance: 79, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.sapphire },
       ];
     }
     return enrolledCourses.map((c) => {
@@ -356,7 +364,7 @@ export default function StudentDashboard() {
         courseTitle: c.courseTitle || 'Course',
         attendance: Math.round(pct),
         status: isEligible ? (pct >= 85 ? 'Eligible (Safe)' : 'Eligible (Borderline)') : 'Short Attendance (<75%)',
-        color: pct >= 85 ? '#10b981' : (pct >= 75 ? '#0ea5e9' : '#f43f5e'),
+        color: pct >= 85 ? EXECUTIVE_CHART_COLORS.emerald : (pct >= 75 ? EXECUTIVE_CHART_COLORS.sapphire : EXECUTIVE_CHART_COLORS.crimson),
       };
     });
   }, [enrolledCourses, attendanceRecords]);
@@ -378,10 +386,10 @@ export default function StudentDashboard() {
 
   // 3. HEC Grading & Assessment Weightage Distribution (Donut Chart)
   const assessmentWeightageData = [
-    { name: 'Final Comprehensive Exam', value: 35, color: '#0d9488' },
-    { name: 'Midterm Examination', value: 25, color: '#0284c7' },
-    { name: 'Assignments & Projects', value: 25, color: '#6366f1' },
-    { name: 'Quizzes & Class Tests', value: 15, color: '#f59e0b' },
+    { name: 'Final Comprehensive Exam', value: 35, color: EXECUTIVE_CHART_COLORS.teal },
+    { name: 'Midterm Examination', value: 25, color: EXECUTIVE_CHART_COLORS.sapphire },
+    { name: 'Assignments & Projects', value: 25, color: EXECUTIVE_CHART_COLORS.emerald },
+    { name: 'Quizzes & Class Tests', value: 15, color: EXECUTIVE_CHART_COLORS.gold },
   ];
 
   // 4. Academic Credit & Workload Breakdown
@@ -829,9 +837,9 @@ export default function StudentDashboard() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={courseAttendanceChartData} margin={{ top: 15, right: 15, left: -15, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
-                  <XAxis dataKey="courseCode" tick={{ fontSize: 11, fill: 'currentColor' }} opacity={0.8} />
-                  <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 11, fill: 'currentColor' }} opacity={0.8} />
+                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
+                  <XAxis dataKey="courseCode" tick={EXECUTIVE_AXIS_TICK} />
+                  <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={EXECUTIVE_AXIS_TICK} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
@@ -841,7 +849,7 @@ export default function StudentDashboard() {
                             <p className="font-extrabold text-foreground">{d.courseCode} - {d.courseTitle}</p>
                             <p className="flex items-center justify-between text-muted-foreground">
                               <span>Attendance:</span>
-                              <span className="font-black text-foreground">{d.attendance}%</span>
+                              <span className="font-black text-foreground tabular-nums">{d.attendance}%</span>
                             </p>
                             <p className="flex items-center justify-between text-muted-foreground">
                               <span>Exam Status:</span>
@@ -857,10 +865,10 @@ export default function StudentDashboard() {
                   />
                   <ReferenceLine
                     y={75}
-                    stroke="#ef4444"
+                    stroke={EXECUTIVE_CHART_COLORS.crimson}
                     strokeDasharray="4 4"
                     strokeWidth={2}
-                    label={{ value: 'HEC 75% Minimum', position: 'top', fill: '#ef4444', fontSize: 10, fontWeight: 'bold' }}
+                    label={{ value: 'HEC 75% Minimum', position: 'top', fill: EXECUTIVE_CHART_COLORS.crimson, fontSize: 10, fontWeight: 'bold' }}
                   />
                   <Bar dataKey="attendance" radius={[6, 6, 0, 0]}>
                     {courseAttendanceChartData.map((entry, index) => (
@@ -886,11 +894,11 @@ export default function StudentDashboard() {
           </div>
 
           {/* Chart 2: GPA & CGPA Progression Trajectory */}
-          <div className="lg:col-span-5 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-5 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between pb-3 border-b border-border/80">
               <div>
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <TrendingUp className="w-4 h-4 text-primary" />
                   <h3 className="font-extrabold text-sm sm:text-base text-foreground">
                     GPA Progression Trajectory
                   </h3>
@@ -900,7 +908,7 @@ export default function StudentDashboard() {
                 </p>
               </div>
 
-              <span className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold border border-purple-500/20 text-xs">
+              <span className="badge-honor font-mono">
                 CGPA: {numericCgpa.toFixed(2)}
               </span>
             </div>
@@ -910,13 +918,13 @@ export default function StudentDashboard() {
                 <AreaChart data={gpaProgressionChartData} margin={{ top: 15, right: 15, left: -20, bottom: 5 }}>
                   <defs>
                     <linearGradient id="sgpaGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
-                  <XAxis dataKey="semester" tick={{ fontSize: 11, fill: 'currentColor' }} opacity={0.8} />
-                  <YAxis domain={[2.0, 4.0]} ticks={[2.0, 2.5, 3.0, 3.5, 4.0]} tick={{ fontSize: 11, fill: 'currentColor' }} opacity={0.8} />
+                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
+                  <XAxis dataKey="semester" tick={EXECUTIVE_AXIS_TICK} />
+                  <YAxis domain={[2.0, 4.0]} ticks={[2.0, 2.5, 3.0, 3.5, 4.0]} tick={EXECUTIVE_AXIS_TICK} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
@@ -926,11 +934,11 @@ export default function StudentDashboard() {
                             <p className="font-extrabold text-foreground">{d.semester}</p>
                             <p className="flex items-center justify-between text-muted-foreground">
                               <span>Semester GPA:</span>
-                              <span className="font-black text-purple-500">{d.sgpa.toFixed(2)}</span>
+                              <span className="font-black text-primary tabular-nums">{d.sgpa.toFixed(2)}</span>
                             </p>
                             <p className="flex items-center justify-between text-muted-foreground">
                               <span>Cumulative CGPA:</span>
-                              <span className="font-black text-foreground">{d.cgpa.toFixed(2)}</span>
+                              <span className="font-black text-foreground tabular-nums">{d.cgpa.toFixed(2)}</span>
                             </p>
                           </div>
                         );
@@ -940,23 +948,23 @@ export default function StudentDashboard() {
                   />
                   <ReferenceLine
                     y={3.5}
-                    stroke="#a855f7"
+                    stroke={EXECUTIVE_CHART_COLORS.gold}
                     strokeDasharray="3 3"
-                    label={{ value: "Dean's Honor (3.50)", position: 'top', fill: '#a855f7', fontSize: 10, fontWeight: 'bold' }}
+                    label={{ value: "Dean's Honor (3.50)", position: 'top', fill: EXECUTIVE_CHART_COLORS.gold, fontSize: 10, fontWeight: 'bold' }}
                   />
-                  <Area type="monotone" dataKey="sgpa" stroke="#8b5cf6" strokeWidth={2.5} fillOpacity={1} fill="url(#sgpaGradient)" />
+                  <Area type="monotone" dataKey="sgpa" stroke={EXECUTIVE_CHART_COLORS.teal} strokeWidth={2.5} fillOpacity={1} fill="url(#sgpaGradient)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-purple-500/5 border border-purple-500/20 flex items-center justify-between text-xs text-purple-700 dark:text-purple-300">
+            <div className="p-2.5 rounded-xl bg-champagne/10 border border-champagne/25 flex items-center justify-between text-xs text-foreground">
               <span className="flex items-center gap-1.5 font-semibold">
-                <Award className="w-4 h-4 text-purple-500" />
+                <Award className="w-4 h-4 text-champagne" />
                 <span>On track for Graduation with Institutional Honors.</span>
               </span>
               <button
                 onClick={() => navigate('/student/results')}
-                className="font-bold hover:underline cursor-pointer"
+                className="font-bold text-primary hover:underline cursor-pointer"
               >
                 Transcripts &rarr;
               </button>
@@ -967,11 +975,11 @@ export default function StudentDashboard() {
         {/* Row 2: Grading Breakdown Donut (6 cols) + Study Workload Balance (6 cols) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Chart 3: HEC Assessment & Grading Weightage Split */}
-          <div className="bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between pb-3 border-b border-border/80">
               <div>
                 <div className="flex items-center gap-2">
-                  <PieChartIcon className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <PieChartIcon className="w-4 h-4 text-primary" />
                   <h3 className="font-extrabold text-sm sm:text-base text-foreground">
                     HEC Assessment &amp; Grading Weights
                   </h3>
@@ -1000,12 +1008,14 @@ export default function StudentDashboard() {
                       dataKey="value"
                     >
                       {assessmentWeightageData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
+                        <Cell key={`cell-${index}`} fill={entry.color} stroke="transparent" />
                       ))}
                     </Pie>
                     <Tooltip
                       formatter={(val, name) => [`${val}% Weightage`, name]}
-                      contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', borderRadius: '0.75rem', fontSize: '12px' }}
+                      contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                      itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                      labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
                     />
                   </PieChart>
                 </ResponsiveContainer>

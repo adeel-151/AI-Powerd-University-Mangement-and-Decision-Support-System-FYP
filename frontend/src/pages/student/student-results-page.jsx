@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { printElementById } from '../../lib/print-document';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
   Award,
   GraduationCap,
@@ -317,10 +318,7 @@ export default function StudentResultsPage() {
           </div>
 
           {isLoadingSummary ? (
-            <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
-              Loading academic transcript data...
-            </div>
+            <TableSkeleton rows={6} cols={6} />
           ) : filteredSemesterGroups.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
               No academic results recorded yet for this selection.
@@ -430,9 +428,8 @@ export default function StudentResultsPage() {
           </div>
 
           {isLoadingExams ? (
-            <div className="p-12 text-center text-xs text-muted-foreground">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
-              Loading exam records...
+            <div className="p-4">
+              <TableSkeleton rows={6} cols={6} />
             </div>
           ) : examResultsData.length === 0 ? (
             <div className="p-12 text-center text-xs text-muted-foreground">

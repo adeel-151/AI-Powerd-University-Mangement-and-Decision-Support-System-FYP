@@ -1,46 +1,62 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 import { ProtectedRoute } from './protected-route';
 import DashboardLayout from '../layouts/dashboard-layout';
+import { DashboardSkeleton } from '../components/common/skeleton-loaders';
 
-// Pages
-import LoginPage from '../pages/auth/login-page';
-import AdminDashboard from '../pages/super-admin/admin-dashboard';
-import StudentsPage from '../pages/super-admin/students-page';
-import StudentDetailPage from '../pages/super-admin/student-detail-page';
-import TeachersPage from '../pages/super-admin/teachers-page';
-import AcademicsPage from '../pages/super-admin/academics-page';
-import TimetablePage from '../pages/super-admin/timetable-page';
-import AiAnalyticsPage from '../pages/super-admin/ai-analytics-page';
-import SystemPage from '../pages/super-admin/system-page';
-import AuditLogsPage from '../pages/super-admin/audit-logs-page';
-import ExamsPage from '../pages/super-admin/exams-page';
-import TeacherDashboard from '../pages/teacher/teacher-dashboard';
-import TeacherClassesPage from '../pages/teacher/teacher-classes-page';
-import TeacherAttendancePage from '../pages/teacher/teacher-attendance-page';
-import TeacherAssessmentsPage from '../pages/teacher/teacher-assessments-page';
-import TeacherQuestionsPage from '../pages/teacher/teacher-questions-page';
-import StudentDashboard from '../pages/student/student-dashboard';
-import StudentCoursesPage from '../pages/student/student-courses-page';
-import StudentAttendancePage from '../pages/student/student-attendance-page';
-import StudentTimetablePage from '../pages/student/student-timetable-page';
-import StudentResultsPage from '../pages/student/student-results-page';
-import StudentAssessmentsPage from '../pages/student/student-assessments-page';
-import StudentComplaintsPage from '../pages/student/student-complaints-page';
-import StudentFeesPage from '../pages/student/student-fees-page';
-import ProfileSettingsPage from '../pages/common/profile-settings-page';
+// Lazy-loaded Route Bundles (Code Splitting for Fast Initial Page Load)
+const LoginPage = lazy(() => import('../pages/auth/login-page'));
 
-// Dedicated Department Admin Pages (FYP Sec 11.2)
-import DeptAdminDashboard from '../pages/dept-admin/dept-admin-dashboard';
-import DeptCoursesPage from '../pages/dept-admin/dept-courses-page';
-import DeptSectionsPage from '../pages/dept-admin/dept-sections-page';
-import DeptFacultyPage from '../pages/dept-admin/dept-faculty-page';
-import DeptFacultyDetailsPage from '../pages/dept-admin/dept-faculty-details-page';
-import DeptStudentsPage from '../pages/dept-admin/dept-students-page';
-import DeptTimetablePage from '../pages/dept-admin/dept-timetable-page';
-import DeptComplaintsPage from '../pages/dept-admin/dept-complaints-page';
-import DeptExamsPage from '../pages/dept-admin/dept-exams-page';
-import ExamProctoringPage from '../pages/common/exam-proctoring-page';
+// Super Admin Portal
+const AdminDashboard = lazy(() => import('../pages/super-admin/admin-dashboard'));
+const StudentsPage = lazy(() => import('../pages/super-admin/students-page'));
+const StudentDetailPage = lazy(() => import('../pages/super-admin/student-detail-page'));
+const TeachersPage = lazy(() => import('../pages/super-admin/teachers-page'));
+const AcademicsPage = lazy(() => import('../pages/super-admin/academics-page'));
+const TimetablePage = lazy(() => import('../pages/super-admin/timetable-page'));
+const AiAnalyticsPage = lazy(() => import('../pages/super-admin/ai-analytics-page'));
+const SystemPage = lazy(() => import('../pages/super-admin/system-page'));
+const AuditLogsPage = lazy(() => import('../pages/super-admin/audit-logs-page'));
+const ExamsPage = lazy(() => import('../pages/super-admin/exams-page'));
+
+// Teacher Portal
+const TeacherDashboard = lazy(() => import('../pages/teacher/teacher-dashboard'));
+const TeacherClassesPage = lazy(() => import('../pages/teacher/teacher-classes-page'));
+const TeacherAttendancePage = lazy(() => import('../pages/teacher/teacher-attendance-page'));
+const TeacherAssessmentsPage = lazy(() => import('../pages/teacher/teacher-assessments-page'));
+const TeacherQuestionsPage = lazy(() => import('../pages/teacher/teacher-questions-page'));
+
+// Student Portal
+const StudentDashboard = lazy(() => import('../pages/student/student-dashboard'));
+const StudentCoursesPage = lazy(() => import('../pages/student/student-courses-page'));
+const StudentAttendancePage = lazy(() => import('../pages/student/student-attendance-page'));
+const StudentTimetablePage = lazy(() => import('../pages/student/student-timetable-page'));
+const StudentResultsPage = lazy(() => import('../pages/student/student-results-page'));
+const StudentAssessmentsPage = lazy(() => import('../pages/student/student-assessments-page'));
+const StudentComplaintsPage = lazy(() => import('../pages/student/student-complaints-page'));
+const StudentFeesPage = lazy(() => import('../pages/student/student-fees-page'));
+
+// Shared & Department Admin Portal
+const ProfileSettingsPage = lazy(() => import('../pages/common/profile-settings-page'));
+const ExamProctoringPage = lazy(() => import('../pages/common/exam-proctoring-page'));
+const DeptAdminDashboard = lazy(() => import('../pages/dept-admin/dept-admin-dashboard'));
+const DeptCoursesPage = lazy(() => import('../pages/dept-admin/dept-courses-page'));
+const DeptSectionsPage = lazy(() => import('../pages/dept-admin/dept-sections-page'));
+const DeptFacultyPage = lazy(() => import('../pages/dept-admin/dept-faculty-page'));
+const DeptFacultyDetailsPage = lazy(() => import('../pages/dept-admin/dept-faculty-details-page'));
+const DeptStudentsPage = lazy(() => import('../pages/dept-admin/dept-students-page'));
+const DeptTimetablePage = lazy(() => import('../pages/dept-admin/dept-timetable-page'));
+const DeptComplaintsPage = lazy(() => import('../pages/dept-admin/dept-complaints-page'));
+const DeptExamsPage = lazy(() => import('../pages/dept-admin/dept-exams-page'));
+
+function RouteSuspenseFallback() {
+  return (
+    <div className="p-2 sm:p-4">
+      <DashboardSkeleton />
+    </div>
+  );
+}
 
 function IndexRedirect() {
   const { user, isAuthenticated } = useAuthStore();
@@ -68,99 +84,101 @@ function IndexRedirect() {
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      {/* Public Authentication Route */}
-      <Route path="/login" element={<LoginPage />} />
+    <Suspense fallback={<RouteSuspenseFallback />}>
+      <Routes>
+        {/* Public Authentication Route */}
+        <Route path="/login" element={<LoginPage />} />
 
-      {/* Root Smart Redirect */}
-      <Route path="/" element={<IndexRedirect />} />
+        {/* Root Smart Redirect */}
+        <Route path="/" element={<IndexRedirect />} />
 
-      {/* Dedicated Department Admin Portal (FYP Sec 11.2) */}
-      <Route
-        path="/dept-admin"
-        element={
-          <ProtectedRoute allowedRoles={['department_admin', 'super_admin']}>
-            <DashboardLayout portalType="dept-admin" />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<DeptAdminDashboard />} />
-        <Route path="courses" element={<DeptCoursesPage />} />
-        <Route path="sections" element={<DeptSectionsPage />} />
-        <Route path="faculty" element={<DeptFacultyPage />} />
-        <Route path="faculty/:id" element={<DeptFacultyDetailsPage />} />
-        <Route path="students" element={<DeptStudentsPage />} />
-        <Route path="timetable" element={<DeptTimetablePage />} />
-        <Route path="exams" element={<DeptExamsPage />} />
-        <Route path="proctoring" element={<ExamProctoringPage />} />
-        <Route path="ai-analytics" element={<AiAnalyticsPage />} />
-        <Route path="complaints" element={<DeptComplaintsPage />} />
-        <Route path="profile" element={<ProfileSettingsPage />} />
-      </Route>
+        {/* Dedicated Department Admin Portal (FYP Sec 11.2) */}
+        <Route
+          path="/dept-admin"
+          element={
+            <ProtectedRoute allowedRoles={['department_admin', 'super_admin']}>
+              <DashboardLayout portalType="dept-admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<DeptAdminDashboard />} />
+          <Route path="courses" element={<DeptCoursesPage />} />
+          <Route path="sections" element={<DeptSectionsPage />} />
+          <Route path="faculty" element={<DeptFacultyPage />} />
+          <Route path="faculty/:id" element={<DeptFacultyDetailsPage />} />
+          <Route path="students" element={<DeptStudentsPage />} />
+          <Route path="timetable" element={<DeptTimetablePage />} />
+          <Route path="exams" element={<DeptExamsPage />} />
+          <Route path="proctoring" element={<ExamProctoringPage />} />
+          <Route path="ai-analytics" element={<AiAnalyticsPage />} />
+          <Route path="complaints" element={<DeptComplaintsPage />} />
+          <Route path="profile" element={<ProfileSettingsPage />} />
+        </Route>
 
-      {/* Super Admin Institutional Portal */}
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute allowedRoles={['super_admin']}>
-            <DashboardLayout portalType="admin" />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<AdminDashboard />} />
-        <Route path="students" element={<StudentsPage />} />
-        <Route path="students/:id" element={<StudentDetailPage />} />
-        <Route path="teachers" element={<TeachersPage />} />
-        <Route path="academics" element={<AcademicsPage />} />
-        <Route path="timetable" element={<TimetablePage />} />
-        <Route path="exams" element={<ExamsPage />} />
-        <Route path="proctoring" element={<ExamProctoringPage />} />
-        <Route path="ai-analytics" element={<AiAnalyticsPage />} />
-        <Route path="system" element={<SystemPage />} />
-        <Route path="audit-logs" element={<AuditLogsPage />} />
-        <Route path="profile" element={<ProfileSettingsPage />} />
-      </Route>
+        {/* Super Admin Institutional Portal */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={['super_admin']}>
+              <DashboardLayout portalType="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminDashboard />} />
+          <Route path="students" element={<StudentsPage />} />
+          <Route path="students/:id" element={<StudentDetailPage />} />
+          <Route path="teachers" element={<TeachersPage />} />
+          <Route path="academics" element={<AcademicsPage />} />
+          <Route path="timetable" element={<TimetablePage />} />
+          <Route path="exams" element={<ExamsPage />} />
+          <Route path="proctoring" element={<ExamProctoringPage />} />
+          <Route path="ai-analytics" element={<AiAnalyticsPage />} />
+          <Route path="system" element={<SystemPage />} />
+          <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="profile" element={<ProfileSettingsPage />} />
+        </Route>
 
-      {/* Teacher / Faculty Portal */}
-      <Route
-        path="/teacher"
-        element={
-          <ProtectedRoute allowedRoles={['teacher']}>
-            <DashboardLayout portalType="teacher" />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<TeacherDashboard />} />
-        <Route path="classes" element={<TeacherClassesPage />} />
-        <Route path="attendance" element={<TeacherAttendancePage />} />
-        <Route path="assessments" element={<TeacherAssessmentsPage />} />
-        <Route path="questions" element={<TeacherQuestionsPage />} />
-        <Route path="proctoring" element={<ExamProctoringPage />} />
-        <Route path="profile" element={<ProfileSettingsPage />} />
-      </Route>
+        {/* Teacher / Faculty Portal */}
+        <Route
+          path="/teacher"
+          element={
+            <ProtectedRoute allowedRoles={['teacher']}>
+              <DashboardLayout portalType="teacher" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<TeacherDashboard />} />
+          <Route path="classes" element={<TeacherClassesPage />} />
+          <Route path="attendance" element={<TeacherAttendancePage />} />
+          <Route path="assessments" element={<TeacherAssessmentsPage />} />
+          <Route path="questions" element={<TeacherQuestionsPage />} />
+          <Route path="proctoring" element={<ExamProctoringPage />} />
+          <Route path="profile" element={<ProfileSettingsPage />} />
+        </Route>
 
-      {/* Student Portal */}
-      <Route
-        path="/student"
-        element={
-          <ProtectedRoute allowedRoles={['student']}>
-            <DashboardLayout portalType="student" />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<StudentDashboard />} />
-        <Route path="timetable" element={<StudentTimetablePage />} />
-        <Route path="courses" element={<StudentCoursesPage />} />
-        <Route path="attendance" element={<StudentAttendancePage />} />
-        <Route path="assessments" element={<StudentAssessmentsPage />} />
-        <Route path="results" element={<StudentResultsPage />} />
-        <Route path="fees" element={<StudentFeesPage />} />
-        <Route path="complaints" element={<StudentComplaintsPage />} />
-        <Route path="profile" element={<ProfileSettingsPage />} />
-      </Route>
+        {/* Student Portal */}
+        <Route
+          path="/student"
+          element={
+            <ProtectedRoute allowedRoles={['student']}>
+              <DashboardLayout portalType="student" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<StudentDashboard />} />
+          <Route path="timetable" element={<StudentTimetablePage />} />
+          <Route path="courses" element={<StudentCoursesPage />} />
+          <Route path="attendance" element={<StudentAttendancePage />} />
+          <Route path="assessments" element={<StudentAssessmentsPage />} />
+          <Route path="results" element={<StudentResultsPage />} />
+          <Route path="fees" element={<StudentFeesPage />} />
+          <Route path="complaints" element={<StudentComplaintsPage />} />
+          <Route path="profile" element={<ProfileSettingsPage />} />
+        </Route>
 
-      {/* Catch-all Fallback */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Catch-all Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }

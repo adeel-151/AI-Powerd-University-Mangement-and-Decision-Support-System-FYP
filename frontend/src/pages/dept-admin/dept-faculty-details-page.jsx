@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { confirmAction } from '../../components/common/confirm-dialog';
 import {
   ArrowLeft,
   Mail,
@@ -834,11 +835,14 @@ export default function DeptFacultyDetailsPage() {
                         </td>
                         <td className="py-3 px-3 text-right">
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                window.confirm(
-                                  `Are you sure you want to deallocate section ${sec.sectionName} (${sec.courseCode}) from Prof. ${teacher.fullName}?`
-                                )
+                                await confirmAction({
+                                  title: 'Deallocate Teaching Section',
+                                  description: `Are you sure you want to deallocate section ${sec.sectionName} (${sec.courseCode}) from Prof. ${teacher.fullName}?`,
+                                  confirmText: 'Deallocate Section',
+                                  variant: 'danger',
+                                })
                               ) {
                                 deallocateMutation.mutate(sec.id || sec.sectionId);
                               }

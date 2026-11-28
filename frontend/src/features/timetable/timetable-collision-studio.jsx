@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
+import { confirmAction } from '../../components/common/confirm-dialog';
 import {
   Calendar,
   Clock,
@@ -1032,8 +1033,15 @@ export default function TimetableCollisionStudio({
                         Inspect
                       </button>
                       <button
-                        onClick={() => {
-                          if (confirm(`Remove ${slot.courseCode} lecture slot from schedule?`)) {
+                        onClick={async () => {
+                          if (
+                            await confirmAction({
+                              title: 'Remove Lecture Slot',
+                              description: `Remove ${slot.courseCode} lecture slot from the schedule?`,
+                              confirmText: 'Remove Slot',
+                              variant: 'danger',
+                            })
+                          ) {
                             deleteSlotMutation.mutate(slot.id);
                           }
                         }}
@@ -1125,8 +1133,15 @@ export default function TimetableCollisionStudio({
                             Inspect
                           </button>
                           <button
-                            onClick={() => {
-                              if (confirm(`Remove ${slot.courseCode} on ${slot.dayOfWeek}?`)) {
+                            onClick={async () => {
+                              if (
+                                await confirmAction({
+                                  title: 'Remove Lecture Slot',
+                                  description: `Remove ${slot.courseCode} on ${slot.dayOfWeek} from the timetable?`,
+                                  confirmText: 'Remove Slot',
+                                  variant: 'danger',
+                                })
+                              ) {
                                 deleteSlotMutation.mutate(slot.id);
                               }
                             }}
@@ -1537,8 +1552,15 @@ export default function TimetableCollisionStudio({
                   <button
                     type="button"
                     disabled={aiOptimizeMutation.isPending}
-                    onClick={() => {
-                      if (confirm('Commit and publish conflict-free AI timetable schedule to database?')) {
+                    onClick={async () => {
+                      if (
+                        await confirmAction({
+                          title: 'Publish AI Timetable Schedule',
+                          description: 'Commit and publish the conflict-free AI timetable schedule to the live university database?',
+                          confirmText: 'Commit & Publish',
+                          variant: 'primary',
+                        })
+                      ) {
                         aiOptimizeMutation.mutate({ mode: 'commit' });
                       }
                     }}
@@ -1640,8 +1662,15 @@ export default function TimetableCollisionStudio({
               <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (confirm(`Remove this lecture slot (${selectedSlotForInspect.courseCode} on ${selectedSlotForInspect.dayOfWeek})?`)) {
+                  onClick={async () => {
+                    if (
+                      await confirmAction({
+                        title: 'Remove Lecture Slot',
+                        description: `Remove this lecture slot (${selectedSlotForInspect.courseCode} on ${selectedSlotForInspect.dayOfWeek}) from the active schedule?`,
+                        confirmText: 'Remove Slot',
+                        variant: 'danger',
+                      })
+                    ) {
                       deleteSlotMutation.mutate(selectedSlotForInspect.id);
                     }
                   }}

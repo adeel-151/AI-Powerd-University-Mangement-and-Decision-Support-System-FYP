@@ -6,10 +6,12 @@ import { Toaster } from 'sonner';
 import queryClient from './query-client';
 import { useAuthStore } from '../store/auth.store';
 import { useThemeStore } from '../store/theme.store';
+import ConfirmDialog from '../components/common/confirm-dialog';
 
 export function Providers({ children }) {
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
   const initializeTheme = useThemeStore((state) => state.initializeTheme);
+  const theme = useThemeStore((state) => state.theme);
 
   useEffect(() => {
     initializeAuth();
@@ -20,7 +22,9 @@ export function Providers({ children }) {
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         {children}
+        <ConfirmDialog />
         <Toaster
+          theme={theme === 'dark' ? 'dark' : 'light'}
           richColors
           position="top-right"
           closeButton

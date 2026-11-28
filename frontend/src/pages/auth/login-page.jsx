@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
+import { useThemeStore } from '../../store/theme.store';
 import {
   GraduationCap,
   Sparkles,
@@ -26,6 +27,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const login = useAuthStore((state) => state.login);
+  const theme = useThemeStore((state) => state.theme);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -83,7 +85,7 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-2 pt-1">
-              <BrandLogo theme="dark" className="h-11 w-auto" />
+              <BrandLogo theme={theme === 'dark' ? 'dark' : 'light'} className="h-11 w-auto" />
               <p className="text-xs text-muted-foreground font-mono">
                 University Management & Decision Support System (FYP)
               </p>
@@ -129,7 +131,7 @@ export default function LoginPage() {
           <div className="glass-card rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5 text-center sm:text-left">
               <div className="lg:hidden flex justify-center pb-2">
-                <BrandLogo theme="dark" className="h-8 w-auto" />
+                <BrandLogo theme={theme === 'dark' ? 'dark' : 'light'} className="h-8 w-auto" />
               </div>
               <h2 className="text-2xl font-bold tracking-tight">Portal Authentication</h2>
               <p className="text-sm text-muted-foreground">
@@ -199,7 +201,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="e.g. admin@unismart.edu"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-card/60 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-secondary border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
                   />
                 </div>
               </div>
@@ -217,7 +219,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-card/60 border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-secondary border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
                   />
                   <button
                     type="button"

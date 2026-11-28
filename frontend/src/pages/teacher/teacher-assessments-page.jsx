@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { openAiCopilot } from '../../lib/copilot';
 import { BrandLogo } from '../../components/common/brand-logo';
+import { confirmAction } from '../../components/common/confirm-dialog';
 import {
   Award,
   BookOpen,
@@ -2163,8 +2164,15 @@ export default function TeacherAssessmentsPage() {
                 {(antiCheatModalData.attemptStatus === 'terminated' || antiCheatModalData.violationCount > 0) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm(`Are you sure you want to pardon all violations for ${antiCheatModalData.studentName}? This will reset their strikes to 0 and reinstate their attempt.`)) {
+                    onClick={async () => {
+                      if (
+                        await confirmAction({
+                          title: 'Pardon Proctoring Violations',
+                          description: `Are you sure you want to pardon all violations for ${antiCheatModalData.studentName}? This will reset their strikes to 0 and reinstate their attempt.`,
+                          confirmText: 'Pardon & Reinstate',
+                          variant: 'warning',
+                        })
+                      ) {
                         overrideAntiCheatMutation.mutate({
                           attemptId: antiCheatModalData.attemptId,
                           pardonViolations: true,

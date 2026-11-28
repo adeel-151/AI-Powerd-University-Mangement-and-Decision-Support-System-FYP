@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { CardGridSkeleton } from '../../components/common/skeleton-loaders';
 import {
   FileText,
   CheckCircle2,
@@ -409,10 +410,7 @@ export default function StudentAssessmentsPage() {
 
       {/* Assessments Grid */}
       {isLoadingAssessments ? (
-        <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading active assessments...</p>
-        </div>
+        <CardGridSkeleton count={6} cols={3} />
       ) : filteredAssessments.length === 0 ? (
         <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
           No published assessments found for your enrolled courses.

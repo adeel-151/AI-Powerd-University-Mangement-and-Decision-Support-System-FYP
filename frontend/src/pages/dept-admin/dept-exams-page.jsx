@@ -4,6 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { confirmAction } from '../../components/common/confirm-dialog';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
   FileSpreadsheet,
   Calendar,
@@ -464,9 +466,8 @@ export default function DeptExamsPage() {
         </div>
 
         {isLoadingExams ? (
-          <div className="p-16 flex flex-col items-center justify-center space-y-3">
-            <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            <p className="text-xs text-muted-foreground">Loading department examinations...</p>
+          <div className="p-4">
+            <TableSkeleton rows={7} cols={6} />
           </div>
         ) : examsList.length === 0 ? (
           <div className="p-12 text-center space-y-3">
@@ -583,8 +584,15 @@ export default function DeptExamsPage() {
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => {
-                              if (confirm(`Remove examination slot "${exam.title}"?`)) {
+                            onClick={async () => {
+                              if (
+                                await confirmAction({
+                                  title: 'Remove Examination Slot',
+                                  description: `Are you sure you want to remove examination slot "${exam.title}" from the department datesheet?`,
+                                  confirmText: 'Remove Exam',
+                                  variant: 'danger',
+                                })
+                              ) {
                                 deleteExamMutation.mutate(exam.id);
                               }
                             }}

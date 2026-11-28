@@ -528,10 +528,10 @@ export default function AiCopilotWidget() {
         {!isOpen && (
           <button
             onClick={() => setIsOpen(true)}
-            className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-teal-600 text-white font-medium shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-white/20"
+            className="btn-ai !rounded-full !px-4 !py-3 shadow-xl hover:shadow-2xl hover:scale-105"
             aria-label="Open AI Assistant"
           >
-            <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+            <Sparkles className="w-5 h-5 text-champagne animate-pulse" />
             <span className="text-sm font-semibold">AI Copilot</span>
           </button>
         )}
@@ -539,21 +539,21 @@ export default function AiCopilotWidget() {
 
       {/* Chat Window: 100% Solid Non-Transparent Background in both Light & Dark Mode */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[460px] h-[600px] max-h-[88vh] z-50 flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1c30] rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-slate-900 dark:text-slate-100">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[460px] h-[600px] max-h-[88vh] z-50 flex flex-col shadow-2xl border border-border bg-card rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 text-foreground">
           {/* Header (Solid non-transparent background) */}
-          <div className="flex items-center justify-between px-4 py-3 bg-slate-100 dark:bg-[#162742] border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 bg-secondary border-b border-border shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                 <rbacBadge.icon className="w-4 h-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">UniSmart Copilot</h3>
+                  <h3 className="text-sm font-bold text-foreground">UniSmart Copilot</h3>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${rbacBadge.badgeClass}`}>
                     {rbacBadge.label}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span>RAG & DB Connected</span>
                 </div>
@@ -563,7 +563,7 @@ export default function AiCopilotWidget() {
             <div className="flex items-center gap-1">
               <button
                 onClick={handleClearChat}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                 title="Clear Chat"
                 aria-label="Clear Chat"
               >
@@ -571,7 +571,7 @@ export default function AiCopilotWidget() {
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 title="Close"
                 aria-label="Close"
               >
@@ -581,17 +581,17 @@ export default function AiCopilotWidget() {
           </div>
 
           {/* RBAC Security Scope Indicator Banner */}
-          <div className="px-4 py-1.5 bg-slate-200/70 dark:bg-[#122137] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+          <div className="px-4 py-1.5 bg-muted/60 border-b border-border flex items-center justify-between text-[11px] text-muted-foreground">
             <div className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-              <span className="font-bold text-slate-800 dark:text-slate-200">RBAC Scope:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300">{rbacBadge.scope}</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="font-bold text-foreground">RBAC Scope:</span>
+              <span className="font-mono text-muted-foreground">{rbacBadge.scope}</span>
             </div>
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Read-Only Advisory</span>
+            <span className="text-[10px] font-semibold text-muted-foreground">Read-Only Advisory</span>
           </div>
 
           {/* Messages Feed Area (Solid non-transparent background) */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50 dark:bg-[#0a121e] dashboard-scrollbar">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-background dashboard-scrollbar">
             {messages.map((msg) => (
               <MessageBubble key={msg.id} msg={msg} />
             ))}
@@ -599,7 +599,7 @@ export default function AiCopilotWidget() {
             {/* Role-Specific Starter Questions */}
             {messages.length === 1 && !isLoading && (
               <div className="pt-2 space-y-1.5">
-                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-1">
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-1">
                   Role Quick Actions:
                 </p>
                 <div className="grid grid-cols-1 gap-1.5">
@@ -607,10 +607,10 @@ export default function AiCopilotWidget() {
                     <button
                       key={idx}
                       onClick={() => handleSendMessage(item.prompt)}
-                      className="text-left text-xs px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 hover:border-teal-500 hover:bg-teal-50/60 dark:hover:bg-teal-950/30 text-slate-800 dark:text-slate-200 hover:text-teal-700 dark:hover:text-teal-300 transition-all font-medium flex items-center justify-between group cursor-pointer shadow-xs"
+                      className="text-left text-xs px-3.5 py-2.5 rounded-xl bg-card border border-border hover:border-primary hover:bg-primary/5 text-foreground hover:text-primary transition-all font-medium flex items-center justify-between group cursor-pointer shadow-xs"
                     >
                       <span>{item.label}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors shrink-0" />
+                      <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -620,14 +620,14 @@ export default function AiCopilotWidget() {
             {/* Loading Indicator (Solid non-transparent card) */}
             {isLoading && (
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-teal-500/10 dark:bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-500/20 shadow-xs">
+                <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
                   <Bot className="w-4 h-4 animate-spin" />
                 </div>
-                <div className="bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 rounded-2xl rounded-bl-none px-4 py-2.5 flex items-center gap-1.5 shadow-xs">
-                  <span className="w-2 h-2 rounded-full bg-teal-600 animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-2 h-2 rounded-full bg-teal-600 animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-2 h-2 rounded-full bg-teal-600 animate-bounce" />
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium ml-1.5">Retrieving grounded records...</span>
+                <div className="bg-card border border-border rounded-2xl rounded-bl-none px-4 py-2.5 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
+                  <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
+                  <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
+                  <span className="text-xs text-muted-foreground font-medium ml-1.5">Retrieving grounded records...</span>
                 </div>
               </div>
             )}
@@ -636,11 +636,11 @@ export default function AiCopilotWidget() {
           </div>
 
           {/* Input Box Footer (Solid non-transparent background) */}
-          <div className="p-3 bg-white dark:bg-[#0f1c30] border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
+          <div className="p-3 bg-card border-t border-border shrink-0 space-y-2">
             {/* Contextual Page-Aware Action Chips */}
             {contextualChips.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 shrink-0 pl-0.5 flex items-center gap-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-primary shrink-0 pl-0.5 flex items-center gap-1">
                   <Sparkles className="w-3 h-3" />
                   Ask:
                 </span>
@@ -649,7 +649,7 @@ export default function AiCopilotWidget() {
                     key={idx}
                     type="button"
                     onClick={() => handleSendMessage(chip.prompt)}
-                    className="text-[11px] font-medium whitespace-nowrap px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#162742] hover:bg-teal-500/10 text-slate-700 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-300 border border-slate-200 dark:border-slate-700 hover:border-teal-500/30 transition-all cursor-pointer shrink-0 shadow-2xs"
+                    className="text-[11px] font-medium whitespace-nowrap px-2.5 py-1 rounded-full bg-secondary hover:bg-primary/10 text-secondary-foreground hover:text-primary border border-border hover:border-primary/30 transition-all cursor-pointer shrink-0 shadow-2xs"
                   >
                     {chip.label}
                   </button>
@@ -657,7 +657,7 @@ export default function AiCopilotWidget() {
               </div>
             )}
 
-            <div className="flex items-center gap-2 bg-slate-100 dark:bg-[#162742] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-500 focus-within:bg-white dark:focus-within:bg-[#162742] transition-all">
+            <div className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all">
               <input
                 ref={inputRef}
                 type="text"
@@ -673,19 +673,19 @@ export default function AiCopilotWidget() {
                     ? "Ask to generate a quiz, check class attendance..."
                     : "Ask for your attendance, fees, CGPA, or rules..."
                 }
-                className="flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 py-1 font-medium"
+                className="flex-1 bg-transparent border-0 outline-none text-xs sm:text-sm text-foreground placeholder:text-muted-foreground py-1 font-medium"
               />
               <button
                 onClick={() => handleSendMessage()}
                 disabled={!inputValue.trim() || isLoading}
-                className="p-1.5 rounded-lg bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-40 transition-all cursor-pointer shrink-0 shadow-xs"
+                className="p-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer shrink-0 shadow-xs"
                 aria-label="Send"
               >
                 <Send className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 px-1 font-medium">
+            <div className="flex items-center justify-between text-[10px] text-muted-foreground px-1 font-medium">
               <span className="flex items-center gap-1">
                 <Lock className="w-3 h-3 text-emerald-500" />
                 Role-Isolated Context

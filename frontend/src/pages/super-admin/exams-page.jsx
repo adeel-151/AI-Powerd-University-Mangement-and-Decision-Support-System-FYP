@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
+import { confirmAction } from '../../components/common/confirm-dialog';
 import {
   FileSpreadsheet,
   Calendar,
@@ -610,8 +611,15 @@ export default function ExamsPage() {
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => {
-                              if (confirm(`Remove examination slot "${exam.title}"?`)) {
+                            onClick={async () => {
+                              if (
+                                await confirmAction({
+                                  title: 'Remove Examination Slot',
+                                  description: `Remove examination slot "${exam.title}" from the institutional examination timetable?`,
+                                  confirmText: 'Remove Exam',
+                                  variant: 'danger',
+                                })
+                              ) {
                                 deleteExamMutation.mutate(exam.id);
                               }
                             }}

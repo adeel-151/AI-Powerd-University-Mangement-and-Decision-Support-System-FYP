@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { openAiCopilot } from '../../lib/copilot';
 import { BrandLogo } from '../../components/common/brand-logo';
+import { confirmAction } from '../../components/common/confirm-dialog';
 import {
   FileQuestion,
   Sparkles,
@@ -586,8 +587,15 @@ export default function TeacherQuestionsPage() {
                     </div>
 
                     <button
-                      onClick={() => {
-                        if (confirm('Delete this question item from the institutional bank?')) {
+                      onClick={async () => {
+                        if (
+                          await confirmAction({
+                            title: 'Delete Question Item',
+                            description: 'Delete this question permanently from the institutional Question Bank?',
+                            confirmText: 'Delete Question',
+                            variant: 'danger',
+                          })
+                        ) {
                           deleteQuestionMutation.mutate(q.id);
                         }
                       }}

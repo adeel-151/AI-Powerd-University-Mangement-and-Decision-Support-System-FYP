@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -35,13 +35,14 @@ import {
   CreditCard,
   FileSpreadsheet,
   Keyboard,
+  WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import CommandPalette from '../components/common/command-palette';
 import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
 import HotkeysModal from '../components/common/hotkeys-modal';
-import Breadcrumbs from '../components/navigation/breadcrumbs';
+import Breadcrumbs, { getRouteTitle } from '../components/navigation/breadcrumbs';
 import AiCopilotWidget from '../components/ai/AiCopilotWidget';
 import { BrandLogo, BrandIcon } from '../components/common/brand-logo';
 import { useWebSocket } from '../hooks/use-websocket';
@@ -59,12 +60,43 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isAnnouncementsModalOpen, setIsAnnouncementsModalOpen] = useState(false);
   const [isHotkeysOpen, setIsHotkeysOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
 
+  const mainScrollRef = useRef(null);
   const { user, logout } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const location = useLocation();
   const { isConnected: isWsConnected } = useWebSocket();
+
+  // Dynamic browser tab title + scroll reset inside dashboard shell on route change
+  useEffect(() => {
+    const pageTitle = getRouteTitle(location.pathname);
+    document.title = `${pageTitle} | UniSmart AI`;
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [location.pathname]);
+
+  // Network connectivity listener for PWA offline status bar
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      toast.success('Connection restored — live synchronization active.');
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      toast.warning('You are offline — running on cached workspace shell.');
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // Query announcements for topbar indicator badge
   const { data: announcementsList } = useQuery({
@@ -219,7 +251,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
   return (
     <div className="h-screen max-h-screen overflow-hidden bg-background flex flex-col lg:flex-row text-foreground">
       {/* Mobile Header */}
-      <header className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-border bg-card/95 backdrop-blur-xl sticky top-0 z-50 shadow-xs">
+      <header className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-border bg-card sticky top-0 z-50 shadow-xs">
         <NavLink to={`/${portalType}`} className="flex items-center gap-2">
           <BrandLogo
             theme={theme === 'dark' ? 'dark' : 'light'}
@@ -253,7 +285,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
       {/* Sidebar Navigation (Desktop & Mobile Drawer) - Independently Scrollable */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 bg-card/95 backdrop-blur-xl border-r border-border transition-all duration-300 flex flex-col h-full lg:h-screen lg:max-h-screen overflow-hidden shrink-0
+        className={`fixed inset-y-0 left-0 z-40 bg-card border-r border-border transition-all duration-300 flex flex-col h-full lg:h-screen lg:max-h-screen overflow-hidden shrink-0
           ${isSidebarOpen ? 'w-64' : 'w-20'}
           ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'}
           lg:static
@@ -379,7 +411,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       {/* Main Content Area - Independently Scrollable */}
       <div className="flex-1 flex flex-col min-w-0 h-full lg:h-screen lg:max-h-screen overflow-hidden">
         {/* Desktop Top Header Bar (Fixed / Pinned) */}
-        <header className="shrink-0 hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card/95 backdrop-blur-xl sticky top-0 z-30 shadow-xs">
+        <header className="shrink-0 hidden lg:flex items-center justify-between px-8 py-4 border-b border-border bg-card sticky top-0 z-30 shadow-xs">
           <div className="flex items-center gap-3">
             <button
               onClick={toggleSidebar}
@@ -450,8 +482,19 @@ export default function DashboardLayout({ portalType = 'admin' }) {
           </div>
         </header>
 
+        {/* Live Offline PWA Indicator */}
+        {!isOnline && (
+          <div className="shrink-0 px-6 py-2 bg-amber-500/15 border-b border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center justify-center gap-2">
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            <span>Offline Mode — Showing cached workspace shell. Live database synchronization resumes automatically when connected.</span>
+          </div>
+        )}
+
         {/* Page Content Outlet (Independently scrollable with dedicated dashboard scrollbar) */}
-        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden dashboard-scrollbar p-4 sm:p-6 lg:p-8">
+        <main
+          ref={mainScrollRef}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden dashboard-scrollbar p-4 sm:p-6 lg:p-8"
+        >
           <div className="max-w-7xl w-full mx-auto space-y-6">
             <Outlet />
           </div>

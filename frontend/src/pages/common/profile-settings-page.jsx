@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { useThemeStore } from '../../store/theme.store';
 import { toast } from 'sonner';
+import CopyIdBadge from '../../components/common/copy-id-badge';
+import { useUnsavedChanges } from '../../hooks/use-unsaved-changes';
 import {
   User,
   ShieldCheck,
@@ -177,32 +179,47 @@ export default function ProfileSettingsPage() {
   const settings = profileData?.settings || {};
   const extraProfile = settings.extraProfile || {};
 
+  const initialPersonalSnapshot = useMemo(() => {
+    if (!profileData) return null;
+    const u = profileData.user || authUser || {};
+    const ep = profileData.settings?.extraProfile || {};
+    const rd = profileData.roleDetails || {};
+    return {
+      firstName: u.firstName || '',
+      lastName: u.lastName || '',
+      phoneNumber: u.phoneNumber || '',
+      avatarUrl: u.avatarUrl || '',
+      address: ep.address || '',
+      city: ep.city || '',
+      province: ep.province || '',
+      emergencyContact: ep.emergencyContact || '',
+      personalEmail: ep.personalEmail || '',
+      officeRoom: ep.officeRoom || '',
+      officeHours: ep.officeHours || '',
+      bio: ep.bio || '',
+      specialization: rd.teacher?.specialization || ep.specialization || '',
+      researchInterests: ep.researchInterests || '',
+      websiteUrl: ep.websiteUrl || '',
+      officeLocation: ep.officeLocation || '',
+      deptOfficeContact: ep.deptOfficeContact || '',
+      jobTitle: ep.jobTitle || '',
+    };
+  }, [profileData, authUser]);
+
   // Form state for Personal Information
   const [personalForm, setPersonalForm] = useState(null);
 
   // Initialize personal form once data is loaded
-  if (!personalForm && profileData) {
-    setPersonalForm({
-      firstName: currentUser.firstName || '',
-      lastName: currentUser.lastName || '',
-      phoneNumber: currentUser.phoneNumber || '',
-      avatarUrl: currentUser.avatarUrl || '',
-      address: extraProfile.address || '',
-      city: extraProfile.city || '',
-      province: extraProfile.province || '',
-      emergencyContact: extraProfile.emergencyContact || '',
-      personalEmail: extraProfile.personalEmail || '',
-      officeRoom: extraProfile.officeRoom || '',
-      officeHours: extraProfile.officeHours || '',
-      bio: extraProfile.bio || '',
-      specialization: roleDetails.teacher?.specialization || extraProfile.specialization || '',
-      researchInterests: extraProfile.researchInterests || '',
-      websiteUrl: extraProfile.websiteUrl || '',
-      officeLocation: extraProfile.officeLocation || '',
-      deptOfficeContact: extraProfile.deptOfficeContact || '',
-      jobTitle: extraProfile.jobTitle || '',
-    });
+  if (!personalForm && initialPersonalSnapshot) {
+    setPersonalForm(initialPersonalSnapshot);
   }
+
+  const isPersonalDirty = useMemo(() => {
+    if (!personalForm || !initialPersonalSnapshot) return false;
+    return JSON.stringify(personalForm) !== JSON.stringify(initialPersonalSnapshot);
+  }, [personalForm, initialPersonalSnapshot]);
+
+  useUnsavedChanges(isPersonalDirty);
 
   // 2. Mutations
   const updateProfileMutation = useMutation({
@@ -771,11 +788,18 @@ export default function ProfileSettingsPage() {
             </div>
 
             {/* Action Bar */}
-            <div className="pt-4 border-t border-border flex items-center justify-end">
+            <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
+              <div>
+                {isPersonalDirty && (
+                  <span className="badge-warning">
+                    Unsaved changes — click Save to persist
+                  </span>
+                )}
+              </div>
               <button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10A6A6] to-[#16345C] hover:opacity-95 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-teal-500/20 transition-all cursor-pointer disabled:opacity-60"
+                className="btn-ai !px-5 !py-2.5"
               >
                 {updateProfileMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -797,7 +821,7 @@ export default function ProfileSettingsPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="font-extrabold text-base text-foreground">
-                Institutional Academic & Professional Records
+                Institutional Academic &amp; Professional Records
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Official institutional parameters verified by the Office of the Registrar and Academic Directorate.
@@ -812,16 +836,16 @@ export default function ProfileSettingsPage() {
           {/* Student Academic View */}
           {isStudent && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
-                <span className="text-[11px] text-muted-foreground font-semibold uppercase">Student Roll No</span>
-                <p className="text-sm font-bold font-mono text-primary">{roleDetails.student?.rollNumber || 'BSCS-F22-001'}</p>
-                <span className="text-[10px] text-muted-foreground">Official Examination Identifier</span>
+              <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1.5">
+                <span className="text-[11px] text-muted-foreground font-semibold uppercase block">Student Roll No</span>
+                <CopyIdBadge value={roleDetails.student?.rollNumber || 'BSCS-F22-001'} label="Student Roll No" showToast />
+                <span className="text-[10px] text-muted-foreground block">Official Examination Identifier</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
-                <span className="text-[11px] text-muted-foreground font-semibold uppercase">Registration No</span>
-                <p className="text-sm font-bold font-mono text-foreground">{roleDetails.student?.registrationNo || '2022-USAI-00142'}</p>
-                <span className="text-[10px] text-muted-foreground">University Lifetime Record</span>
+              <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1.5">
+                <span className="text-[11px] text-muted-foreground font-semibold uppercase block">Registration No</span>
+                <CopyIdBadge value={roleDetails.student?.registrationNo || '2022-USAI-00142'} label="Registration No" showToast />
+                <span className="text-[10px] text-muted-foreground block">University Lifetime Record</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
@@ -832,7 +856,7 @@ export default function ProfileSettingsPage() {
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase">Cumulative GPA</span>
-                <p className="text-sm font-extrabold text-emerald-500 font-mono">{roleDetails.student?.cgpa || '3.82'} / 4.00</p>
+                <p className="text-sm font-extrabold text-emerald-500 font-mono tabular-nums">{roleDetails.student?.cgpa || '3.82'} / 4.00</p>
                 <span className="text-[10px] text-emerald-500 font-medium">Honor Roll Standing</span>
               </div>
 
@@ -868,10 +892,10 @@ export default function ProfileSettingsPage() {
           {/* Teacher Academic View */}
           {isTeacher && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
-                <span className="text-[11px] text-muted-foreground font-semibold uppercase">Faculty Employee ID</span>
-                <p className="text-sm font-bold font-mono text-primary">{roleDetails.teacher?.employeeId || 'EMP-CS-042'}</p>
-                <span className="text-[10px] text-muted-foreground">Permanent Faculty Record</span>
+              <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1.5">
+                <span className="text-[11px] text-muted-foreground font-semibold uppercase block">Faculty Employee ID</span>
+                <CopyIdBadge value={roleDetails.teacher?.employeeId || 'EMP-CS-042'} label="Faculty Employee ID" showToast />
+                <span className="text-[10px] text-muted-foreground block">Permanent Faculty Record</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">

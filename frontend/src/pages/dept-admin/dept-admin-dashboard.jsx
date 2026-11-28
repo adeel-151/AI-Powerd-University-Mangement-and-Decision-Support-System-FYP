@@ -5,6 +5,14 @@ import { toast } from 'sonner';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import {
+  EXECUTIVE_CHART_COLORS,
+  EXECUTIVE_GRID_PROPS,
+  EXECUTIVE_AXIS_TICK,
+  EXECUTIVE_TOOLTIP_STYLE,
+  EXECUTIVE_TOOLTIP_LABEL_STYLE,
+  EXECUTIVE_TOOLTIP_ITEM_STYLE,
+} from '../../lib/chart-theme';
+import {
   Users,
   GraduationCap,
   BookOpen,
@@ -223,21 +231,21 @@ export default function DeptAdminDashboard() {
         name: 'Low Risk (Safe)',
         description: 'Consistent attendance & passing grade baseline',
         value: lowRisk,
-        fill: '#10b981',
+        fill: EXECUTIVE_CHART_COLORS.emerald,
         percent: Math.round((lowRisk / (effectiveTotal || 1)) * 100),
       },
       {
         name: 'Moderate Risk',
         description: 'Attendance dips or borderline assessment results',
         value: modRisk,
-        fill: '#f59e0b',
+        fill: EXECUTIVE_CHART_COLORS.amber,
         percent: Math.round((modRisk / (effectiveTotal || 1)) * 100),
       },
       {
         name: 'High Risk Alert',
         description: 'Critical probation or statutory dropout hazard',
         value: highRisk,
-        fill: '#f43f5e',
+        fill: EXECUTIVE_CHART_COLORS.crimson,
         percent: Math.round((highRisk / (effectiveTotal || 1)) * 100),
       },
     ];
@@ -610,64 +618,58 @@ export default function DeptAdminDashboard() {
                 >
                   <defs>
                     <linearGradient id="theoryGrad" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#0284c7" />
-                      <stop offset="100%" stopColor="#38bdf8" />
+                      <stop offset="0%" stopColor="#0d8d8d" />
+                      <stop offset="100%" stopColor={EXECUTIVE_CHART_COLORS.teal} />
                     </linearGradient>
                     <linearGradient id="labGrad" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#7c3aed" />
-                      <stop offset="100%" stopColor="#c084fc" />
+                      <stop offset="0%" stopColor="#16345C" />
+                      <stop offset="100%" stopColor={EXECUTIVE_CHART_COLORS.sapphire} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.06)" />
+                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} horizontal={false} />
                   <XAxis
                     type="number"
                     domain={[0, 20]}
                     ticks={[0, 5, 10, 15, 20]}
+                    tick={EXECUTIVE_AXIS_TICK}
                     stroke="currentColor"
                     className="text-[11px] text-foreground font-bold"
                   />
                   <YAxis
                     type="category"
                     dataKey="label"
+                    tick={EXECUTIVE_AXIS_TICK}
                     stroke="currentColor"
                     className="text-[11px] text-foreground font-bold"
                     width={95}
                     tickLine={false}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: 'rgba(255,255,255,0.15)',
-                      borderRadius: '0.75rem',
-                      color: '#ffffff',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                    }}
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
                         const data = payload[0].payload;
                         return (
-                          <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
-                            <p className="font-bold text-white text-sm">{data.fullName}</p>
-                            <p className="text-[11px] text-slate-300 font-semibold">{data.designation} • {data.employeeId}</p>
-                            <div className="pt-1.5 border-t border-slate-800 space-y-1 font-bold">
+                          <div className="bg-popover text-popover-foreground rounded-xl shadow-2xl border border-border px-3.5 py-2.5 text-xs space-y-1">
+                            <p className="font-bold text-foreground text-sm">{data.fullName}</p>
+                            <p className="text-[11px] text-muted-foreground font-semibold">{data.designation} • {data.employeeId}</p>
+                            <div className="pt-1.5 border-t border-border space-y-1 font-bold">
                               <p className="flex justify-between gap-4">
-                                <span className="text-sky-400">Theory Lectures:</span>
-                                <span className="text-white">{data.theoryHours} hrs</span>
+                                <span className="text-primary">Theory Lectures:</span>
+                                <span className="text-foreground font-mono tabular-nums">{data.theoryHours} hrs</span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-purple-400">Lab Practicals:</span>
-                                <span className="text-white">{data.labHours} hrs</span>
+                                <span style={{ color: EXECUTIVE_CHART_COLORS.sapphire }}>Lab Practicals:</span>
+                                <span className="text-foreground font-mono tabular-nums">{data.labHours} hrs</span>
                               </p>
-                              <p className="flex justify-between gap-4 pt-1 border-t border-slate-800">
-                                <span className="text-slate-300">Total Workload:</span>
-                                <span className={data.isOverloaded ? 'text-rose-400 font-extrabold' : 'text-emerald-400 font-extrabold'}>
+                              <p className="flex justify-between gap-4 pt-1 border-t border-border">
+                                <span className="text-muted-foreground">Total Workload:</span>
+                                <span className={`font-mono tabular-nums font-extrabold ${data.isOverloaded ? 'text-rose-500' : 'text-emerald-500'}`}>
                                   {data.hours} hrs / {data.maxHours}h max
                                 </span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-300">Active Sections:</span>
-                                <span className="text-white">{data.sections}</span>
+                                <span className="text-muted-foreground">Active Sections:</span>
+                                <span className="text-foreground font-mono tabular-nums">{data.sections}</span>
                               </p>
                             </div>
                           </div>
@@ -679,7 +681,7 @@ export default function DeptAdminDashboard() {
                   {/* ReferenceLine at x=15 with NO overlapping text label on faculty bars */}
                   <ReferenceLine
                     x={15}
-                    stroke="#f43f5e"
+                    stroke={EXECUTIVE_CHART_COLORS.crimson}
                     strokeDasharray="4 4"
                     strokeWidth={2}
                   />
@@ -705,7 +707,7 @@ export default function DeptAdminDashboard() {
               /* View 2: Futuristic Department Operational Capacity Radar */
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart cx="50%" cy="50%" outerRadius="72%" data={workloadRadarData}>
-                  <PolarGrid stroke="rgba(255,255,255,0.12)" />
+                  <PolarGrid stroke="hsl(var(--border))" opacity={0.7} />
                   <PolarAngleAxis
                     dataKey="dimension"
                     stroke="currentColor"
@@ -715,33 +717,28 @@ export default function DeptAdminDashboard() {
                     angle={30}
                     domain={[0, 100]}
                     stroke="currentColor"
-                    className="text-[10px] text-foreground/70 font-semibold"
+                    className="text-[10px] text-muted-foreground font-semibold"
                   />
                   <Radar
                     name="Scheduled Capacity %"
                     dataKey="scheduled"
-                    stroke="#0284c7"
+                    stroke={EXECUTIVE_CHART_COLORS.teal}
                     strokeWidth={2.5}
-                    fill="#38bdf8"
-                    fillOpacity={0.45}
+                    fill={EXECUTIVE_CHART_COLORS.teal}
+                    fillOpacity={0.32}
                   />
                   <Radar
                     name="HEC Target %"
                     dataKey="benchmark"
-                    stroke="#10b981"
+                    stroke={EXECUTIVE_CHART_COLORS.gold}
                     strokeWidth={2}
-                    fill="#10b981"
-                    fillOpacity={0.2}
+                    fill={EXECUTIVE_CHART_COLORS.gold}
+                    fillOpacity={0.18}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: 'rgba(255,255,255,0.15)',
-                      borderRadius: '0.75rem',
-                      color: '#ffffff',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                    }}
+                    contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                    itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                    labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
                   />
                   <Legend
                     verticalAlign="top"
@@ -757,15 +754,15 @@ export default function DeptAdminDashboard() {
           {workloadView === 'meter' && (
             <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-bold py-1">
               <span className="flex items-center gap-1.5 text-foreground">
-                <span className="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs inline-block" style={{ backgroundColor: EXECUTIVE_CHART_COLORS.teal }} />
                 Theory Lectures
               </span>
               <span className="flex items-center gap-1.5 text-foreground">
-                <span className="w-2.5 h-2.5 rounded-xs bg-purple-500 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs inline-block" style={{ backgroundColor: EXECUTIVE_CHART_COLORS.sapphire }} />
                 Lab Practicals
               </span>
-              <span className="flex items-center gap-1.5 text-rose-500">
-                <span className="w-4 h-0.5 border-t-2 border-dashed border-rose-500 inline-block" />
+              <span className="flex items-center gap-1.5" style={{ color: EXECUTIVE_CHART_COLORS.crimson }}>
+                <span className="w-4 h-0.5 border-t-2 border-dashed inline-block" style={{ borderColor: EXECUTIVE_CHART_COLORS.crimson }} />
                 15h Statutory Limit
               </span>
             </div>
@@ -789,7 +786,7 @@ export default function DeptAdminDashboard() {
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#10A6A6] to-[#16345C] text-white flex items-center justify-center shrink-0">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
@@ -873,12 +870,12 @@ export default function DeptAdminDashboard() {
                           if (active && payload && payload.length) {
                             const item = payload[0].payload;
                             return (
-                              <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 px-3.5 py-2 text-xs font-bold">
+                              <div className="bg-popover text-popover-foreground rounded-xl shadow-2xl border border-border px-3.5 py-2 text-xs font-bold">
                                 <p className="flex items-center gap-1.5">
                                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.fill }} />
                                   {item.name}
                                 </p>
-                                <p className="text-white mt-1">
+                                <p className="text-foreground mt-1 font-mono tabular-nums">
                                   Cohort: {item.value} Students ({item.percent}%)
                                 </p>
                               </div>
@@ -948,22 +945,17 @@ export default function DeptAdminDashboard() {
                     data={riskHazardFactorsData}
                     margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
-                    <XAxis dataKey="factor" stroke="currentColor" className="text-[11px] text-foreground font-bold" />
-                    <YAxis stroke="currentColor" className="text-[11px] text-foreground font-bold" />
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
+                    <XAxis dataKey="factor" tick={EXECUTIVE_AXIS_TICK} stroke="currentColor" className="text-[11px] text-foreground font-bold" />
+                    <YAxis tick={EXECUTIVE_AXIS_TICK} stroke="currentColor" className="text-[11px] text-foreground font-bold" />
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderColor: 'rgba(255,255,255,0.15)',
-                        borderRadius: '0.75rem',
-                        color: '#ffffff',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                      }}
+                      contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                      itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                      labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
                     />
                     <Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: 11, paddingBottom: 6 }} />
-                    <Bar dataKey="highRisk" name="Critical Alert" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={18} />
-                    <Bar dataKey="modRisk" name="Moderate Warning" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={18} />
+                    <Bar dataKey="highRisk" name="Critical Alert" fill={EXECUTIVE_CHART_COLORS.crimson} radius={[4, 4, 0, 0]} maxBarSize={18} />
+                    <Bar dataKey="modRisk" name="Moderate Warning" fill={EXECUTIVE_CHART_COLORS.amber} radius={[4, 4, 0, 0]} maxBarSize={18} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1023,49 +1015,43 @@ export default function DeptAdminDashboard() {
               >
                 <defs>
                   <linearGradient id="cgpaCurveGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
+                <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
                 <XAxis
                   dataKey="semester"
+                  tick={EXECUTIVE_AXIS_TICK}
                   stroke="currentColor"
                   className="text-[11px] text-foreground font-bold"
                 />
                 <YAxis
+                  tick={EXECUTIVE_AXIS_TICK}
                   stroke="currentColor"
                   domain={[1.5, 4.0]}
                   ticks={[1.5, 2.0, 2.5, 3.0, 3.5, 4.0]}
                   className="text-[11px] text-foreground font-bold"
                 />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: 'rgba(255,255,255,0.15)',
-                    borderRadius: '0.75rem',
-                    color: '#ffffff',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                  }}
                   content={({ active, payload }) => {
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
-                          <p className="font-bold text-white text-sm">{data.semester} Cohort</p>
-                          <div className="pt-1 border-t border-slate-800 space-y-1">
+                        <div className="bg-popover text-popover-foreground rounded-xl shadow-2xl border border-border px-3.5 py-2.5 text-xs space-y-1">
+                          <p className="font-bold text-foreground text-sm">{data.semester} Cohort</p>
+                          <div className="pt-1 border-t border-border space-y-1">
                             <p className="flex justify-between gap-4 font-bold">
-                              <span className="text-slate-300">Average CGPA:</span>
-                              <span className="text-indigo-400 font-extrabold">{data.averageCgpa} / 4.00</span>
+                              <span className="text-muted-foreground">Average CGPA:</span>
+                              <span className="text-primary font-mono tabular-nums font-extrabold">{data.averageCgpa} / 4.00</span>
                             </p>
                             <p className="flex justify-between gap-4">
-                              <span className="text-slate-300">Dean's Honor Roll (&ge;3.5):</span>
-                              <span className="font-bold text-emerald-400">{data.deanList} students</span>
+                              <span className="text-muted-foreground">Dean's Honor Roll (&ge;3.5):</span>
+                              <span className="font-bold font-mono tabular-nums text-champagne">{data.deanList} students</span>
                             </p>
                             <p className="flex justify-between gap-4">
-                              <span className="text-slate-300">Probation Alert (&lt;2.0):</span>
-                              <span className="font-bold text-rose-400">{data.probation} students</span>
+                              <span className="text-muted-foreground">Probation Alert (&lt;2.0):</span>
+                              <span className="font-bold font-mono tabular-nums text-rose-500">{data.probation} students</span>
                             </p>
                           </div>
                         </div>
@@ -1076,24 +1062,24 @@ export default function DeptAdminDashboard() {
                 />
                 <ReferenceLine
                   y={3.5}
-                  stroke="#10b981"
+                  stroke={EXECUTIVE_CHART_COLORS.gold}
                   strokeDasharray="3 3"
                   label={{
                     value: "Dean's List (3.50)",
                     position: 'insideTopRight',
-                    fill: '#10b981',
+                    fill: EXECUTIVE_CHART_COLORS.gold,
                     fontSize: 10,
                     fontWeight: 'bold',
                   }}
                 />
                 <ReferenceLine
                   y={2.0}
-                  stroke="#f43f5e"
+                  stroke={EXECUTIVE_CHART_COLORS.crimson}
                   strokeDasharray="3 3"
                   label={{
                     value: 'Probation Floor (2.00)',
                     position: 'insideBottomRight',
-                    fill: '#f43f5e',
+                    fill: EXECUTIVE_CHART_COLORS.crimson,
                     fontSize: 10,
                     fontWeight: 'bold',
                   }}
@@ -1101,7 +1087,7 @@ export default function DeptAdminDashboard() {
                 <Area
                   type="monotone"
                   dataKey="averageCgpa"
-                  stroke="#6366f1"
+                  stroke={EXECUTIVE_CHART_COLORS.teal}
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#cgpaCurveGrad)"
@@ -1181,9 +1167,10 @@ export default function DeptAdminDashboard() {
                   data={sectionCapacityData}
                   margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
+                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
                   <XAxis
                     dataKey="label"
+                    tick={EXECUTIVE_AXIS_TICK}
                     stroke="currentColor"
                     className="text-[10px] text-foreground font-bold"
                     interval={0}
@@ -1191,39 +1178,31 @@ export default function DeptAdminDashboard() {
                     textAnchor="end"
                     height={36}
                   />
-                  <YAxis stroke="currentColor" className="text-[11px] text-foreground font-bold" domain={[0, 60]} />
+                  <YAxis tick={EXECUTIVE_AXIS_TICK} stroke="currentColor" className="text-[11px] text-foreground font-bold" domain={[0, 60]} />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: 'rgba(255,255,255,0.15)',
-                      borderRadius: '0.75rem',
-                      color: '#ffffff',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                    }}
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
                         const data = payload[0].payload;
                         return (
-                          <div className="bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700/80 px-3.5 py-2.5 text-xs space-y-1">
-                            <p className="font-bold text-white text-sm">{data.label}</p>
-                            <p className="text-[11px] text-slate-300 font-semibold">{data.courseTitle}</p>
-                            <div className="pt-1.5 border-t border-slate-800 space-y-1 font-bold">
+                          <div className="bg-popover text-popover-foreground rounded-xl shadow-2xl border border-border px-3.5 py-2.5 text-xs space-y-1">
+                            <p className="font-bold text-foreground text-sm">{data.label}</p>
+                            <p className="text-[11px] text-muted-foreground font-semibold">{data.courseTitle}</p>
+                            <div className="pt-1.5 border-t border-border space-y-1 font-bold">
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-300">Enrolled Students:</span>
-                                <span className="text-teal-400 font-extrabold">{data.enrolled}</span>
+                                <span className="text-muted-foreground">Enrolled Students:</span>
+                                <span className="text-primary font-mono tabular-nums font-extrabold">{data.enrolled}</span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-300">Room Capacity:</span>
-                                <span className="text-white">{data.capacity}</span>
+                                <span className="text-muted-foreground">Room Capacity:</span>
+                                <span className="text-foreground font-mono tabular-nums">{data.capacity}</span>
                               </p>
                               <p className="flex justify-between gap-4">
-                                <span className="text-slate-300">Seat Utilization:</span>
-                                <span className="text-white">{data.utilization}%</span>
+                                <span className="text-muted-foreground">Seat Utilization:</span>
+                                <span className="text-foreground font-mono tabular-nums">{data.utilization}%</span>
                               </p>
-                              <p className="flex justify-between gap-4 pt-1 border-t border-slate-800">
-                                <span className="text-slate-400">Instructor:</span>
-                                <span className="text-white">{data.teacher}</span>
+                              <p className="flex justify-between gap-4 pt-1 border-t border-border">
+                                <span className="text-muted-foreground">Instructor:</span>
+                                <span className="text-foreground">{data.teacher}</span>
                               </p>
                             </div>
                           </div>
@@ -1240,14 +1219,15 @@ export default function DeptAdminDashboard() {
                   <Bar
                     dataKey="enrolled"
                     name="Enrolled"
-                    fill="#0d9488"
+                    fill={EXECUTIVE_CHART_COLORS.teal}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={22}
                   />
                   <Bar
                     dataKey="capacity"
                     name="Max Seats"
-                    fill="#cbd5e1"
+                    fill={EXECUTIVE_CHART_COLORS.slate}
+                    fillOpacity={0.35}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={22}
                   />

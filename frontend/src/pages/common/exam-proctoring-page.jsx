@@ -7,6 +7,12 @@ import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
 import { printElementById } from '../../lib/print-document';
 import {
+  EXECUTIVE_CHART_COLORS,
+  EXECUTIVE_TOOLTIP_STYLE,
+  EXECUTIVE_TOOLTIP_LABEL_STYLE,
+  EXECUTIVE_TOOLTIP_ITEM_STYLE,
+} from '../../lib/chart-theme';
+import {
   ResponsiveContainer,
   PieChart,
   Pie,
@@ -278,9 +284,9 @@ export default function ExamProctoringPage() {
 
   // Donut Chart Data
   const chartData = [
-    { name: 'Clean Standing', value: integrityStats.clean, color: '#10b981' },
-    { name: 'Minor Warning', value: integrityStats.warning, color: '#f59e0b' },
-    { name: 'Critical Breach', value: integrityStats.critical, color: '#f43f5e' },
+    { name: 'Clean Standing', value: integrityStats.clean, color: EXECUTIVE_CHART_COLORS.emerald },
+    { name: 'Minor Warning', value: integrityStats.warning, color: EXECUTIVE_CHART_COLORS.amber },
+    { name: 'Critical Breach', value: integrityStats.critical, color: EXECUTIVE_CHART_COLORS.crimson },
   ];
 
   // Filtered Candidates
@@ -563,7 +569,7 @@ export default function ExamProctoringPage() {
       {/* Visual Analytics Grid: Donut Chart & Live Telemetry Incident Stream */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left (5 cols): Integrity Donut Chart */}
-        <div className="lg:col-span-5 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+        <div className="lg:col-span-5 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
@@ -575,7 +581,7 @@ export default function ExamProctoringPage() {
                   Proctoring algorithm classification across online room
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
+              <span className="badge-ai font-mono">
                 Avg: {integrityStats.avgScore}/100
               </span>
             </div>
@@ -595,14 +601,18 @@ export default function ExamProctoringPage() {
                     paddingAngle={3}
                   >
                     {chartData.map((entry, idx) => (
-                      <Cell key={`donut-${idx}`} fill={entry.color} />
+                      <Cell key={`donut-${idx}`} fill={entry.color} stroke="transparent" />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip
+                    contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                    itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                    labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
+                  />
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-2xl font-black text-foreground">{integrityStats.avgScore}</span>
+                <span className="text-2xl font-black text-foreground tabular-nums">{integrityStats.avgScore}</span>
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">Integrity Score</span>
               </div>
             </div>
@@ -616,14 +626,14 @@ export default function ExamProctoringPage() {
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                   <span className="font-medium text-foreground">{item.name}</span>
                 </div>
-                <span className="font-mono font-bold text-foreground">{item.value} students</span>
+                <span className="font-mono font-bold text-foreground tabular-nums">{item.value} students</span>
               </div>
             ))}
           </div>
         </div>
 
         {/* Right (7 cols): Live Real-Time Incident Stream & Telemetry Counters */}
-        <div className="lg:col-span-7 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+        <div className="lg:col-span-7 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>

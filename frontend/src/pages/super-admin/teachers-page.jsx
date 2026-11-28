@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
+import CopyIdBadge from '../../components/common/copy-id-badge';
 
 export default function TeachersPage() {
   const queryClient = useQueryClient();
@@ -698,8 +699,8 @@ export default function TeachersPage() {
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 font-mono font-bold text-foreground">
-                        {teacher.employeeId}
+                      <td className="py-3 px-4 font-mono">
+                        <CopyIdBadge value={teacher.employeeId} label="Employee ID" showToast />
                       </td>
 
                       <td className="py-3 px-4">

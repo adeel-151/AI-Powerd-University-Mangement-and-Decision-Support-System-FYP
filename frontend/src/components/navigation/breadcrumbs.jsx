@@ -47,6 +47,22 @@ const ROUTE_LABELS = {
   '/profile': 'Profile & Account Settings',
 };
 
+export function getRouteTitle(pathname = '') {
+  if (ROUTE_LABELS[pathname]) return ROUTE_LABELS[pathname];
+  if (/^\/admin\/students\/.+/.test(pathname)) return 'Student Dossier';
+  if (/^\/dept-admin\/faculty\/.+/.test(pathname)) return 'Faculty Workload Dossier';
+  if (pathname.endsWith('/profile')) return 'Profile & Account Settings';
+  if (pathname.endsWith('/ai-analytics')) return 'AI Retention Sentinel';
+  return (
+    pathname
+      .split('/')
+      .filter(Boolean)
+      .pop()
+      ?.replace(/-/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Portal'
+  );
+}
+
 export default function Breadcrumbs({ portalType }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -71,7 +87,7 @@ export default function Breadcrumbs({ portalType }) {
     }
   };
 
-  const currentLabel = ROUTE_LABELS[pathname] || pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Overview';
+  const currentLabel = getRouteTitle(pathname);
 
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs">

@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
+import { confirmAction } from '../../components/common/confirm-dialog';
+import { CardGridSkeleton } from '../../components/common/skeleton-loaders';
 import {
   BookOpen,
   GraduationCap,
@@ -252,10 +254,7 @@ export default function StudentCoursesPage() {
         /* Enrolled Courses Tab */
         <div className="space-y-4">
           {isLoadingEnrollments ? (
-            <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 text-primary animate-spin" />
-              <p className="text-sm text-muted-foreground">Loading enrolled courses...</p>
-            </div>
+            <CardGridSkeleton count={6} cols={3} />
           ) : enrollments.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center">
               <BookOpen className="w-12 h-12 text-muted-foreground/30 mx-auto mb-2" />
@@ -315,8 +314,15 @@ export default function StudentCoursesPage() {
                     </div>
 
                     <button
-                      onClick={() => {
-                        if (confirm(`Are you sure you want to drop ${enr.courseCode} (${enr.courseTitle})?`)) {
+                      onClick={async () => {
+                        if (
+                          await confirmAction({
+                            title: 'Drop Enrolled Course',
+                            description: `Are you sure you want to drop ${enr.courseCode} (${enr.courseTitle}) from your active semester enrollment?`,
+                            confirmText: 'Drop Course',
+                            variant: 'danger',
+                          })
+                        ) {
                           dropMutation.mutate(enr.id);
                         }
                       }}
@@ -377,10 +383,7 @@ export default function StudentCoursesPage() {
           </div>
 
           {isLoadingSections ? (
-            <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
-              Loading open sections catalog...
-            </div>
+            <CardGridSkeleton count={6} cols={3} />
           ) : availableSectionsToRegister.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
               No open sections available matching your filter criteria.

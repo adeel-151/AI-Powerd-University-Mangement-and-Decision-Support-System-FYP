@@ -5,6 +5,15 @@ import api from '../../lib/api';
 import { openAiCopilot } from '../../lib/copilot';
 import { printElementById } from '../../lib/print-document';
 import {
+  EXECUTIVE_CHART_COLORS,
+  EXECUTIVE_GRID_PROPS,
+  EXECUTIVE_AXIS_TICK,
+  EXECUTIVE_AXIS_LINE,
+  EXECUTIVE_TOOLTIP_STYLE,
+  EXECUTIVE_TOOLTIP_LABEL_STYLE,
+  EXECUTIVE_TOOLTIP_ITEM_STYLE,
+} from '../../lib/chart-theme';
+import {
   Users,
   GraduationCap,
   BookOpen,
@@ -355,9 +364,9 @@ export default function AdminDashboard() {
 
   // DSS Data 2: Institutional AI Dropout & Retention Risk Tree
   const dropoutRiskData = [
-    { name: 'Low Risk / Regular', value: 72, color: '#10b981', detail: '975 Regular Students' },
-    { name: 'Moderate Risk', value: 18, color: '#f59e0b', detail: '244 Borderline Attendance/GPA' },
-    { name: 'Critical Attrition', value: 10, color: '#f43f5e', detail: '135 Immediate Intervention' },
+    { name: 'Low Risk / Regular', value: 72, color: EXECUTIVE_CHART_COLORS.emerald, detail: '975 Regular Students' },
+    { name: 'Moderate Risk', value: 18, color: EXECUTIVE_CHART_COLORS.amber, detail: '244 Borderline Attendance/GPA' },
+    { name: 'Critical Attrition', value: 10, color: EXECUTIVE_CHART_COLORS.crimson, detail: '135 Immediate Intervention' },
   ];
 
   // DSS Data 3: Tuition Fee Recovery Runway & Fiscal Velocity
@@ -712,9 +721,9 @@ export default function AdminDashboard() {
             </div>
             <button
               onClick={() => setIsSimulatorOpen(true)}
-              className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shadow-md shadow-teal-600/20 flex items-center gap-1.5 transition-all cursor-pointer"
+              className="btn-ai !px-4 !py-2"
             >
-              <Zap className="w-3.5 h-3.5 text-amber-300" />
+              <Zap className="w-3.5 h-3.5 text-champagne" />
               <span>Simulate Policy Scenario</span>
             </button>
           </div>
@@ -723,7 +732,7 @@ export default function AdminDashboard() {
         {/* DSS Grid: Cross-Dept Benchmarks (7 cols) + AI Attrition Tree (5 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Chart 1: Cross-Department Performance & Retention Benchmark (7 cols) */}
-          <div className="lg:col-span-7 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-7 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div>
@@ -744,26 +753,26 @@ export default function AdminDashboard() {
               <div className="h-64 w-full pt-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={deptPerformanceData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} />
                     <XAxis
                       dataKey="code"
-                      tick={{ fontSize: 11 }}
+                      tick={EXECUTIVE_AXIS_TICK}
                       tickLine={false}
-                      axisLine={{ opacity: 0.3 }}
+                      axisLine={EXECUTIVE_AXIS_LINE}
                     />
                     <YAxis
                       domain={[0, 4.0]}
                       ticks={[1.0, 2.0, 2.5, 3.0, 4.0]}
-                      tick={{ fontSize: 11 }}
+                      tick={EXECUTIVE_AXIS_TICK}
                       tickLine={false}
-                      axisLine={{ opacity: 0.3 }}
+                      axisLine={EXECUTIVE_AXIS_LINE}
                     />
                     <Tooltip
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           const data = payload[0].payload;
                           return (
-                            <div className="p-3 rounded-xl bg-card border border-border shadow-xl text-xs space-y-1">
+                            <div className="p-3 rounded-xl bg-popover border border-border shadow-xl text-xs space-y-1">
                               <p className="font-bold text-foreground">{data.name} ({data.code})</p>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Department Average CGPA:</span>
@@ -771,15 +780,15 @@ export default function AdminDashboard() {
                               </div>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Enrolled Students:</span>
-                                <span className="font-mono">{data.students} students</span>
+                                <span className="font-mono tabular-nums">{data.students} students</span>
                               </div>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Active Faculty:</span>
-                                <span className="font-mono">{data.faculty} teachers</span>
+                                <span className="font-mono tabular-nums">{data.faculty} teachers</span>
                               </div>
                               <div className="flex items-center justify-between gap-4 text-muted-foreground">
                                 <span>Attendance Compliance:</span>
-                                <span className="font-mono text-emerald-500 font-bold">{data.compliance}%</span>
+                                <span className="font-mono text-emerald-500 font-bold tabular-nums">{data.compliance}%</span>
                               </div>
                             </div>
                           );
@@ -789,21 +798,21 @@ export default function AdminDashboard() {
                     />
                     <ReferenceLine
                       y={parseFloat(avgCgpa) || 2.48}
-                      stroke="#f59e0b"
+                      stroke={EXECUTIVE_CHART_COLORS.gold}
                       strokeDasharray="4 4"
                       label={{
                         value: `Univ Avg (${avgCgpa})`,
                         position: 'insideTopRight',
-                        fill: '#f59e0b',
+                        fill: EXECUTIVE_CHART_COLORS.gold,
                         fontSize: 10,
                         fontWeight: 700,
                       }}
                     />
-                    <Bar dataKey="cgpa" fill="#0e9494" radius={[6, 6, 0, 0]}>
+                    <Bar dataKey="cgpa" fill={EXECUTIVE_CHART_COLORS.teal} radius={[6, 6, 0, 0]}>
                       {deptPerformanceData.map((entry, index) => (
                         <Cell
                           key={`cell-${index}`}
-                          fill={entry.cgpa >= 3.0 ? '#0e9494' : '#3b82f6'}
+                          fill={entry.cgpa >= 3.0 ? EXECUTIVE_CHART_COLORS.teal : EXECUTIVE_CHART_COLORS.sapphire}
                         />
                       ))}
                     </Bar>
@@ -826,19 +835,19 @@ export default function AdminDashboard() {
           </div>
 
           {/* Chart 2: Institutional AI Dropout & Retention Risk Tree (5 cols) */}
-          <div className="lg:col-span-5 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-5 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <BrainCircuit className="w-4 h-4 text-purple-500" />
+                    <BrainCircuit className="w-4 h-4 text-primary" />
                     <h3 className="font-bold text-sm">Predictive Student Attrition Risk</h3>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Grounded AI risk telemetry across 1,354 enrolled scholars
                   </p>
                 </div>
-                <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
+                <span className="badge-success font-mono">
                   90.0% Retention
                 </span>
               </div>
@@ -858,10 +867,14 @@ export default function AdminDashboard() {
                       paddingAngle={3}
                     >
                       {dropoutRiskData.map((entry, idx) => (
-                        <Cell key={`donut-${idx}`} fill={entry.color} />
+                        <Cell key={`donut-${idx}`} fill={entry.color} stroke="transparent" />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip
+                      contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                      itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                      labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -892,7 +905,7 @@ export default function AdminDashboard() {
         {/* DSS Grid 2: Fiscal Recovery Runway (6 cols) + Strategic Decision Policy Card (6 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Chart 3: Tuition Fee Recovery Runway & Fiscal Velocity (6 cols) */}
-          <div className="lg:col-span-6 bento-card p-6 bg-card/90 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-6 bento-card p-6 bg-card space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div>
@@ -904,7 +917,7 @@ export default function AdminDashboard() {
                     Invoiced PKR 102.5M • Collected PKR 84.5M (82.4%) • Due PKR 18.0M
                   </p>
                 </div>
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
+                <span className="badge-success font-mono">
                   82.4% Recovered
                 </span>
               </div>
@@ -915,18 +928,22 @@ export default function AdminDashboard() {
                   <AreaChart data={fiscalRunwayData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <defs>
                       <linearGradient id="fiscalGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.emerald} stopOpacity={0.26} />
+                        <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.emerald} stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis dataKey="week" tick={{ fontSize: 11 }} />
-                    <YAxis unit="M" tick={{ fontSize: 11 }} domain={[0, 105]} />
-                    <Tooltip />
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} />
+                    <XAxis dataKey="week" tick={EXECUTIVE_AXIS_TICK} tickLine={false} axisLine={EXECUTIVE_AXIS_LINE} />
+                    <YAxis unit="M" tick={EXECUTIVE_AXIS_TICK} tickLine={false} axisLine={EXECUTIVE_AXIS_LINE} domain={[0, 105]} />
+                    <Tooltip
+                      contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                      itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                      labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
+                    />
                     <Area
                       type="monotone"
                       dataKey="collected"
-                      stroke="#10b981"
+                      stroke={EXECUTIVE_CHART_COLORS.emerald}
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#fiscalGradient)"
@@ -940,28 +957,28 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1">
               <div className="p-2 rounded-xl bg-muted/40 border border-border">
                 <p className="text-[10px] text-muted-foreground uppercase">Total Invoiced</p>
-                <p className="font-bold text-foreground">PKR 102.5M</p>
+                <p className="font-bold text-foreground tabular-nums">PKR 102.5M</p>
               </div>
               <div className="p-2 rounded-xl bg-muted/40 border border-border">
                 <p className="text-[10px] text-muted-foreground uppercase">Collected</p>
-                <p className="font-bold text-emerald-500">PKR 84.5M</p>
+                <p className="font-bold text-emerald-500 tabular-nums">PKR 84.5M</p>
               </div>
               <div className="p-2 rounded-xl bg-muted/40 border border-border">
                 <p className="text-[10px] text-muted-foreground uppercase">Receivables</p>
-                <p className="font-bold text-amber-500">PKR 18.0M</p>
+                <p className="font-bold text-amber-500 tabular-nums">PKR 18.0M</p>
               </div>
             </div>
           </div>
 
           {/* Panel 4: AI Strategic Decision Simulator Card (6 cols) */}
-          <div className="lg:col-span-6 bento-card p-6 bg-gradient-to-br from-card via-card to-indigo-500/5 border border-indigo-500/30 space-y-4 flex flex-col justify-between">
+          <div className="lg:col-span-6 bento-card p-6 border-primary/25 space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+                  <Sparkles className="w-4 h-4 text-champagne" />
                   <h3 className="font-bold text-sm text-foreground">Strategic Policy Simulator & Dean's Brief</h3>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+                <span className="badge-honor">
                   Scenario Engine
                 </span>
               </div>
@@ -977,10 +994,10 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-foreground flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-xl bg-primary/8 border border-primary/20 text-foreground flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-teal-600 dark:text-teal-400">Decision Support Readiness:</p>
+                    <p className="font-semibold text-primary">Decision Support Readiness:</p>
                     <p className="text-muted-foreground text-[11px] mt-0.5">
                       Grounding algorithms have ingested historical transcript metrics, fee payment registers, and HEC compliance criteria.
                     </p>
@@ -993,17 +1010,17 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
               <button
                 onClick={() => setIsSimulatorOpen(true)}
-                className="w-full py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full btn-ai !py-2.5"
               >
-                <Zap className="w-3.5 h-3.5 text-amber-300" />
-                <span>⚡ Run Policy Simulation</span>
+                <Zap className="w-3.5 h-3.5 text-champagne" />
+                <span>Run Policy Simulation</span>
               </button>
 
               <button
                 onClick={() => openAiCopilot("What is the university grading scale and dismissal policy?")}
-                className="w-full py-2.5 px-3 rounded-xl bg-card border border-border hover:border-primary/50 text-foreground text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full btn-secondary !py-2.5"
               >
-                <Sparkles className="w-3.5 h-3.5 text-teal-500" />
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
                 <span>Ask Copilot for Policy Memo</span>
               </button>
             </div>
@@ -1023,7 +1040,7 @@ export default function AdminDashboard() {
                   Aggregated classroom attendance telemetry against HEC benchmark
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-semibold">
+              <span className="badge-ai">
                 Live Aggregate
               </span>
             </div>
@@ -1032,15 +1049,15 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-3 gap-2 my-3">
               <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">Average Attnd</span>
-                <p className="text-sm font-extrabold text-foreground mt-0.5">90.2%</p>
+                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">90.2%</p>
               </div>
               <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">HEC Minimum</span>
-                <p className="text-sm font-extrabold text-amber-500 mt-0.5">75.0%</p>
+                <p className="text-sm font-extrabold text-amber-500 mt-0.5 tabular-nums">75.0%</p>
               </div>
               <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">Target</span>
-                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">85.0%</p>
+                <p className="text-sm font-extrabold text-emerald-500 mt-0.5 tabular-nums">85.0%</p>
               </div>
             </div>
           </div>
@@ -1050,18 +1067,22 @@ export default function AdminDashboard() {
               <AreaChart data={attendanceTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="attendanceGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                    <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.sapphire} stopOpacity={0.26} />
+                    <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.sapphire} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                <XAxis dataKey="day" stroke="currentColor" className="text-[11px] text-muted-foreground" />
-                <YAxis stroke="currentColor" domain={[60, 100]} className="text-[11px] text-muted-foreground" />
-                <Tooltip />
+                <CartesianGrid {...EXECUTIVE_GRID_PROPS} />
+                <XAxis dataKey="day" tick={EXECUTIVE_AXIS_TICK} tickLine={false} axisLine={EXECUTIVE_AXIS_LINE} />
+                <YAxis tick={EXECUTIVE_AXIS_TICK} tickLine={false} axisLine={EXECUTIVE_AXIS_LINE} domain={[60, 100]} />
+                <Tooltip
+                  contentStyle={EXECUTIVE_TOOLTIP_STYLE}
+                  itemStyle={EXECUTIVE_TOOLTIP_ITEM_STYLE}
+                  labelStyle={EXECUTIVE_TOOLTIP_LABEL_STYLE}
+                />
                 <Area
                   type="monotone"
                   dataKey="attendance"
-                  stroke="#3b82f6"
+                  stroke={EXECUTIVE_CHART_COLORS.sapphire}
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#attendanceGrad)"
@@ -1085,7 +1106,7 @@ export default function AdminDashboard() {
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-border/60">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#10A6A6] to-[#16345C] text-white flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
@@ -1139,7 +1160,7 @@ export default function AdminDashboard() {
               onClick={() => setAiWarningTab('honor')}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 aiWarningTab === 'honor'
-                  ? 'bg-purple-600 text-white shadow-sm'
+                  ? 'bg-champagne text-champagne-foreground shadow-sm'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >

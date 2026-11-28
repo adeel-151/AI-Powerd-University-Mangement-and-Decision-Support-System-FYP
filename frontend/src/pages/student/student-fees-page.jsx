@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { openAiCopilot } from '../../lib/copilot';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
   CreditCard,
   Landmark,
@@ -319,10 +320,7 @@ export default function StudentFeesPage() {
 
       {/* 5. Invoices & Vouchers Ledger Table */}
       {isLoading ? (
-        <div className="p-12 rounded-2xl bg-card border border-border flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading fee invoices and payment records...</p>
-        </div>
+        <TableSkeleton rows={6} cols={6} />
       ) : filteredInvoices.length === 0 ? (
         <div className="p-12 rounded-2xl bg-card border border-border text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto mb-3" />
