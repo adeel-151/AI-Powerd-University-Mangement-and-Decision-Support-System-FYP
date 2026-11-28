@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -23,6 +23,11 @@ import {
   X,
   Loader2,
   Zap,
+  SlidersHorizontal,
+  Download,
+  Check,
+  Share2,
+  Award,
 } from 'lucide-react';
 
 const BLOOM_LEVELS = [
@@ -38,10 +43,20 @@ export default function TeacherQuestionsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'bank'
+  const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'bank' | 'paper'
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBloomFilter, setSelectedBloomFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Official Exam Paper Settings
+  const [examSettings, setExamSettings] = useState({
+    examTitle: 'Midterm Examination — Fall 2026',
+    departmentName: 'Department of Computer Science & Information Technology',
+    durationMinutes: 90,
+    totalMarks: 50,
+    term: 'Fall 2026',
+    questionSource: 'all', // 'batch' | 'bank' | 'all'
+  });
 
   // AI Generator Form
   const [aiForm, setAiForm] = useState({
@@ -171,6 +186,34 @@ export default function TeacherQuestionsPage() {
     );
   });
 
+  const generatedQuestions = useMemo(() => {
+    if (!generatedBatch) return [];
+    if (Array.isArray(generatedBatch.questions)) return generatedBatch.questions;
+    if (Array.isArray(generatedBatch)) return generatedBatch;
+    return [];
+  }, [generatedBatch]);
+
+  const activeExamQuestions = useMemo(() => {
+    if (examSettings.questionSource === 'batch' && generatedQuestions.length > 0) {
+      return generatedQuestions;
+    }
+    if (examSettings.questionSource === 'bank') {
+      return filteredQuestions;
+    }
+    return generatedQuestions.length > 0 ? generatedQuestions : filteredQuestions;
+  }, [examSettings.questionSource, generatedQuestions, filteredQuestions]);
+
+  const bloomDistribution = useMemo(() => {
+    const counts = {};
+    BLOOM_LEVELS.forEach((b) => (counts[b.id] = 0));
+    activeExamQuestions.forEach((q) => {
+      const lvl = q.bloomTaxonomyLevel || q.bloomLevel || 'Apply';
+      if (counts[lvl] !== undefined) counts[lvl]++;
+      else counts['Apply'] = (counts['Apply'] || 0) + 1;
+    });
+    return counts;
+  }, [activeExamQuestions]);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -219,10 +262,10 @@ export default function TeacherQuestionsPage() {
       </div>
 
       {/* Tabs Switcher */}
-      <div className="flex items-center gap-2 border-b border-border pb-2">
+      <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('generator')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
             activeTab === 'generator'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -234,7 +277,7 @@ export default function TeacherQuestionsPage() {
 
         <button
           onClick={() => setActiveTab('bank')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
             activeTab === 'bank'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -242,6 +285,18 @@ export default function TeacherQuestionsPage() {
         >
           <FileQuestion className="w-4 h-4" />
           <span>Question Bank Catalog ({questions.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('paper')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
+            activeTab === 'paper'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+        >
+          <Printer className="w-4 h-4 text-emerald-400" />
+          <span>Official Exam Paper Studio ({activeExamQuestions.length})</span>
         </button>
       </div>
 
@@ -556,81 +611,282 @@ export default function TeacherQuestionsPage() {
         </div>
       )}
 
-      {/* Hidden Printable Official Examination Paper Canvas for printElementById */}
-      <div className="hidden">
-        <div
-          id="printable-exam-question-paper"
-          className="bg-white text-slate-900 p-8 space-y-6 font-serif select-text"
-        >
-          {/* Header */}
-          <div className="text-center pb-4 border-b-2 border-slate-900 space-y-1">
-            <div className="flex justify-center mb-1">
-              <BrandLogo theme="light" className="h-10 w-auto" />
+      {/* TAB 3: LIVE OFFICIAL EXAM PAPER STUDIO */}
+      {activeTab === 'paper' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Paper Settings & Cognitive Distribution (4 cols) */}
+          <div className="lg:col-span-4 space-y-5">
+            {/* Paper Metadata Card */}
+            <div className="glass-card p-5 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-sm text-foreground">Exam Specifications</h3>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                  {examSettings.term}
+                </span>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block text-muted-foreground font-semibold mb-1">
+                    Exam Title / Term
+                  </label>
+                  <input
+                    type="text"
+                    value={examSettings.examTitle}
+                    onChange={(e) => setExamSettings({ ...examSettings, examTitle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground font-medium outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-muted-foreground font-semibold mb-1">
+                    Course Selection
+                  </label>
+                  <select
+                    value={selectedCourseId}
+                    onChange={(e) => setSelectedCourseId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground font-medium outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                  >
+                    <option value="">All Course Questions</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.courseCode || c.code} — {c.title || c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-muted-foreground font-semibold mb-1">
+                      Time (Minutes)
+                    </label>
+                    <input
+                      type="number"
+                      value={examSettings.durationMinutes}
+                      onChange={(e) => setExamSettings({ ...examSettings, durationMinutes: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground font-medium outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-muted-foreground font-semibold mb-1">
+                      Total Marks
+                    </label>
+                    <input
+                      type="number"
+                      value={examSettings.totalMarks}
+                      onChange={(e) => setExamSettings({ ...examSettings, totalMarks: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground font-medium outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-muted-foreground font-semibold mb-1">
+                    Question Selection Source
+                  </label>
+                  <select
+                    value={examSettings.questionSource}
+                    onChange={(e) => setExamSettings({ ...examSettings, questionSource: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground font-medium outline-none cursor-pointer"
+                  >
+                    <option value="all">Combined (AI Batch + Question Bank)</option>
+                    <option value="batch">AI Generated Batch Only ({generatedQuestions.length})</option>
+                    <option value="bank">Catalog Bank Items Only ({filteredQuestions.length})</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 space-y-2 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => printElementById('printable-exam-question-paper', 'Official_Examination_Paper')}
+                  className="w-full btn-primary"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print / Save Official PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = activeExamQuestions
+                      .map(
+                        (q, i) =>
+                          `Q${i + 1}. [${q.bloomTaxonomyLevel || q.bloomLevel || 'Apply'}] ${q.questionText}\n${(
+                            q.options || []
+                          )
+                            .map((o, idx) => `  (${String.fromCharCode(65 + idx)}) ${o}`)
+                            .join('\n')}`
+                      )
+                      .join('\n\n');
+                    navigator.clipboard.writeText(text);
+                    toast.success('Exam paper text copied to clipboard!');
+                  }}
+                  className="w-full btn-secondary"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy Questions to Clipboard</span>
+                </button>
+              </div>
             </div>
-            <h2 className="text-lg font-black uppercase tracking-wider text-slate-900">
-              Department of Computer Science & Information Technology
-            </h2>
-            <h3 className="text-sm font-bold uppercase tracking-widest text-slate-700">
-              Official Examination Question Paper
-            </h3>
-            <div className="grid grid-cols-2 text-xs font-sans text-slate-800 pt-3 border-t border-slate-300 gap-y-1 text-left">
-              <div><strong>Course:</strong> {courses.find((c) => String(c.id) === String(selectedCourseId))?.courseCode || 'CS-301'} - {courses.find((c) => String(c.id) === String(selectedCourseId))?.title || 'Computer Science'}</div>
-              <div><strong>Time Allowed:</strong> 90 Minutes</div>
-              <div><strong>Total Marks:</strong> 50 Marks</div>
-              <div><strong>Term:</strong> Fall 2026 Examination</div>
-              <div className="col-span-2 pt-2 border-t border-dashed border-slate-300">
-                <strong>Student Roll No:</strong> ______________________ &nbsp;&nbsp;&nbsp;&nbsp; <strong>Student Name:</strong> ______________________
+
+            {/* Bloom's Revised Taxonomy Cognitive Distribution Card */}
+            <div className="glass-card p-5 rounded-2xl space-y-3">
+              <div className="flex items-center gap-2 pb-2 border-b border-border">
+                <BrainCircuit className="w-4 h-4 text-purple-400" />
+                <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
+                  Cognitive Weightage Distribution
+                </h4>
+              </div>
+
+              <div className="space-y-2">
+                {BLOOM_LEVELS.map((lvl) => {
+                  const count = bloomDistribution[lvl.id] || 0;
+                  const total = activeExamQuestions.length || 1;
+                  const pct = Math.round((count / total) * 100);
+                  return (
+                    <div key={lvl.id} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-foreground">{lvl.label}</span>
+                        <span className="font-mono text-muted-foreground">{count} Qs ({pct}%)</span>
+                      </div>
+                      <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-teal-500 rounded-full transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Instructions */}
-          <div className="text-[11px] font-sans bg-slate-50 border border-slate-200 p-3 rounded-lg space-y-1">
-            <div className="font-bold text-slate-900 uppercase">Instructions for Candidates:</div>
-            <ul className="list-disc pl-5 space-y-0.5 text-slate-600">
-              <li>Read each question carefully before attempting.</li>
-              <li>Calculators are permitted where specified. Mobile phones are strictly prohibited.</li>
-              <li>Answer all questions in the provided answer sheets or mark directly on MCQs.</li>
-            </ul>
-          </div>
-
-          {/* Questions list */}
-          <div className="space-y-4 font-sans text-xs">
-            {((generatedQuestions && generatedQuestions.length > 0 ? generatedQuestions : questions) || []).slice(0, 15).map((q, idx) => (
-              <div key={q.id || idx} className="space-y-1.5 pb-3 border-b border-slate-200">
-                <div className="flex items-start justify-between font-bold text-slate-900">
-                  <span>Q{idx + 1}. {q.questionText}</span>
-                  <span className="font-mono text-[10px] text-slate-500 uppercase shrink-0 ml-2">
-                    [{q.bloomTaxonomyLevel || 'Analyze'}] ({q.marks || 5} Marks)
-                  </span>
+          {/* Right Column: Live Printable Exam Paper Sheet (8 cols) */}
+          <div className="lg:col-span-8 bg-card rounded-2xl border border-border p-3 shadow-lg overflow-hidden">
+            <div
+              id="printable-exam-question-paper"
+              className="bg-white text-slate-900 rounded-xl p-8 sm:p-12 space-y-6 font-serif shadow-sm border border-slate-200 select-text"
+            >
+              {/* Official University Header */}
+              <div className="text-center pb-5 border-b-2 border-slate-900 space-y-1.5">
+                <div className="flex justify-center mb-1">
+                  <BrandLogo theme="light" className="h-10 w-auto" />
                 </div>
-                {q.options && q.options.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2 pl-4 pt-1 text-slate-700 text-[11px]">
-                    {q.options.map((opt, optIdx) => (
-                      <div key={optIdx} className="flex items-center gap-1.5">
-                        <span className="font-bold font-mono">({String.fromCharCode(65 + optIdx)})</span>
-                        <span>{opt}</span>
-                      </div>
-                    ))}
+                <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-slate-900">
+                  {examSettings.departmentName}
+                </h2>
+                <h3 className="text-xs sm:text-sm font-bold uppercase tracking-widest text-teal-800">
+                  {examSettings.examTitle}
+                </h3>
+
+                <div className="grid grid-cols-2 text-xs font-sans text-slate-800 pt-3 border-t border-slate-300 gap-y-1 text-left">
+                  <div>
+                    <strong>Course:</strong>{' '}
+                    {courses.find((c) => String(c.id) === String(selectedCourseId))?.courseCode || 'CS-301'} -{' '}
+                    {courses.find((c) => String(c.id) === String(selectedCourseId))?.title || 'Data Structures & Algorithms'}
                   </div>
+                  <div><strong>Time Allowed:</strong> {examSettings.durationMinutes} Minutes</div>
+                  <div><strong>Total Marks:</strong> {examSettings.totalMarks} Marks</div>
+                  <div><strong>Term:</strong> {examSettings.term}</div>
+                  <div className="col-span-2 pt-2 border-t border-dashed border-slate-300">
+                    <strong>Student Roll No:</strong> ______________________ &nbsp;&nbsp;&nbsp;&nbsp;{' '}
+                    <strong>Student Name:</strong> ______________________
+                  </div>
+                </div>
+              </div>
+
+              {/* Instructions */}
+              <div className="text-[11px] font-sans bg-slate-50 border border-slate-200 p-3.5 rounded-lg space-y-1">
+                <div className="font-bold text-slate-900 uppercase">Instructions for Candidates:</div>
+                <ul className="list-disc pl-5 space-y-0.5 text-slate-600">
+                  <li>Read each question carefully before attempting.</li>
+                  <li>Calculators are permitted where specified. Mobile devices are strictly prohibited.</li>
+                  <li>Mark the correct response clearly for each multiple-choice question.</li>
+                </ul>
+              </div>
+
+              {/* Questions List */}
+              <div className="space-y-4 font-sans text-xs">
+                {activeExamQuestions.length === 0 ? (
+                  <div className="py-12 text-center text-slate-500 font-sans italic">
+                    No questions selected. Add questions via the AI Synthesis Studio or Question Bank tab.
+                  </div>
+                ) : (
+                  activeExamQuestions.map((q, idx) => (
+                    <div key={q.id || idx} className="space-y-1.5 pb-3 border-b border-slate-200">
+                      <div className="flex items-start justify-between font-bold text-slate-900">
+                        <span>Q{idx + 1}. {q.questionText}</span>
+                        <span className="font-mono text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-300 uppercase shrink-0 ml-2">
+                          [{q.bloomTaxonomyLevel || q.bloomLevel || 'Apply'}] ({Math.round(examSettings.totalMarks / Math.max(activeExamQuestions.length, 1)) || 5} M)
+                        </span>
+                      </div>
+                      {q.options && q.options.length > 0 && (
+                        <div className="grid grid-cols-2 gap-2 pl-4 pt-1 text-slate-700 text-[11px]">
+                          {q.options.map((opt, optIdx) => (
+                            <div key={optIdx} className="flex items-center gap-1.5">
+                              <span className="font-bold font-mono">({String.fromCharCode(65 + optIdx)})</span>
+                              <span>{opt}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
                 )}
               </div>
-            ))}
-          </div>
 
-          {/* Signatures */}
-          <div className="pt-8 flex justify-between text-xs font-sans text-slate-600 border-t border-slate-300">
-            <div className="text-center">
-              <div className="w-36 border-b border-slate-400 mb-1"></div>
-              <span>Examiner Signature</span>
-            </div>
-            <div className="text-center">
-              <div className="w-36 border-b border-slate-400 mb-1"></div>
-              <span>Head of Department</span>
+              {/* Official Signatures */}
+              <div className="pt-8 flex justify-between text-xs font-sans text-slate-600 border-t border-slate-300">
+                <div className="text-center">
+                  <div className="w-36 border-b border-slate-400 mb-1"></div>
+                  <span>Examiner Signature</span>
+                </div>
+                <div className="text-center">
+                  <div className="w-36 border-b border-slate-400 mb-1"></div>
+                  <span>Head of Department</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Fallback Hidden Printable Paper if user is on other tabs */}
+      {activeTab !== 'paper' && (
+        <div className="hidden">
+          <div
+            id="printable-exam-question-paper"
+            className="bg-white text-slate-900 p-8 space-y-6 font-serif select-text"
+          >
+            <div className="text-center pb-4 border-b-2 border-slate-900 space-y-1">
+              <BrandLogo theme="light" className="h-10 w-auto mx-auto" />
+              <h2 className="text-lg font-black uppercase tracking-wider text-slate-900">
+                {examSettings.departmentName}
+              </h2>
+              <h3 className="text-sm font-bold uppercase tracking-widest text-slate-700">
+                {examSettings.examTitle}
+              </h3>
+            </div>
+            <div className="space-y-4 font-sans text-xs">
+              {activeExamQuestions.slice(0, 20).map((q, idx) => (
+                <div key={q.id || idx} className="space-y-1 pb-3 border-b border-slate-200">
+                  <div className="font-bold text-slate-900">
+                    Q{idx + 1}. {q.questionText}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

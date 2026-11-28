@@ -25,6 +25,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 
 const SEMESTER_NAMES = {
   1: 'Semester 1 • Freshman Fall',
@@ -594,12 +595,7 @@ export default function DeptSectionsPage() {
 
       {/* 4. Main Content Area */}
       {isSectionsLoading ? (
-        <div className="bento-card py-20 flex flex-col items-center justify-center gap-3">
-          <RefreshCw className="w-6 h-6 animate-spin text-primary" />
-          <span className="text-xs font-bold text-foreground">
-            Loading departmental class sections...
-          </span>
-        </div>
+        <TableSkeleton rows={8} cols={6} />
       ) : sectionsList.length === 0 ? (
         <div className="bento-card py-16 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-muted/60 text-muted-foreground flex items-center justify-center mx-auto border border-border">

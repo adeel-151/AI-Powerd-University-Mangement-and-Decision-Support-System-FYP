@@ -1,0 +1,26 @@
+{
+  "name": "UniSmart AI — University Management & Decision Support System",
+  "short_name": "UniSmart AI",
+  "description": "AI-Powered University Management & Decision Support System with Predictive Analytics, Intelligent Scheduling, and Role-Based Portals.",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#070d18",
+  "theme_color": "#10A6A6",
+  "orientation": "any",
+  "scope": "/",
+  "categories": ["education", "productivity", "management"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

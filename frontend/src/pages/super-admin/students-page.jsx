@@ -40,6 +40,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 
 export default function StudentsPage() {
   const queryClient = useQueryClient();
@@ -756,51 +757,47 @@ export default function StudentsPage() {
       </div>
 
       {/* Students Table */}
-      <div className="bento-card overflow-hidden">
-        <div className="overflow-x-auto dashboard-scrollbar">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground uppercase tracking-wider text-[11px] font-semibold">
-                <th className="py-3 px-3 w-10 text-center">
-                  <button
-                    type="button"
-                    onClick={handleToggleSelectAll}
-                    className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer inline-flex items-center justify-center"
-                    title={isAllSelected ? 'Deselect All On Page' : 'Select All On Page'}
-                  >
-                    {isAllSelected ? (
-                      <CheckSquare className="w-4 h-4 text-primary" />
-                    ) : (
-                      <Square className="w-4 h-4 text-muted-foreground/60" />
-                    )}
-                  </button>
-                </th>
-                <th className="py-3 px-4">Student Profile</th>
-                <th className="py-3 px-4">Roll & Registration</th>
-                <th className="py-3 px-4">Program & Term</th>
-                <th className="py-3 px-4 text-center">Academic Standing</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40 font-medium">
-              {isLoading ? (
-                <tr>
-                  <td colSpan="7" className="py-12 text-center text-muted-foreground">
-                    <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin mx-auto mb-2" />
-                    <span>Loading student records from verified database...</span>
-                  </td>
+      {isLoading ? (
+        <TableSkeleton rows={10} cols={7} />
+      ) : (
+        <div className="bento-card overflow-hidden">
+          <div className="overflow-x-auto dashboard-scrollbar">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground uppercase tracking-wider text-[11px] font-semibold">
+                  <th className="py-3 px-3 w-10 text-center">
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAll}
+                      className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer inline-flex items-center justify-center"
+                      title={isAllSelected ? 'Deselect All On Page' : 'Select All On Page'}
+                    >
+                      {isAllSelected ? (
+                        <CheckSquare className="w-4 h-4 text-primary" />
+                      ) : (
+                        <Square className="w-4 h-4 text-muted-foreground/60" />
+                      )}
+                    </button>
+                  </th>
+                  <th className="py-3 px-4">Student Profile</th>
+                  <th className="py-3 px-4">Roll & Registration</th>
+                  <th className="py-3 px-4">Program & Term</th>
+                  <th className="py-3 px-4 text-center">Academic Standing</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ) : studentsList.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="py-12 text-center text-muted-foreground">
-                    <Users className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
-                    <p className="font-semibold text-sm">No students match current search filters</p>
-                    <p className="text-xs">Try clearing filters or search keywords.</p>
-                  </td>
-                </tr>
-              ) : (
-                studentsList.map((student) => {
+              </thead>
+              <tbody className="divide-y divide-border/40 font-medium">
+                {studentsList.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="py-12 text-center text-muted-foreground">
+                      <Users className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
+                      <p className="font-semibold text-sm">No students match current search filters</p>
+                      <p className="text-xs">Try clearing filters or search keywords.</p>
+                    </td>
+                  </tr>
+                ) : (
+                  studentsList.map((student) => {
                   const isSelected = selectedStudentIds.includes(student.id);
                   return (
                     <tr
@@ -925,6 +922,7 @@ export default function StudentsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Floating Multi-Select Bulk Actions Bar */}
       {selectedStudentIds.length > 0 && (
