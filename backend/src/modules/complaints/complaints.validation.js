@@ -16,6 +16,8 @@ const createComplaintSchema = Joi.object({
     'any.required': 'Detailed description of the grievance is required',
   }),
   priority: Joi.string().valid('low', 'medium', 'high', 'urgent').default('medium'),
+  location: Joi.string().trim().max(150).allow('', null),
+  evidenceUrl: Joi.string().trim().max(500).allow('', null),
 });
 
 const updateComplaintStatusSchema = Joi.object({
@@ -25,8 +27,17 @@ const updateComplaintStatusSchema = Joi.object({
     .messages({
       'any.required': 'Complaint status is required',
     }),
+  category: Joi.string()
+    .valid('academic', 'facilities', 'administrative', 'harassment', 'examination', 'library', 'other')
+    .optional(),
+  priority: Joi.string().valid('low', 'medium', 'high', 'urgent').optional(),
   assignedTo: Joi.number().integer().positive().allow(null),
   resolutionNotes: Joi.string().trim().allow('', null),
+});
+
+const complaintFeedbackSchema = Joi.object({
+  rating: Joi.number().integer().min(1).max(5).required(),
+  comment: Joi.string().trim().max(1000).allow('', null),
 });
 
 const queryComplaintSchema = Joi.object({
@@ -44,5 +55,6 @@ const queryComplaintSchema = Joi.object({
 module.exports = {
   createComplaintSchema,
   updateComplaintStatusSchema,
+  complaintFeedbackSchema,
   queryComplaintSchema,
 };

@@ -61,8 +61,10 @@ class ProfileController {
    * POST /api/v1/profile/sessions/revoke-others
    */
   static revokeOtherSessions = asyncHandler(async (req, res) => {
+    const currentRefreshToken = req.body?.refreshToken || req.cookies?.refreshToken || null;
     const result = await ProfileService.revokeOtherSessions({
       userId: req.user.id,
+      currentRefreshToken,
       req,
     });
     return ApiResponse.success(res, result, StatusCodes.OK);

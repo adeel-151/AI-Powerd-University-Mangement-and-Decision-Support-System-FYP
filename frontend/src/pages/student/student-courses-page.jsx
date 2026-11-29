@@ -12,17 +12,10 @@ import {
   Plus,
   Trash2,
   CheckCircle2,
-  AlertCircle,
   Search,
-  Filter,
-  Layers,
-  Sparkles,
   ArrowRight,
   ShieldCheck,
   Loader2,
-  Calendar,
-  Clock,
-  Info,
 } from 'lucide-react';
 
 export default function StudentCoursesPage() {
@@ -39,7 +32,7 @@ export default function StudentCoursesPage() {
       try {
         const res = await api.get('/students/me');
         return res?.data ?? res ?? {};
-      } catch (err) {
+      } catch {
         return {
           id: user?.studentId || user?.id || 1,
           currentSemester: 5,
@@ -85,8 +78,8 @@ export default function StudentCoursesPage() {
     },
   });
 
-  const enrollments = enrollmentsData || [];
-  const openSections = openSectionsData || [];
+  const enrollments = useMemo(() => enrollmentsData || [], [enrollmentsData]);
+  const openSections = useMemo(() => openSectionsData || [], [openSectionsData]);
 
   // Enroll Mutation
   const enrollMutation = useMutation({

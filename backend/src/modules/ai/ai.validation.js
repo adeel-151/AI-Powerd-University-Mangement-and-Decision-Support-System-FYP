@@ -110,6 +110,10 @@ const analyzeProctoringSchema = Joi.object({
   ).required(),
 });
 
+const messageFeedbackSchema = Joi.object({
+  rating: Joi.number().integer().valid(1, -1).required(),
+});
+
 module.exports = {
   createConversationSchema,
   chatMessageSchema,
@@ -121,5 +125,6 @@ module.exports = {
   queryRiskAssessmentsSchema,
   optimizeTimetableSchema,
   analyzeProctoringSchema,
+  messageFeedbackSchema,
 };
 

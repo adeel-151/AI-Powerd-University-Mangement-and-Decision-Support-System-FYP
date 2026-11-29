@@ -25,31 +25,23 @@ import {
   Database,
   ArrowUpRight,
   RefreshCw,
-  HardDriveDownload,
   Calendar,
-  Clock,
   ShieldCheck,
   CheckCircle2,
-  AlertCircle,
   HelpCircle,
   Layers,
   ArrowRight,
   Loader2,
-  FileText,
   Award,
   BarChart3,
   Building2,
-  PieChart as PieChartIcon,
   Target,
-  DollarSign,
   CreditCard,
   Zap,
-  Check,
   X,
   Printer,
   BrainCircuit,
   Activity,
-  FileCheck2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -93,7 +85,6 @@ export default function AdminDashboard() {
   // 1. Live Institutional Overview (Aggregated KPI metrics directly from PostgreSQL)
   const {
     data: overviewData,
-    isLoading: isOverviewLoading,
     refetch: refetchOverview,
   } = useQuery({
     queryKey: ['admin-institutional-overview'],
@@ -164,7 +155,7 @@ export default function AdminDashboard() {
   });
 
   // 8. Live Pending Profile Change Requests
-  const { data: pendingRequestsData = [], refetch: refetchRequests } = useQuery({
+  const { refetch: refetchRequests } = useQuery({
     queryKey: ['admin-pending-change-requests-count'],
     queryFn: async () => {
       const res = await api.get('/profile/requests?status=pending');
@@ -216,17 +207,20 @@ export default function AdminDashboard() {
 
   // Safe normalized array references
   const recentAudit = Array.isArray(recentAuditData) ? recentAuditData : [];
-  const attendanceRisk = Array.isArray(attendanceRiskData) ? attendanceRiskData : [];
-  const pendingRequests = Array.isArray(pendingRequestsData) ? pendingRequestsData : [];
-  const pendingRequestsCount = pendingRequests.length;
-  const departments = Array.isArray(departmentsData) ? departmentsData : [];
+  const attendanceRisk = useMemo(
+    () => (Array.isArray(attendanceRiskData) ? attendanceRiskData : []),
+    [attendanceRiskData]
+  );
+  const departments = useMemo(
+    () => (Array.isArray(departmentsData) ? departmentsData : []),
+    [departmentsData]
+  );
 
   // Compute live values with fallback baselines
   const activeStudents = overviewData?.activeStudentsCount ?? 1354;
   const activeFaculty = overviewData?.activeFacultyCount ?? 62;
   const totalCourses = overviewData?.totalCoursesCount ?? 288;
   const totalPrograms = overviewData?.totalProgramsCount ?? 6;
-  const activeSections = overviewData?.activeSectionsCount ?? 864;
   const avgCgpa = overviewData?.averageInstitutionalCgpa ?? '2.48';
   const openGrievances = overviewData?.openGrievancesCount ?? 190;
 

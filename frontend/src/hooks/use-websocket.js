@@ -16,6 +16,7 @@ export function useWebSocket() {
   const socketRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
+  const connectRef = useRef(null);
 
   const connect = useCallback(() => {
     if (!isAuthenticated || !user) {
@@ -139,7 +140,7 @@ export function useWebSocket() {
           const timeout = Math.min(1000 * Math.pow(1.5, reconnectAttemptsRef.current), 15000);
           reconnectAttemptsRef.current += 1;
           reconnectTimeoutRef.current = setTimeout(() => {
-            connect();
+            connectRef.current?.();
           }, timeout);
         }
       };
@@ -153,6 +154,7 @@ export function useWebSocket() {
   }, [isAuthenticated, user, queryClient]);
 
   useEffect(() => {
+    connectRef.current = connect;
     connect();
 
     // Heartbeat ping interval every 25 seconds

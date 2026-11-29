@@ -1,22 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import {
-  ShieldAlert,
   ShieldCheck,
-  Search,
-  Filter,
-  Calendar,
-  Clock,
   Eye,
   User,
   Activity,
-  Layers,
-  Sparkles,
   Lock,
   Globe,
   X,
-  Loader2,
   RefreshCw,
 } from 'lucide-react';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
@@ -52,7 +44,7 @@ export default function AuditLogsPage() {
         if (actionFilter !== 'all') params.append('action', actionFilter);
         const res = await api.get(`/audit-logs?${params.toString()}`);
         return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -288,7 +280,7 @@ export default function AuditLogsPage() {
       {/* Payload Inspection Modal */}
       {selectedLog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900">
+          <div className="modal-surface rounded-2xl w-full max-w-lg p-6 relative">
             <button
               onClick={() => setSelectedLog(null)}
               className="btn-icon-sm absolute top-4 right-4"
@@ -296,7 +288,7 @@ export default function AuditLogsPage() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
+            <div className="flex items-center gap-2 pb-3 border-b border-border">
               <span
                 className={`px-2.5 py-1 rounded-full text-xs font-bold font-mono border ${getActionColor(
                   selectedLog.action
@@ -304,28 +296,28 @@ export default function AuditLogsPage() {
               >
                 {selectedLog.action}
               </span>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 Log ID: #{selectedLog.id}
               </span>
             </div>
 
             <div className="space-y-3 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="modal-well grid grid-cols-2 gap-2 p-3 rounded-xl">
                 <div>
-                  <span className="text-slate-500 block text-[10px]">Actor</span>
-                  <span className="font-semibold text-slate-900">{selectedLog.actorName}</span>
+                  <span className="text-muted-foreground block text-[10px]">Actor</span>
+                  <span className="font-semibold text-foreground">{selectedLog.actorName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-[10px]">Client IP</span>
-                  <span className="font-mono text-slate-900">{selectedLog.ipAddress}</span>
+                  <span className="text-muted-foreground block text-[10px]">Client IP</span>
+                  <span className="font-mono text-foreground">{selectedLog.ipAddress}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-[10px]">Resource</span>
-                  <span className="font-mono text-slate-900">{selectedLog.entityName}</span>
+                  <span className="text-muted-foreground block text-[10px]">Resource</span>
+                  <span className="font-mono text-foreground">{selectedLog.entityName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-[10px]">Logged At</span>
-                  <span className="font-mono text-slate-900">
+                  <span className="text-muted-foreground block text-[10px]">Logged At</span>
+                  <span className="font-mono text-foreground">
                     {new Date(selectedLog.createdAt).toLocaleString()}
                   </span>
                 </div>
@@ -333,10 +325,10 @@ export default function AuditLogsPage() {
 
               {selectedLog.oldValues && (
                 <div>
-                  <span className="font-bold text-[11px] text-rose-700 block mb-1">
+                  <span className="font-bold text-[11px] text-rose-600 dark:text-rose-400 block mb-1">
                     Previous State (old_values):
                   </span>
-                  <pre className="p-3 rounded-xl bg-slate-100 border border-slate-200 font-mono text-[11px] overflow-x-auto text-slate-800">
+                  <pre className="modal-well p-3 rounded-xl font-mono text-[11px] overflow-x-auto text-foreground">
                     {JSON.stringify(selectedLog.oldValues, null, 2)}
                   </pre>
                 </div>
@@ -344,17 +336,17 @@ export default function AuditLogsPage() {
 
               {selectedLog.newValues && (
                 <div>
-                  <span className="font-bold text-[11px] text-emerald-700 block mb-1">
+                  <span className="font-bold text-[11px] text-emerald-600 dark:text-emerald-400 block mb-1">
                     Mutated State (new_values):
                   </span>
-                  <pre className="p-3 rounded-xl bg-slate-100 border border-slate-200 font-mono text-[11px] overflow-x-auto text-slate-800">
+                  <pre className="modal-well p-3 rounded-xl font-mono text-[11px] overflow-x-auto text-foreground">
                     {JSON.stringify(selectedLog.newValues, null, 2)}
                   </pre>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-slate-200 mt-4">
+            <div className="modal-footer flex justify-end pt-4 mt-4">
               <button
                 onClick={() => setSelectedLog(null)}
                 className="btn-secondary btn-sm"

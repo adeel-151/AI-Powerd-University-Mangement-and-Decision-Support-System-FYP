@@ -3,6 +3,7 @@ const ComplaintsController = require('./complaints.controller');
 const {
   createComplaintSchema,
   updateComplaintStatusSchema,
+  complaintFeedbackSchema,
   queryComplaintSchema,
 } = require('./complaints.validation');
 const authenticate = require('../../middleware/authenticate');
@@ -42,12 +43,20 @@ router.post(
   ComplaintsController.createComplaint
 );
 
-// Update grievance status and resolution (Admins)
+// Update grievance status, category/priority override, and resolution (Admins)
 router.patch(
   '/:id/status',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
   validateRequest(updateComplaintStatusSchema),
   ComplaintsController.updateStatus
+);
+
+// Submit post-resolution feedback rating & comments (Submitter student or Super Admin)
+router.post(
+  '/:id/feedback',
+  authorizeRole(ROLES.STUDENT, ROLES.SUPER_ADMIN),
+  validateRequest(complaintFeedbackSchema),
+  ComplaintsController.submitFeedback
 );
 
 module.exports = router;

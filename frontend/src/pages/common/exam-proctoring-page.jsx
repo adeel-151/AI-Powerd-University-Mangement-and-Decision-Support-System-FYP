@@ -1,9 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '../../lib/api';
 import { toast } from 'sonner';
-import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
 import { printElementById } from '../../lib/print-document';
 import {
@@ -17,11 +13,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
 } from 'recharts';
 import {
@@ -29,12 +20,8 @@ import {
   ShieldCheck,
   AlertTriangle,
   Camera,
-  Video,
-  Eye,
   Users,
-  Clock,
   Search,
-  Filter,
   Sparkles,
   RefreshCw,
   CheckCircle2,
@@ -48,7 +35,6 @@ import {
   Activity,
   ArrowRight,
   Send,
-  Zap,
 } from 'lucide-react';
 
 const MOCK_EXAM_SESSIONS = [
@@ -229,17 +215,13 @@ const INITIAL_CANDIDATES = [
 ];
 
 export default function ExamProctoringPage() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const { user } = useAuthStore();
-
   const [selectedExamId, setSelectedExamId] = useState(101);
   const [candidates, setCandidates] = useState(INITIAL_CANDIDATES);
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'critical' | 'warning' | 'clean'
   const [searchQuery, setSearchQuery] = useState('');
   const [inspectCandidate, setInspectCandidate] = useState(null);
   const [warningMessage, setWarningMessage] = useState('');
-  const [isWarningSent, setIsWarningSent] = useState(false);
+  const [, setIsWarningSent] = useState(false);
 
   // Live Countdown simulation (e.g. 44m remaining)
   const [secondsRemaining, setSecondsRemaining] = useState(2654);
@@ -777,7 +759,6 @@ export default function ExamProctoringPage() {
           {filteredCandidates.map((candidate) => {
             const isCritical = candidate.status === 'critical';
             const isWarning = candidate.status === 'warning';
-            const isClean = candidate.status === 'clean';
 
             return (
               <div

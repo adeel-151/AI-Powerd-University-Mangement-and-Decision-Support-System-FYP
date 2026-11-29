@@ -1,0 +1,62 @@
+[
+  {
+    "doc": "University Academic Regulations Handbook (Section 4.2)",
+    "section": "Attendance Requirements & Examination Eligibility",
+    "content": "According to statutory HEC academic rules, a minimum of 75% attendance in both lectures and practical labs is strictly mandatory to qualify for final examinations. Students with attendance between 65% and 74% require formal Dean approval with certified medical justification. Below 65%, students are strictly barred from sitting in final examinations and must repeat the course during summer or subsequent semesters.",
+    "roles": ["student", "teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Examination & Grading Policy Manual (Section 5.1)",
+    "section": "Academic Standing, Grading Scale & Academic Probation",
+    "content": "UniSmart University evaluates academic performance on a 4.00 Cumulative Grade Point Average (CGPA) scale. An undergraduate student must maintain a minimum CGPA of 2.00 (2.50 for Graduate programs). Students falling below 2.00 are placed on Academic Probation 1. Failure to raise CGPA above 2.00 after two consecutive probations leads to academic dismissal or mandatory program transfer. Passing baseline is Grade D (50% marks, 1.00 GP).",
+    "roles": ["student", "teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Examination & Grading Policy Manual (Section 5.4)",
+    "section": "Dean's Honor List & Merit Criteria",
+    "content": "Undergraduate students achieving a semester GPA of 3.50 or higher with a minimum registration of 15 credit hours, and having no grade below 'B' and no incomplete or failed courses during that semester, are awarded a place on the Dean's Honor List. Placements are officially published on student transcripts and university portals.",
+    "roles": ["student", "teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Treasurer & Finance Directorate Circular (Section 2.1)",
+    "section": "Fee Payment Deadlines, Installment Schemes & Financial Holds",
+    "content": "University semester fee challans are downloadable directly from the Student Fee Portal. Payments can be submitted at any 1Link enabled branch or through mobile online banking. A grace period of 10 calendar days is provided from the date of semester commencement, after which a late fine of PKR 200/day applies. If dues remain unpaid prior to midterm examinations, an automated Financial Hold is placed on the student profile, barring admit card printing.",
+    "roles": ["student", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Institutional Ombudsman & Grievance Redressal SOP (Section 3.2)",
+    "section": "Student Rights, Harassment Redressal & Resolution SLAs",
+    "content": "Students may submit formal complaints via the Student Grievance Portal. Harassment and safety complaints are categorized as Urgent Priority with mandatory inquiry committee constitution within 48 hours. General academic and facility grievances have an SLA of 5 working days. Academic grading appeals must be filed within 7 working days of official grade notification accompanied by the requisite rechecking voucher.",
+    "roles": ["student", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Registrar Office Course Registration Guidelines (Section 1.3)",
+    "section": "Add/Drop Window, Course Overload & Prerequisite Policy",
+    "content": "Undergraduate students in regular academic standing may enroll for 15 to 18 credit hours per semester. Students with CGPA 3.50 or higher may request an academic overload up to 21 credit hours with formal HOD approval. The official Add/Drop period concludes at the end of the second academic week. Course prerequisites must be successfully cleared with at least a 'D' grade prior to enrolling in subsequent advanced courses.",
+    "roles": ["student", "teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Examination Directorate Digital Code (Section 7.1)",
+    "section": "Online Examination Anti-Cheat & Real-Time Proctoring Rules",
+    "content": "All browser-based quizzes and examinations are subject to automated anti-cheat proctoring. The system actively monitors tab switches, window blur events, and copy-paste attempts. Students receive formal warning banners for the first 3 infractions. On the 4th infraction, the examination attempt is automatically terminated and locked out. Only the course instructor or department administrator holds the forensic authority to review violation logs and pardon strikes.",
+    "roles": ["student", "teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Academic Scheduling Directorate Policy (Section 6.2)",
+    "section": "Timetable Generation, Room Allocation & Conflict Resolution",
+    "content": "Timetable slots are scheduled between 08:30 and 17:30 Monday through Friday. A valid timetable entry must be free of hard collisions across room occupancy, faculty availability, and enrolled section slots. When room conflicts occur, lab requirements take spatial precedence over general lecture halls. Department administrators can invoke the automated constraint optimization engine to generate conflict-free schedules.",
+    "roles": ["teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Assessment & Curriculum Standards (Section 8.3)",
+    "section": "Bloom's Revised Taxonomy Question Bank Guidelines",
+    "content": "Continuous assessments and quizzes must be balanced across cognitive domains: Remember (knowledge recall), Understand (comprehension), Apply (calculation/execution), Analyze (deconstruction/comparison), Evaluate (critique), and Create (synthesis/design). Instructors must review and approve all AI-drafted question bank items before inclusion in student evaluations.",
+    "roles": ["teacher", "department_admin", "super_admin"]
+  },
+  {
+    "doc": "Student Affairs Directorate Handbook (Section 9.1)",
+    "section": "Early Warning Decision Support & Academic Counseling",
+    "content": "UniSmart AI decision support calculates composite dropout risk based on attendance rate (weight 0.40), continuous assessment average (weight 0.35), CGPA standing (weight 0.15), and failed course backlog (weight 0.10). Risk scores above 0.70 trigger formal early-warning counseling notices. All algorithmic risk scores are advisory statistical estimates and require human faculty review prior to academic intervention.",
+    "roles": ["teacher", "department_admin", "super_admin"]
+  }
+]

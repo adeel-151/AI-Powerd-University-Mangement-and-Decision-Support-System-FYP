@@ -622,10 +622,83 @@
   border: 1px solid #ebd9a3;
 }
 
-.dark .badge-honor {
+  .dark .badge-honor {
   background-color: rgba(197, 155, 39, 0.12);
   color: #e6c25a;
   border-color: rgba(197, 155, 39, 0.28);
+}
+
+@layer components {
+  /* Theme-Aware Solid Modals & Interactive Dialog Surfaces */
+  .modal-surface {
+    background-color: hsl(var(--card));
+    color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 24px 60px -12px rgba(2, 6, 14, 0.35);
+  }
+
+  .dark .modal-surface {
+    box-shadow: 0 24px 64px -10px rgba(0, 0, 0, 0.78), 0 0 0 1px hsl(var(--border));
+  }
+
+  .modal-header {
+    background-color: hsl(var(--card));
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .modal-footer {
+    background-color: hsl(var(--card));
+    border-top: 1px solid hsl(var(--border));
+  }
+
+  .modal-well {
+    background-color: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
+    color: hsl(var(--foreground));
+  }
+
+  /* Standardized Executive Inputs, Selects & Textareas */
+  .input-pro {
+    width: 100%;
+    min-height: 2.375rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.75rem;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--input));
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  }
+
+  .input-pro::placeholder {
+    color: hsl(var(--muted-foreground) / 0.75);
+  }
+
+  .input-pro:hover:not(:disabled) {
+    border-color: hsl(var(--primary) / 0.45);
+  }
+
+  .input-pro:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.16);
+  }
+
+  .input-pro:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  select.input-pro {
+    cursor: pointer;
+  }
+
+  textarea.input-pro {
+    min-height: 5rem;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
 }
 
 /* Executive Heading Gradients */

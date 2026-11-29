@@ -239,7 +239,8 @@ class AttendanceRepository {
     return results;
   }
 
-  static async getSectionAttendanceSummary(sectionId) {
+  static async getSectionAttendanceSummary(sectionId, thresholdPercentage = 75.0) {
+    const threshold = Number(thresholdPercentage) || 75.0;
     const sql = `
       SELECT 
         st.id AS "studentId",
@@ -265,7 +266,7 @@ class AttendanceRepository {
               (COUNT(rec.id) FILTER (WHERE rec.status IN ('present', 'late', 'excused'))::numeric / 
                NULLIF(COUNT(att.id), 0)) * 100, 
               0
-            ) < 75.0
+            ) < $2
           ) THEN true 
           ELSE false 
         END AS "isLowAttendanceWarning"
@@ -280,11 +281,15 @@ class AttendanceRepository {
       GROUP BY st.id, u.id
       ORDER BY st.roll_number ASC
     `;
-    const result = await query(sql, [sectionId]);
+    const result = await query(sql, [sectionId, threshold]);
     return result.rows;
   }
 
-  static async getStudentAttendanceSummary(studentId, sessionId) {
+  static async getStudentAttendanceSummary(studentId, sessionId, thresholdPercentage = 75.0) {
+    const threshold = Number(thresholdPercentage) || 75.0;
+    const params = [studentId, threshold];
+    let paramIndex = 3;
+
     let sql = `
       SELECT 
         c.id AS "courseId",
@@ -311,7 +316,7 @@ class AttendanceRepository {
               (COUNT(rec.id) FILTER (WHERE rec.status IN ('present', 'late', 'excused'))::numeric / 
                NULLIF(COUNT(att.id), 0)) * 100, 
               0
-            ) < 75.0
+            ) < $2
           ) THEN true 
           ELSE false 
         END AS "isLowAttendanceWarning"
@@ -322,8 +327,6 @@ class AttendanceRepository {
       LEFT JOIN attendance_records rec ON rec.session_id = att.id AND rec.student_id = e.student_id
       WHERE e.student_id = $1 AND e.status = 'enrolled'
     `;
-    const params = [studentId];
-    let paramIndex = 2;
 
     if (sessionId) {
       sql += ` AND sec.session_id = $${paramIndex++}`;

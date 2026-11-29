@@ -6,12 +6,10 @@ import {
   GraduationCap,
   Search,
   RefreshCw,
-  Award,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
   CheckCircle2,
-  Calendar,
   Sparkles,
 } from 'lucide-react';
 
@@ -87,11 +85,11 @@ export default function DeptStudentsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white dark:bg-card border border-border rounded-2xl p-6 sm:p-8 shadow-xs">
+      <div className="bento-card p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 Department Cohorts
               </span>
               <span className="text-xs text-muted-foreground font-mono">{deptName}</span>
@@ -126,7 +124,7 @@ export default function DeptStudentsPage() {
                 placeholder="Search by roll number, name, or email..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="input-pro pl-10 pr-4 text-xs"
               />
             </div>
             <button
@@ -144,7 +142,7 @@ export default function DeptStudentsPage() {
                 setSemesterFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              className="input-pro w-auto text-xs cursor-pointer"
             >
               <option value="">All Semesters</option>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
@@ -160,7 +158,7 @@ export default function DeptStudentsPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-xs rounded-xl border border-border bg-white dark:bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              className="input-pro w-auto text-xs cursor-pointer"
             >
               <option value="">All Statuses</option>
               <option value="active">Active</option>
@@ -188,7 +186,7 @@ export default function DeptStudentsPage() {
       </div>
 
       {/* Students Table */}
-      <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+      <div className="bento-card p-0 shadow-xs overflow-hidden">
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3">
             <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -278,7 +276,7 @@ export default function DeptStudentsPage() {
 
         {/* Pagination Footer */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-border bg-white dark:bg-card">
+          <div className="flex items-center justify-between px-6 py-4 border-t border-border bg-card">
             <span className="text-xs text-muted-foreground">
               Page <span className="font-semibold text-foreground">{page}</span> of{' '}
               <span className="font-semibold text-foreground">{totalPages}</span> ({totalStudents} students)

@@ -1,5 +1,6 @@
 const ProfileRepository = require('./profile.repository');
 const AuthRepository = require('../auth/auth.repository');
+const { hashOpaqueToken } = require('../auth/auth.service');
 const AuditService = require('../../services/audit.service');
 const { comparePassword, hashPassword } = require('../../utils/password');
 const { NotFoundError, BadRequestError, ForbiddenError } = require('../../errors/app-error');
@@ -38,28 +39,39 @@ class ProfileService {
       userId: isAdmin ? null : userId,
     });
 
-    // Detect client session details
+    // Query real tracked refresh sessions from user_sessions table
     const currentIp = req ? (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1') : '127.0.0.1';
     const currentUa = req ? (req.headers['user-agent'] || 'Modern Web Browser') : 'Chrome Desktop';
+    const storedSessions = await AuthRepository.listActiveSessionsForUser(userId, 10);
 
-    const activeSessions = [
-      {
-        id: 'sess-current',
-        ipAddress: currentIp,
-        device: currentUa.includes('Windows') ? 'Windows Desktop (Active Now)' : 'Desktop Browser',
-        browser: currentUa.includes('Chrome') ? 'Google Chrome' : 'Modern Browser',
-        isCurrent: true,
-        lastActive: 'Just now',
-      },
-      {
-        id: 'sess-device-mobile',
-        ipAddress: '192.168.10.45',
-        device: 'Apple iPhone 14 Pro (Mobile Safari)',
-        browser: 'Mobile Safari',
-        isCurrent: false,
-        lastActive: '2 hours ago',
-      },
-    ];
+    const activeSessions = storedSessions.length > 0
+      ? storedSessions.map((sess, idx) => {
+          const ua = sess.userAgent || '';
+          let browser = 'Modern Browser';
+          if (ua.includes('Edg')) browser = 'Microsoft Edge';
+          else if (ua.includes('Chrome')) browser = 'Google Chrome';
+          else if (ua.includes('Firefox')) browser = 'Mozilla Firefox';
+          else if (ua.includes('Safari')) browser = 'Safari';
+
+          return {
+            id: sess.id,
+            ipAddress: sess.ipAddress || currentIp,
+            device: sess.device || (ua.includes('Windows') ? 'Windows Desktop' : 'Web Client'),
+            browser,
+            isCurrent: idx === 0,
+            lastActive: sess.lastActive,
+          };
+        })
+      : [
+          {
+            id: 'sess-current',
+            ipAddress: currentIp,
+            device: currentUa.includes('Windows') ? 'Windows Desktop (Active Now)' : 'Desktop Browser',
+            browser: currentUa.includes('Chrome') ? 'Google Chrome' : 'Modern Browser',
+            isCurrent: true,
+            lastActive: 'Just now',
+          },
+        ];
 
     return {
       user: {
@@ -256,16 +268,26 @@ class ProfileService {
   /**
    * Revoke all other active sessions
    */
-  static async revokeOtherSessions({ userId, req }) {
+  static async revokeOtherSessions({ userId, currentRefreshToken = null, req }) {
+    const exceptTokenHash = currentRefreshToken ? hashOpaqueToken(currentRefreshToken) : null;
+    const revokedCount = await AuthRepository.revokeAllSessionsForUser(userId, exceptTokenHash);
+
     await AuditService.log({
       actorId: userId,
       action: 'SESSIONS_REVOKED',
       entityName: 'users',
       entityId: userId,
+      newValues: { revokedCount },
       req,
     });
 
-    return { message: 'All other device sessions have been revoked successfully.' };
+    return {
+      revokedCount,
+      message:
+        revokedCount > 0
+          ? `${revokedCount} other device session(s) have been revoked successfully.`
+          : 'All other active device sessions are already closed.',
+    };
   }
 
   /**

@@ -1,4 +1,6 @@
 const express = require('express');
+const path = require('path');
+const fs = require('fs');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -18,12 +20,22 @@ const { metricsCollector } = require('./middleware/metrics.middleware');
 const app = express();
 
 // Security middleware
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(hpp());
 
 // CORS configuration
+const defaultOrigins = ['http://localhost:5173', 'http://localhost:5174'];
+const configuredOrigins = process.env.FRONTEND_ORIGIN
+  ? process.env.FRONTEND_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  : defaultOrigins;
+
 app.use(cors({
-  origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    if (!origin || configuredOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: [
@@ -33,18 +45,47 @@ app.use(cors({
     'Idempotency-Key',
     'X-Idempotency-Key',
   ],
+  exposedHeaders: ['X-Request-ID'],
 }));
 
-// Rate limiting
+// Global API rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
+  max: process.env.NODE_ENV === 'test' ? 2000 : 600,
+  standardHeaders: true,
+  legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many requests, please try again later.',
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many requests, please try again later.',
+    },
   },
 });
 app.use('/api/', limiter);
+
+// Dedicated stricter rate limiter for AI generation / copilot endpoints
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 80,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'AI_RATE_LIMITED',
+      message: 'Too many AI requests, please wait a moment and try again.',
+    },
+  },
+});
+app.use('/api/v1/ai', aiLimiter);
+
+// Serve uploaded complaint evidence and documents safely
+const uploadsDir = path.resolve(process.cwd(), 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use('/uploads', express.static(uploadsDir));
 
 // Request parsing
 app.use(express.json({ limit: '10mb' }));

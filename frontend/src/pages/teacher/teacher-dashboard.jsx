@@ -34,30 +34,23 @@ import {
   MapPin,
   ClipboardCheck,
   CheckCircle2,
-  XCircle,
-  AlertCircle,
   AlertTriangle,
   Sparkles,
-  FileText,
   Users,
   Award,
   ArrowRight,
-  ArrowUpRight,
   Loader2,
   RefreshCw,
   BookOpen,
   Layers,
   Check,
   X,
-  ExternalLink,
   BarChart3,
   PieChart as PieChartIcon,
   TrendingUp,
   Zap,
   Target,
   BrainCircuit,
-  FileQuestion,
-  HelpCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -77,8 +70,8 @@ export default function TeacherDashboard() {
 
   // Selected section for fast roll call
   const [selectedSectionId, setSelectedSectionId] = useState('');
-  const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0]);
-  const [slotNumber, setSlotNumber] = useState(1);
+  const [sessionDate] = useState(new Date().toISOString().split('T')[0]);
+  const [slotNumber] = useState(1);
   const [topicCovered, setTopicCovered] = useState('');
   const [attendanceState, setAttendanceState] = useState({});
 
@@ -96,7 +89,6 @@ export default function TeacherDashboard() {
   // 1. Fetch Teacher Profile
   const {
     data: teacherProfile,
-    isLoading: isLoadingTeacher,
     refetch: refetchTeacher,
   } = useQuery({
     queryKey: ['teacher-me-cockpit'],
@@ -120,7 +112,6 @@ export default function TeacherDashboard() {
   // 2. Fetch Teacher's Assigned Sections
   const {
     data: sectionsData = [],
-    isLoading: isLoadingSections,
     refetch: refetchSections,
   } = useQuery({
     queryKey: ['teacher-sections-cockpit', teacherId],
@@ -132,7 +123,7 @@ export default function TeacherDashboard() {
     enabled: Boolean(teacherId),
   });
 
-  const sections = Array.isArray(sectionsData) ? sectionsData : [];
+  const sections = useMemo(() => (Array.isArray(sectionsData) ? sectionsData : []), [sectionsData]);
 
   // Automatically select the first assigned section if none selected
   useEffect(() => {
@@ -152,7 +143,6 @@ export default function TeacherDashboard() {
   // 3. Fetch Master Timetable Slots for Teacher
   const {
     data: timetableSlotsData = [],
-    isLoading: isLoadingTimetable,
     refetch: refetchTimetable,
   } = useQuery({
     queryKey: ['teacher-timetable-cockpit', teacherId],
@@ -164,7 +154,7 @@ export default function TeacherDashboard() {
     enabled: Boolean(teacherId),
   });
 
-  const timetableSlots = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
+  const timetableSlots = useMemo(() => (Array.isArray(timetableSlotsData) ? timetableSlotsData : []), [timetableSlotsData]);
 
   // 4. Fetch Enrolled Students for Selected Section
   const {
@@ -182,7 +172,7 @@ export default function TeacherDashboard() {
     enabled: Boolean(selectedSectionId),
   });
 
-  const enrollments = Array.isArray(enrollmentsData) ? enrollmentsData : [];
+  const enrollments = useMemo(() => (Array.isArray(enrollmentsData) ? enrollmentsData : []), [enrollmentsData]);
 
   // Initialize attendance grid to 'present' whenever enrollments load
   useEffect(() => {
@@ -202,7 +192,6 @@ export default function TeacherDashboard() {
   // 5. Fetch Active Coursework / Assignments for this Teacher
   const {
     data: assignmentsData = [],
-    isLoading: isLoadingAssignments,
     refetch: refetchAssignments,
   } = useQuery({
     queryKey: ['teacher-assignments-cockpit', selectedSectionId, teacherId],
@@ -230,7 +219,10 @@ export default function TeacherDashboard() {
     enabled: Boolean(teacherId),
   });
 
-  const attendanceRisk = Array.isArray(attendanceRiskData) ? attendanceRiskData : [];
+  const attendanceRisk = useMemo(
+    () => (Array.isArray(attendanceRiskData) ? attendanceRiskData : []),
+    [attendanceRiskData]
+  );
 
   // Synchronize all teacher telemetry
   const handleSyncAll = () => {

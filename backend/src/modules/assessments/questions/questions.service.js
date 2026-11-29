@@ -67,8 +67,12 @@ class QuestionsService {
       }
     }
 
+    const resolvedApprovalStatus =
+      data.approvalStatus || (data.isAiGenerated ? 'pending_review' : 'approved');
+
     const created = await QuestionsRepository.create({
       ...data,
+      approvalStatus: resolvedApprovalStatus,
       creatorId,
     });
 
@@ -126,6 +130,17 @@ class QuestionsService {
     const existing = await QuestionsRepository.findById(id);
     if (!existing) {
       throw new NotFoundError(`Question with ID ${id} not found.`);
+    }
+
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.TEACHER) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN)
+    ) {
+      if (existing.creatorUserId && String(existing.creatorUserId) !== String(currentUser.id)) {
+        throw new AuthorizationError('Teachers can only review and approve their own draft questions.');
+      }
     }
 
     await QuestionsRepository.updateApprovalStatus(id, approvalStatus);

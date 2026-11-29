@@ -10,14 +10,7 @@ import {
   Copy,
   Check,
   Building2,
-  Download,
-  QrCode,
-  Sparkles,
-  FileText,
-  Calendar,
-  CreditCard,
   Loader2,
-  CheckCircle2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
@@ -197,26 +190,26 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       {/* Modal Dialog Container */}
       <div
-        className="bg-white border border-slate-200 rounded-3xl w-full max-w-6xl shadow-2xl relative my-auto flex flex-col max-h-[95vh] overflow-hidden text-slate-900"
+        className="modal-surface rounded-3xl w-full max-w-6xl relative my-auto flex flex-col max-h-[95vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Modal Top Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        <div className="modal-header p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-teal-500/10 text-teal-600 border border-teal-500/20 shadow-xs">
+            <div className="p-2.5 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 shadow-xs">
               <Landmark className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-slate-900 tracking-tight">
+                <h3 className="font-extrabold text-lg text-foreground tracking-tight">
                   Official 3-Copy Bank Fee Challan
                 </h3>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Real-Time Verified Voucher
                 </span>
               </div>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {sessionTitle} • Directorate of Finance & Accounts • Printable A4 Bank Instrument
               </p>
             </div>
@@ -242,13 +235,13 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
         </div>
 
         {/* 2. Controls & Fast Telemetry Banner */}
-        <div className="px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+        <div className="px-4 sm:px-6 py-2.5 bg-secondary/40 border-b border-border flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
           {/* View Mode Tabs */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-200/80 border border-slate-200 gap-0.5">
+          <div className="flex items-center p-1 rounded-xl bg-muted border border-border gap-0.5">
             <button
               onClick={() => setActiveTab('all')}
               className={`btn-tab ${
-                activeTab === 'all' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                activeTab === 'all' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               3-Copy Side-by-Side
@@ -256,7 +249,7 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
             <button
               onClick={() => setActiveTab('bank')}
               className={`btn-tab ${
-                activeTab === 'bank' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                activeTab === 'bank' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Bank Copy
@@ -264,7 +257,7 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
             <button
               onClick={() => setActiveTab('institute')}
               className={`btn-tab ${
-                activeTab === 'institute' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                activeTab === 'institute' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Institute Copy
@@ -272,7 +265,7 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
             <button
               onClick={() => setActiveTab('student')}
               className={`btn-tab ${
-                activeTab === 'student' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                activeTab === 'student' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Student Copy
@@ -282,12 +275,12 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
           {/* Quick Real-Time Telemetry Badges */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {/* Challan No Badge */}
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-700">
-              <span className="text-slate-500 text-[11px]">Challan:</span>
-              <strong className="text-slate-900 font-mono font-bold">{challanNo}</strong>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-card border border-border text-muted-foreground">
+              <span className="text-[11px]">Challan:</span>
+              <strong className="text-foreground font-mono font-bold">{challanNo}</strong>
               <button
                 onClick={handleCopyChallan}
-                className="hover:text-blue-600 transition-colors cursor-pointer ml-0.5"
+                className="hover:text-primary transition-colors cursor-pointer ml-0.5"
                 title="Copy Challan #"
               >
                 {hasCopiedChallan ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -295,12 +288,12 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
             </div>
 
             {/* 1Bill Consumer ID Badge */}
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-800">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
               <span className="text-[11px] font-semibold">1Bill ID:</span>
               <strong className="font-mono font-black">{consumerId}</strong>
               <button
                 onClick={handleCopyConsumerId}
-                className="hover:text-blue-950 transition-colors cursor-pointer ml-0.5"
+                className="hover:text-foreground transition-colors cursor-pointer ml-0.5"
                 title="Copy 1Bill Consumer ID"
               >
                 {hasCopiedConsumer ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -308,20 +301,20 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
             </div>
 
             {/* Due Date Badge */}
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-bold">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>Due: {dueDate}</span>
             </div>
 
             {/* Payable Amount Badge */}
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-black font-mono">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black font-mono">
               <span>PKR {payableAmount.toLocaleString()}</span>
             </div>
           </div>
         </div>
 
         {/* 3. Document Paper Canvas (Screen View) */}
-        <div className="p-4 sm:p-6 bg-slate-100 overflow-y-auto">
+        <div className="p-4 sm:p-6 bg-secondary/40 overflow-y-auto">
           {isLoading ? (
             <div className="p-16 flex flex-col items-center justify-center space-y-3">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -472,18 +465,18 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
           )}
 
           {/* Institutional Payment Guidance Notice */}
-          <div className="mt-5 p-4 rounded-2xl bg-white border border-slate-300 text-xs text-slate-700 flex items-start gap-3 shadow-sm no-print">
-            <Building2 className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+          <div className="mt-5 p-4 rounded-2xl bg-card border border-border text-xs text-muted-foreground flex items-start gap-3 shadow-sm no-print">
+            <Building2 className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <div className="space-y-1 leading-relaxed text-[11px]">
-              <strong className="text-slate-900 font-extrabold">Official Banking &amp; 1Bill Payment Instructions:</strong>
+              <strong className="text-foreground font-extrabold">Official Banking &amp; 1Bill Payment Instructions:</strong>
               <div>
-                Fee can be paid online via <strong>1Bill Topup / Invoice</strong> using Consumer Number{' '}
-                <span className="font-mono font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                Fee can be paid online via <strong className="text-foreground">1Bill Topup / Invoice</strong> using Consumer Number{' '}
+                <span className="font-mono font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
                   {consumerId}
                 </span>{' '}
                 on JazzCash, EasyPaisa, Nayapay, SadaPay, or any online Pakistani Banking App (HBL, ABL, Meezan, UBL, Alfalah).
                 Alternatively, print this 3-copy voucher and deposit cash over-the-counter at any branch of HBL, Allied Bank, or Meezan Bank.
-                A statutory late surcharge of PKR 200/day applies automatically after <strong>{dueDate}</strong>.
+                A statutory late surcharge of PKR 200/day applies automatically after <strong className="text-foreground">{dueDate}</strong>.
               </div>
             </div>
           </div>

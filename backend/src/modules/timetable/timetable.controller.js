@@ -42,6 +42,11 @@ class TimetableController {
     const result = await TimetableService.autoGenerateTimetable(req.body, req.user, req);
     return ApiResponse.success(res, result, 'Timetable auto-generation executed successfully');
   });
+
+  static approveTimetable = asyncHandler(async (req, res) => {
+    const result = await TimetableService.approveTimetable(req.body, req.user, req);
+    return ApiResponse.success(res, result, 'Timetable draft slots approval processed successfully');
+  });
 }
 
 module.exports = TimetableController;

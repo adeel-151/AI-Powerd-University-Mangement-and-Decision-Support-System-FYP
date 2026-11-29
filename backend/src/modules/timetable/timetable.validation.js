@@ -23,6 +23,7 @@ const createSlotSchema = Joi.object({
     'any.required': 'End time is required',
     'string.pattern.base': 'End time must be in HH:MM or HH:MM:SS format (24-hour)',
   }),
+  approvalStatus: Joi.string().valid('draft', 'approved').default('approved'),
 });
 
 const updateSlotSchema = Joi.object({
@@ -30,6 +31,7 @@ const updateSlotSchema = Joi.object({
   dayOfWeek: Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'),
   startTime: Joi.string().pattern(timeRegex),
   endTime: Joi.string().pattern(timeRegex),
+  approvalStatus: Joi.string().valid('draft', 'approved', 'rejected'),
 }).min(1);
 
 const queryTimetableSchema = Joi.object({
@@ -40,6 +42,7 @@ const queryTimetableSchema = Joi.object({
   dayOfWeek: Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'),
   departmentId: Joi.number().integer().positive(),
   sessionId: Joi.number().integer().positive(),
+  approvalStatus: Joi.string().valid('draft', 'approved', 'rejected'),
 });
 
 const queryWeeklyScheduleSchema = Joi.object({
@@ -66,11 +69,18 @@ const checkCollisionSchema = Joi.object({
 const autoGenerateTimetableSchema = Joi.object({
   departmentId: Joi.number().integer().positive().optional().allow(null),
   sessionId: Joi.number().integer().positive().optional().allow(null),
-  mode: Joi.string().valid('dry-run', 'commit').default('commit'),
+  mode: Joi.string().valid('dry-run', 'draft', 'commit').default('draft'),
   days: Joi.array().items(
     Joi.string().valid('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
   ).optional(),
   maxSections: Joi.number().integer().min(1).max(100).default(20),
+});
+
+const approveTimetableSchema = Joi.object({
+  slotIds: Joi.array().items(Joi.number().integer().positive()).min(1).optional(),
+  departmentId: Joi.number().integer().positive().optional().allow(null),
+  sessionId: Joi.number().integer().positive().optional().allow(null),
+  approvalStatus: Joi.string().valid('approved', 'rejected').default('approved'),
 });
 
 module.exports = {
@@ -80,5 +90,6 @@ module.exports = {
   queryWeeklyScheduleSchema,
   checkCollisionSchema,
   autoGenerateTimetableSchema,
+  approveTimetableSchema,
 };
 

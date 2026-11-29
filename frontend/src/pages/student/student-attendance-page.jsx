@@ -9,19 +9,10 @@ import {
   ClipboardCheck,
   CheckCircle2,
   AlertTriangle,
-  Clock,
-  BookOpen,
   Calendar,
   ShieldCheck,
-  TrendingUp,
   MapPin,
-  ChevronRight,
-  Loader2,
   ArrowRight,
-  Check,
-  X,
-  AlertCircle,
-  Filter,
   Sparkles,
 } from 'lucide-react';
 
@@ -38,7 +29,7 @@ export default function StudentAttendancePage() {
       try {
         const res = await api.get('/students/me');
         return res?.data ?? res ?? {};
-      } catch (err) {
+      } catch {
         return {
           id: user?.studentId || user?.id || 1,
           rollNumber: user?.rollNumber || 'BSCS-F22-001',
@@ -57,7 +48,7 @@ export default function StudentAttendancePage() {
       try {
         const res = await api.get(`/attendance/students/${studentId}/summary`);
         return res?.data ?? res ?? {};
-      } catch (err) {
+      } catch {
         return { attendance: [] };
       }
     },
@@ -79,7 +70,7 @@ export default function StudentAttendancePage() {
           ? raw.slots
           : [];
         return list;
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -87,7 +78,7 @@ export default function StudentAttendancePage() {
   });
 
   // Process and normalize course attendance items
-  const rawList = attendanceData?.attendance || [];
+  const rawList = useMemo(() => attendanceData?.attendance || [], [attendanceData]);
   const attendanceList = useMemo(() => {
     return rawList.map((item) => {
       const totalLectures = Number(item.totalLectures ?? item.totalSessions ?? 0);

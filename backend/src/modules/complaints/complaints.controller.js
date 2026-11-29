@@ -23,6 +23,11 @@ class ComplaintsController {
     return ApiResponse.success(res, updated, 'Grievance ticket status updated successfully');
   });
 
+  static submitFeedback = asyncHandler(async (req, res) => {
+    const updated = await ComplaintsService.submitFeedback(req.params.id, req.body, req.user, req);
+    return ApiResponse.success(res, updated, 'Resolution feedback recorded successfully');
+  });
+
   static getSummaryStats = asyncHandler(async (req, res) => {
     const stats = await ComplaintsService.getSummaryStats(req.user);
     return ApiResponse.success(res, stats, 'Complaints overview metrics retrieved successfully');

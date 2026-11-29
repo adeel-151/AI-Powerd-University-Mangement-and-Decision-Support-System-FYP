@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
 import { printElementById } from '../../lib/print-document';
@@ -12,12 +12,9 @@ import {
   CreditCard,
   BookOpen,
   Award,
-  Calendar,
   Phone,
   Mail,
-  MapPin,
   IdCard,
-  Building2,
   AlertCircle,
   CheckCircle2,
   Plus,
@@ -25,15 +22,8 @@ import {
   Printer,
   ChevronDown,
   ChevronUp,
-  Clock,
-  Sparkles,
-  ShieldCheck,
-  FileText,
-  DollarSign,
   Tag,
-  Check,
   X,
-  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -88,7 +78,6 @@ export default function StudentDetailPage() {
     data: studentData,
     isLoading: isStudentLoading,
     isError: isStudentError,
-    refetch: refetchStudent,
   } = useQuery({
     queryKey: ['student-detail', id],
     queryFn: async () => {
@@ -101,8 +90,6 @@ export default function StudentDetailPage() {
   // 2. Query Academic Summary (courses & term results)
   const {
     data: academicSummary,
-    isLoading: isSummaryLoading,
-    refetch: refetchSummary,
   } = useQuery({
     queryKey: ['student-academic-summary', id],
     queryFn: async () => {
@@ -115,7 +102,6 @@ export default function StudentDetailPage() {
   // 3. Query Fee Management Records
   const {
     data: feesData,
-    isLoading: isFeesLoading,
     refetch: refetchFees,
   } = useQuery({
     queryKey: ['student-fees', id],
@@ -191,7 +177,7 @@ export default function StudentDetailPage() {
       const res = await api.put(`/students/${id}`, payload);
       return res.data;
     },
-    onSuccess: (updated) => {
+    onSuccess: () => {
       toast.success('Student records updated successfully!');
       setInitialData({ ...formData });
       queryClient.invalidateQueries(['student-detail', id]);
@@ -1371,22 +1357,22 @@ export default function StudentDetailPage() {
           onClick={() => setIsRecordPaymentOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-2xl w-full max-w-lg p-6 space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+            <div className="flex items-center justify-between border-b border-border pb-4">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <CreditCard className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Record Fee Payment</h3>
-                  <p className="text-xs text-slate-500">Collect tuition dues and reconcile invoice balance.</p>
+                  <h3 className="text-base font-extrabold text-foreground">Record Fee Payment</h3>
+                  <p className="text-xs text-muted-foreground">Collect tuition dues and reconcile invoice balance.</p>
                 </div>
               </div>
               <button
                 onClick={() => setIsRecordPaymentOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1394,7 +1380,7 @@ export default function StudentDetailPage() {
 
             <form onSubmit={handleRecordPaymentSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Select Target Fee Invoice *</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Select Target Fee Invoice *</label>
                 <select
                   value={paymentForm.invoiceId}
                   onChange={(e) => {
@@ -1407,7 +1393,7 @@ export default function StudentDetailPage() {
                     });
                   }}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                  className="input-pro text-xs font-semibold cursor-pointer"
                 >
                   <option value="">-- Choose Term Invoice --</option>
                   {invoices.map((inv) => (
@@ -1420,7 +1406,7 @@ export default function StudentDetailPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Payment Amount (PKR) *</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Payment Amount (PKR) *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1428,16 +1414,16 @@ export default function StudentDetailPage() {
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                    className="input-pro text-xs font-mono font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Payment Method *</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Payment Method *</label>
                   <select
                     value={paymentForm.paymentMethod}
                     onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                    className="input-pro text-xs font-semibold cursor-pointer"
                   >
                     <option value="bank_challan">Bank Challan (Habib / Askari / HBL)</option>
                     <option value="online_banking">1Link / Online Banking</option>
@@ -1450,39 +1436,39 @@ export default function StudentDetailPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Bank Receipt / Voucher #</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Bank Receipt / Voucher #</label>
                   <input
                     type="text"
                     placeholder="RCT-2026-0001"
                     value={paymentForm.receiptNumber}
                     onChange={(e) => setPaymentForm({ ...paymentForm, receiptNumber: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                    className="input-pro text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Payment Date</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Payment Date</label>
                   <input
                     type="date"
                     value={paymentForm.paymentDate}
                     onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                    className="input-pro text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Bank Transaction Reference</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Bank Transaction Reference</label>
                 <input
                   type="text"
                   placeholder="TXN-PK-98214210"
                   value={paymentForm.transactionReference}
                   onChange={(e) => setPaymentForm({ ...paymentForm, transactionReference: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                  className="input-pro text-xs font-mono"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsRecordPaymentOpen(false)}
@@ -1503,24 +1489,24 @@ export default function StudentDetailPage() {
         </div>
       )}
 
-      {/* Solid White Modal 2: Generate New Invoice */}
+      {/* Modal 2: Generate New Invoice */}
       {isCreateInvoiceOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => setIsCreateInvoiceOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-2xl w-full max-w-lg p-6 space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+            <div className="flex items-center justify-between border-b border-border pb-4">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200">
+                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                   <Receipt className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Generate New Term Challan</h3>
-                  <p className="text-xs text-slate-500">Issue official semester tuition fee voucher.</p>
+                  <h3 className="text-base font-extrabold text-foreground">Generate New Term Challan</h3>
+                  <p className="text-xs text-muted-foreground">Issue official semester tuition fee voucher.</p>
                 </div>
               </div>
               <button
@@ -1533,12 +1519,12 @@ export default function StudentDetailPage() {
 
             <form onSubmit={handleCreateInvoiceSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Academic Session / Term *</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Academic Session / Term *</label>
                 <select
                   value={invoiceForm.sessionId}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, sessionId: e.target.value })}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                  className="input-pro text-xs font-semibold cursor-pointer"
                 >
                   <option value="">-- Choose Academic Session --</option>
                   {sessions.map((s) => (
@@ -1551,7 +1537,7 @@ export default function StudentDetailPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Total Tuition Fee (PKR) *</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Total Tuition Fee (PKR) *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1559,37 +1545,37 @@ export default function StudentDetailPage() {
                     value={invoiceForm.totalAmount}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, totalAmount: e.target.value })}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                    className="input-pro text-xs font-mono font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Scholarship / Waiver (PKR)</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Scholarship / Waiver (PKR)</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
                     value={invoiceForm.scholarshipAmount}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, scholarshipAmount: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-purple-700 font-bold focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                    className="input-pro text-xs font-mono text-purple-600 dark:text-purple-400 font-bold"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Payment Due Date *</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Payment Due Date *</label>
                 <input
                   type="date"
                   value={invoiceForm.dueDate}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, dueDate: e.target.value })}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                  className="input-pro text-xs"
                 />
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between items-center font-bold">
-                <span className="text-slate-600">Net Payable Amount:</span>
-                <span className="text-slate-900 font-mono text-sm">
+              <div className="modal-well p-3 text-xs flex justify-between items-center font-bold">
+                <span className="text-muted-foreground">Net Payable Amount:</span>
+                <span className="text-foreground font-mono text-sm">
                   PKR{' '}
                   {Math.max(
                     0,
@@ -1598,7 +1584,7 @@ export default function StudentDetailPage() {
                 </span>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsCreateInvoiceOpen(false)}
@@ -1619,24 +1605,24 @@ export default function StudentDetailPage() {
         </div>
       )}
 
-      {/* Solid White Modal 3: Adjust Scholarship / Fee Waiver */}
+      {/* Modal 3: Adjust Scholarship / Fee Waiver */}
       {isApplyScholarshipOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => setIsApplyScholarshipOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-2xl w-full max-w-lg p-6 space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+            <div className="flex items-center justify-between border-b border-border pb-4">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+                <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                   <Tag className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Apply Scholarship / Discount</h3>
-                  <p className="text-xs text-slate-500">Deduct merit concession or financial aid from invoice.</p>
+                  <h3 className="text-base font-extrabold text-foreground">Apply Scholarship / Discount</h3>
+                  <p className="text-xs text-muted-foreground">Deduct merit concession or financial aid from invoice.</p>
                 </div>
               </div>
               <button
@@ -1649,7 +1635,7 @@ export default function StudentDetailPage() {
 
             <form onSubmit={handleApplyScholarshipSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Select Target Fee Invoice *</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Select Target Fee Invoice *</label>
                 <select
                   value={scholarshipForm.invoiceId}
                   onChange={(e) => {
@@ -1661,7 +1647,7 @@ export default function StudentDetailPage() {
                     });
                   }}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                  className="input-pro text-xs font-semibold cursor-pointer"
                 >
                   <option value="">-- Choose Term Invoice --</option>
                   {invoices.map((inv) => (
@@ -1673,7 +1659,7 @@ export default function StudentDetailPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Scholarship / Concession (PKR) *</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Scholarship / Concession (PKR) *</label>
                 <input
                   type="number"
                   step="0.01"
@@ -1681,14 +1667,14 @@ export default function StudentDetailPage() {
                   value={scholarshipForm.scholarshipAmount}
                   onChange={(e) => setScholarshipForm({ ...scholarshipForm, scholarshipAmount: e.target.value })}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-purple-700 focus:ring-2 focus:ring-[#10A6A6] focus:border-transparent outline-hidden bg-white"
+                  className="input-pro text-xs font-mono font-bold text-purple-600 dark:text-purple-400"
                 />
-                <p className="text-[10px] text-slate-500 mt-1">
+                <p className="text-[10px] text-muted-foreground mt-1">
                   The net payable and balance amounts will be automatically recalculated.
                 </p>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsApplyScholarshipOpen(false)}
@@ -1709,18 +1695,18 @@ export default function StudentDetailPage() {
         </div>
       )}
 
-      {/* Solid White Modal 4: Student ID Card Preview */}
+      {/* Modal 4: Student ID Card Preview */}
       {isIdCardModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => setIsIdCardModalOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 space-y-6 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-3xl w-full max-w-md p-6 space-y-6 relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
                 <IdCard className="w-4 h-4 text-primary" />
                 University Student Identity Card
               </h3>
@@ -1786,23 +1772,23 @@ export default function StudentDetailPage() {
         </div>
       )}
 
-      {/* Solid White Modal 5: HEC 3-Copy Fee Challan Slip */}
+      {/* Modal 5: HEC 3-Copy Fee Challan Slip */}
       {isChallanModalOpen && selectedInvoiceForModal && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => setIsChallanModalOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 space-y-6 shadow-2xl relative text-slate-900 dashboard-scrollbar"
+            className="modal-surface rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 space-y-6 relative dashboard-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
                   <Receipt className="w-5 h-5 text-primary" />
                   HEC Standard 3-Copy Bank Challan Slip
                 </h3>
-                <p className="text-xs text-slate-500 font-mono">Invoice #{selectedInvoiceForModal.invoiceNumber}</p>
+                <p className="text-xs text-muted-foreground font-mono">Invoice #{selectedInvoiceForModal.invoiceNumber}</p>
               </div>
               <button
                 onClick={() => setIsChallanModalOpen(false)}

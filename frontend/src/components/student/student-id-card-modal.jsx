@@ -4,16 +4,12 @@ import {
   X,
   QrCode,
   ShieldCheck,
-  GraduationCap,
   CreditCard,
   CheckCircle2,
   Phone,
   MapPin,
   Barcode,
-  Calendar,
   Sparkles,
-  Download,
-  AlertCircle,
 } from 'lucide-react';
 import { printElementById } from '../../lib/print-document';
 import { BrandLogo, BrandIcon } from '../common/brand-logo';
@@ -31,7 +27,6 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
   const batch = '2022 - 2026';
   const validThru = '30-JUN-2026';
   const bloodGroup = student?.bloodGroup || 'B+';
-  const issueDate = '01-SEP-2022';
   const emergencyPhone = '+92 (51) 111-864-762';
   const campusAddress = 'Main Academic Avenue, Sector H-9/4, Islamabad, Pakistan';
 
@@ -43,25 +38,25 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       {/* Modal Dialog Shell */}
       <div
-        className="bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-900"
+        className="modal-surface rounded-3xl w-full max-w-4xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Modal Top Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        <div className="modal-header p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-slate-900 tracking-tight">
+                <h3 className="font-extrabold text-lg text-foreground tracking-tight">
                   Official Smart Student ID Card
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   RFID Encrypted
                 </span>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-muted-foreground">
                 Institutional Identification & Turnstile Smart Access • Batch {batch}
               </p>
             </div>
@@ -70,11 +65,11 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
           {/* Action Buttons */}
           <div className="flex items-center gap-2 self-end sm:self-auto">
             {/* View Mode Switcher */}
-            <div className="hidden sm:flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs gap-0.5">
+            <div className="hidden sm:flex items-center p-1 rounded-xl bg-muted border border-border text-xs gap-0.5">
               <button
                 onClick={() => setActiveSide('both')}
                 className={`btn-tab ${
-                  activeSide === 'both' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                  activeSide === 'both' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Full (Both)
@@ -82,7 +77,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
               <button
                 onClick={() => setActiveSide('front')}
                 className={`btn-tab ${
-                  activeSide === 'front' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                  activeSide === 'front' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Front
@@ -90,7 +85,7 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
               <button
                 onClick={() => setActiveSide('back')}
                 className={`btn-tab ${
-                  activeSide === 'back' ? 'btn-tab-active' : 'text-slate-600 hover:text-slate-900'
+                  activeSide === 'back' ? 'btn-tab-active' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Back
@@ -117,13 +112,13 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
         </div>
 
         {/* 2. Modal Body (Preview Area) */}
-        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-50 space-y-6">
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-secondary/40 space-y-6">
           {/* Helpful Instructions Banner */}
-          <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex items-start gap-3 text-xs text-blue-700 dark:text-blue-200">
-            <Sparkles className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3 text-xs">
+            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <span className="font-bold text-blue-900 dark:text-white">Smart NFC / RFID Verification:</span>
-              <p className="text-slate-300">
+              <span className="font-bold text-foreground">Smart NFC / RFID Verification:</span>
+              <p className="text-muted-foreground">
                 This digital card is recognized across all campus turnstiles, automated library kiosks, examination halls, and cafeteria POS checkouts. Click "Print Official Card" to generate a standard PVC-compliant printable version.
               </p>
             </div>

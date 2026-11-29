@@ -15,9 +15,10 @@ import {
   FileQuestion,
   BarChart3,
   ShieldCheck,
-  ShieldAlert,
   Lock,
   Building2,
+  ThumbsUp,
+  ThumbsDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -137,9 +138,10 @@ const ROLE_PROMPTS = {
   ],
 };
 
-function MessageBubble({ msg }) {
+function MessageBubble({ msg, onFeedback }) {
   const isUser = msg.senderRole === 'user';
   const [showSources, setShowSources] = useState(false);
+  const canRate = !isUser && !msg.isError && msg.id && /^\d+$/.test(String(msg.id));
 
   // Helper to parse inline markdown (**bold** and `code`)
   const renderInline = (str) => {
@@ -260,7 +262,7 @@ function MessageBubble({ msg }) {
         elements.push(
           <div key={idx} className="flex items-start gap-2 pl-1 py-0.5 text-slate-800 dark:text-slate-200">
             <span className="w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400 mt-1.5 shrink-0" />
-            <span className="leading-relaxed">{renderInline(trimmed.replace(/^[\*\-•]\s+/, ''))}</span>
+            <span className="leading-relaxed">{renderInline(trimmed.replace(/^[*•-]\s+/, ''))}</span>
           </div>
         );
       } else if (!trimmed) {
@@ -324,6 +326,41 @@ function MessageBubble({ msg }) {
             )}
           </div>
         )}
+
+        {/* Grounded vs Advisory Attribution + Feedback Rating */}
+        {!isUser && !msg.isError && msg.id !== 'welcome' && (
+          <div className="mt-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+            <span className="truncate">
+              {msg.sources && msg.sources.length > 0
+                ? 'Grounded Verified Source'
+                : 'Advisory Guidance'}
+            </span>
+            {canRate && (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onFeedback?.(msg.id, 1)}
+                  className={`p-1 rounded hover:bg-emerald-500/15 transition-colors cursor-pointer ${
+                    msg.feedbackRating === 1 ? 'text-emerald-500 bg-emerald-500/15' : 'text-slate-400 hover:text-emerald-500'
+                  }`}
+                  title="Helpful response"
+                >
+                  <ThumbsUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onFeedback?.(msg.id, -1)}
+                  className={`p-1 rounded hover:bg-rose-500/15 transition-colors cursor-pointer ${
+                    msg.feedbackRating === -1 ? 'text-rose-500 bg-rose-500/15' : 'text-slate-400 hover:text-rose-500'
+                  }`}
+                  title="Needs improvement"
+                >
+                  <ThumbsDown className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {isUser && (
@@ -348,11 +385,14 @@ export default function AiCopilotWidget() {
   const inputRef = useRef(null);
 
   // Determine user primary role & strict RBAC scope
-  const userRoles = Array.isArray(user?.roles) ? user.roles.map(r => r.toLowerCase()) : [user?.role?.toLowerCase() || 'student'];
+  const userRoles = useMemo(
+    () => (Array.isArray(user?.roles) ? user.roles.map(r => r.toLowerCase()) : [user?.role?.toLowerCase() || 'student']),
+    [user]
+  );
   const isSuperAdmin = userRoles.includes('super_admin') || userRoles.includes('admin') || userRoles.includes('dean');
   const isDeptAdmin = userRoles.includes('department_admin') || userRoles.includes('hod');
   const isTeacher = userRoles.includes('teacher') || userRoles.includes('faculty') || userRoles.includes('instructor');
-  const isStudent = !isSuperAdmin && !isDeptAdmin && !isTeacher;
+  const handleSendMessageRef = useRef(null);
 
   const roleCategory = isSuperAdmin ? 'admin' : (isDeptAdmin ? 'department_admin' : (isTeacher ? 'teacher' : 'student'));
   const rolePrompts = ROLE_PROMPTS[roleCategory] || ROLE_PROMPTS.student;
@@ -441,14 +481,14 @@ export default function AiCopilotWidget() {
       const prompt = event?.detail?.prompt;
       if (prompt) {
         setTimeout(() => {
-          handleSendMessage(prompt);
+          handleSendMessageRef.current?.(prompt);
         }, 120);
       }
     };
 
     window.addEventListener('unismart:open-copilot', handleTrigger);
     return () => window.removeEventListener('unismart:open-copilot', handleTrigger);
-  }, [conversationId, isLoading]);
+  }, []);
 
   const handleSendMessage = async (textToSend = null) => {
     const text = (textToSend || inputValue).trim();
@@ -480,6 +520,7 @@ export default function AiCopilotWidget() {
         senderRole: 'assistant',
         content: data?.reply || 'I processed your inquiry but received an empty response. Please try rephrasing.',
         sources: data?.sources || [],
+        feedbackRating: null,
       };
 
       setMessages((prev) => [...prev, botMsg]);
@@ -501,10 +542,26 @@ export default function AiCopilotWidget() {
     }
   };
 
+  useEffect(() => {
+    handleSendMessageRef.current = handleSendMessage;
+  });
+
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
+    }
+  };
+
+  const handleFeedback = async (messageId, rating) => {
+    try {
+      await api.post(`/ai/messages/${messageId}/feedback`, { rating });
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, feedbackRating: rating } : m))
+      );
+      toast.success(rating === 1 ? 'Feedback recorded: Helpful' : 'Feedback recorded: Needs improvement');
+    } catch {
+      toast.error('Could not record AI feedback rating.');
     }
   };
 
@@ -593,7 +650,7 @@ export default function AiCopilotWidget() {
           {/* Messages Feed Area (Solid non-transparent background) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-background dashboard-scrollbar">
             {messages.map((msg) => (
-              <MessageBubble key={msg.id} msg={msg} />
+              <MessageBubble key={msg.id} msg={msg} onFeedback={handleFeedback} />
             ))}
 
             {/* Role-Specific Starter Questions */}

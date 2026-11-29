@@ -3,24 +3,13 @@ const ExamsRepository = require('../exams/exams.repository');
 const EnrollmentsRepository = require('../enrollments/enrollments.repository');
 const StudentsRepository = require('../students/students.repository');
 const AuditService = require('../../services/audit.service');
+const { SettingsService } = require('../system/settings.service');
 const { withTransaction } = require('../../database/transaction');
 const { NotFoundError, AuthorizationError, ValidationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
-function calculateGradeLetter(marksObtained, totalMarks) {
-  const pct = (marksObtained / totalMarks) * 100;
-  if (pct >= 90) return 'A+';
-  if (pct >= 85) return 'A';
-  if (pct >= 80) return 'A-';
-  if (pct >= 75) return 'B+';
-  if (pct >= 70) return 'B';
-  if (pct >= 65) return 'B-';
-  if (pct >= 60) return 'C+';
-  if (pct >= 55) return 'C';
-  if (pct >= 50) return 'C-';
-  if (pct >= 45) return 'D+';
-  if (pct >= 40) return 'D';
-  return 'F';
+function calculateGradeLetter(marksObtained, totalMarks, gradingConfig = null) {
+  return SettingsService.computeGradeFromScale(marksObtained, totalMarks, gradingConfig);
 }
 
 class ResultsService {
@@ -123,7 +112,8 @@ class ResultsService {
       throw new ValidationError('Student is not actively enrolled in the section for this examination.');
     }
 
-    const gradeLetter = data.gradeLetter || calculateGradeLetter(data.marksObtained, exam.totalMarks);
+    const gradingConfig = data.gradeLetter ? null : await SettingsService.getGradingScale();
+    const gradeLetter = data.gradeLetter || calculateGradeLetter(data.marksObtained, exam.totalMarks, gradingConfig);
 
     const saved = await ResultsRepository.upsertResult({
       examId: data.examId,
@@ -169,6 +159,7 @@ class ResultsService {
       }
     }
 
+    const gradingConfig = await SettingsService.getGradingScale();
     const savedResults = [];
     await withTransaction(async (client) => {
       for (const item of resultsList) {
@@ -178,7 +169,7 @@ class ResultsService {
           );
         }
 
-        const gradeLetter = item.gradeLetter || calculateGradeLetter(item.marksObtained, exam.totalMarks);
+        const gradeLetter = item.gradeLetter || calculateGradeLetter(item.marksObtained, exam.totalMarks, gradingConfig);
 
         const saved = await ResultsRepository.upsertResult(
           {
@@ -232,7 +223,8 @@ class ResultsService {
 
     let gradeLetter = data.gradeLetter;
     if (data.marksObtained !== undefined && !gradeLetter) {
-      gradeLetter = calculateGradeLetter(data.marksObtained, existing.totalMarks);
+      const gradingConfig = await SettingsService.getGradingScale();
+      gradeLetter = calculateGradeLetter(data.marksObtained, existing.totalMarks, gradingConfig);
     }
 
     await ResultsRepository.update(id, {

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Mail,
   Phone,
-  GraduationCap,
   Layers,
   Award,
   ChevronLeft,
@@ -18,15 +17,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Plus,
   LayoutGrid,
   Table as TableIcon,
   Download,
-  Filter,
-  ExternalLink,
   Edit3,
   X,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
 
@@ -40,7 +35,6 @@ const DESIGNATION_PILLS = [
 ];
 
 export default function DeptFacultyPage() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const departmentId = user?.departmentId || 1;
@@ -106,9 +100,10 @@ export default function DeptFacultyPage() {
     staleTime: 30000,
   });
 
-  const rawFacultyList = Array.isArray(teachersData)
-    ? teachersData
-    : teachersData?.items || teachersData?.data || [];
+  const rawFacultyList = useMemo(
+    () => (Array.isArray(teachersData) ? teachersData : teachersData?.items || teachersData?.data || []),
+    [teachersData]
+  );
   const totalFaculty = teachersData?.total ?? rawFacultyList.length;
   const totalPages = Math.max(1, Math.ceil(totalFaculty / 30));
 
@@ -897,16 +892,16 @@ export default function DeptFacultyPage() {
           onClick={() => setIsOnboardModalOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3.5">
+            <div className="flex items-center justify-between border-b border-border pb-3.5">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
                   <UserPlus className="w-4 h-4 text-primary" />
                   <span>Onboard Faculty Member</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                <p className="text-xs text-muted-foreground mt-0.5 font-medium">
                   Create instructor user credentials and register their departmental teaching profile.
                 </p>
               </div>
@@ -928,26 +923,26 @@ export default function DeptFacultyPage() {
               {/* Names */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">First Name</label>
+                  <label className="text-xs font-bold text-foreground">First Name</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. Tariq"
                     value={onboardForm.firstName}
                     onChange={(e) => setOnboardForm({ ...onboardForm, firstName: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Last Name</label>
+                  <label className="text-xs font-bold text-foreground">Last Name</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. Mahmood"
                     value={onboardForm.lastName}
                     onChange={(e) => setOnboardForm({ ...onboardForm, lastName: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
               </div>
@@ -955,25 +950,25 @@ export default function DeptFacultyPage() {
               {/* Email & Phone */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Institutional Email</label>
+                  <label className="text-xs font-bold text-foreground">Institutional Email</label>
                   <input
                     type="email"
                     required
                     placeholder="tariq.mahmood@unismart.edu"
                     value={onboardForm.email}
                     onChange={(e) => setOnboardForm({ ...onboardForm, email: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Phone Number</label>
+                  <label className="text-xs font-bold text-foreground">Phone Number</label>
                   <input
                     type="text"
                     placeholder="+92 300 1234567"
                     value={onboardForm.phoneNumber}
                     onChange={(e) => setOnboardForm({ ...onboardForm, phoneNumber: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-mono font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-mono font-semibold"
                   />
                 </div>
               </div>
@@ -981,22 +976,22 @@ export default function DeptFacultyPage() {
               {/* Employee ID & Designation */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Employee ID</label>
+                  <label className="text-xs font-bold text-foreground">Employee ID</label>
                   <input
                     type="text"
                     required
                     value={onboardForm.employeeId}
                     onChange={(e) => setOnboardForm({ ...onboardForm, employeeId: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-mono font-bold"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Academic Rank / Designation</label>
+                  <label className="text-xs font-bold text-foreground">Academic Rank / Designation</label>
                   <select
                     value={onboardForm.designation}
                     onChange={(e) => setOnboardForm({ ...onboardForm, designation: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-bold cursor-pointer"
                   >
                     <option value="Professor">Professor</option>
                     <option value="Associate Professor">Associate Professor</option>
@@ -1012,44 +1007,44 @@ export default function DeptFacultyPage() {
               {/* Qualification & Specialization */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Highest Degree</label>
+                  <label className="text-xs font-bold text-foreground">Highest Degree</label>
                   <input
                     type="text"
                     placeholder="e.g. Ph.D. in Computer Science"
                     value={onboardForm.qualification}
                     onChange={(e) => setOnboardForm({ ...onboardForm, qualification: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Specialization</label>
+                  <label className="text-xs font-bold text-foreground">Specialization</label>
                   <input
                     type="text"
                     placeholder="e.g. Artificial Intelligence, Data Science"
                     value={onboardForm.specialization}
                     onChange={(e) => setOnboardForm({ ...onboardForm, specialization: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
               </div>
 
               {/* Default Password */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Initial Account Password</label>
+                <label className="text-xs font-bold text-foreground">Initial Account Password</label>
                 <input
                   type="text"
                   required
                   value={onboardForm.password}
                   onChange={(e) => setOnboardForm({ ...onboardForm, password: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-mono font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="input-pro text-xs font-mono font-semibold"
                 />
-                <span className="text-[10px] text-slate-500 font-medium block">
+                <span className="text-[10px] text-muted-foreground font-medium block">
                   Default initial password for institutional portal login.
                 </span>
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsOnboardModalOpen(false)}
@@ -1071,7 +1066,7 @@ export default function DeptFacultyPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 2: QUICK EDIT MODAL (SOLID WHITE BG & BLACK TEXT)                   */}
+      {/* MODAL 2: QUICK EDIT MODAL                                                 */}
       {/* ========================================================================= */}
       {editingTeacher && (
         <div
@@ -1079,16 +1074,16 @@ export default function DeptFacultyPage() {
           onClick={() => setEditingTeacher(null)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-2xl w-full max-w-lg p-6 space-y-4 relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
                   <Edit3 className="w-4 h-4 text-primary" />
                   <span>Quick Edit Faculty Profile</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                <p className="text-xs text-muted-foreground mt-0.5 font-medium">
                   Update credentials for {editingTeacher.fullName}.
                 </p>
               </div>
@@ -1109,34 +1104,34 @@ export default function DeptFacultyPage() {
             >
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">First Name</label>
+                  <label className="text-xs font-bold text-foreground">First Name</label>
                   <input
                     type="text"
                     required
                     value={editForm.firstName}
                     onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Last Name</label>
+                  <label className="text-xs font-bold text-foreground">Last Name</label>
                   <input
                     type="text"
                     required
                     value={editForm.lastName}
                     onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-semibold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Academic Rank</label>
+                  <label className="text-xs font-bold text-foreground">Academic Rank</label>
                   <select
                     value={editForm.designation}
                     onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-bold cursor-pointer"
                   >
                     <option value="Professor">Professor</option>
                     <option value="Associate Professor">Associate Professor</option>
@@ -1148,11 +1143,11 @@ export default function DeptFacultyPage() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Status</label>
+                  <label className="text-xs font-bold text-foreground">Status</label>
                   <select
                     value={editForm.status}
                     onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="input-pro text-xs font-bold cursor-pointer"
                   >
                     <option value="active">Active</option>
                     <option value="on_leave">On Sabbatical / Leave</option>
@@ -1163,26 +1158,26 @@ export default function DeptFacultyPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Phone Number</label>
+                <label className="text-xs font-bold text-foreground">Phone Number</label>
                 <input
                   type="text"
                   value={editForm.phoneNumber}
                   onChange={(e) => setEditForm({ ...editForm, phoneNumber: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs font-mono font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="input-pro text-xs font-mono font-semibold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Specialization</label>
+                <label className="text-xs font-bold text-foreground">Specialization</label>
                 <input
                   type="text"
                   value={editForm.specialization}
                   onChange={(e) => setEditForm({ ...editForm, specialization: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="input-pro text-xs font-semibold"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingTeacher(null)}

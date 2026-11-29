@@ -39,6 +39,13 @@ class TimetableService {
       }
     }
 
+    const isStudentOnly =
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.TEACHER);
+
     return TimetableRepository.listSlots({
       sectionId: query.sectionId,
       roomId: query.roomId,
@@ -47,6 +54,8 @@ class TimetableService {
       departmentId: query.departmentId,
       sessionId: query.sessionId,
       studentId,
+      approvalStatus: query.approvalStatus,
+      includeDrafts: !isStudentOnly,
     });
   }
 
@@ -250,12 +259,20 @@ class TimetableService {
       studentId = studentProfile.id;
     }
 
+    const isStudentOnly =
+      currentUser &&
+      currentUser.roles.includes(ROLES.STUDENT) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN) &&
+      !currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.TEACHER);
+
     const rawSlots = await TimetableRepository.getWeeklySchedule({
       sectionId: query.sectionId,
       roomId: query.roomId,
       teacherId: query.teacherId,
       studentId,
       departmentId,
+      includeDrafts: !isStudentOnly,
     });
 
     // Group slots cleanly by day of week
@@ -342,8 +359,8 @@ class TimetableService {
 
     const periods = [
       { startTime: '08:30:00', endTime: '10:00:00' },
-      { startTime: '10:00:00', endTime: '11:30:00' },
-      { startTime: '11:30:00', endTime: '13:00:00' },
+      { startTime: '10:15:00', endTime: '11:45:00' },
+      { startTime: '12:00:00', endTime: '13:30:00' },
       { startTime: '14:00:00', endTime: '15:30:00' },
       { startTime: '15:45:00', endTime: '17:15:00' },
     ];
@@ -428,17 +445,24 @@ class TimetableService {
       }
     }
 
-    if (mode === 'commit' && proposedSlots.length > 0) {
-      await TimetableRepository.bulkCreateSlots(proposedSlots);
+    let savedSlots = [];
+    if ((mode === 'commit' || mode === 'draft') && proposedSlots.length > 0) {
+      const targetApprovalStatus = mode === 'draft' ? 'draft' : 'approved';
+      savedSlots = await TimetableRepository.bulkCreateSlots(
+        proposedSlots.map((s) => ({ ...s, approvalStatus: targetApprovalStatus })),
+        null,
+        targetApprovalStatus
+      );
 
       await AuditService.log({
         userId: currentUser ? currentUser.id : null,
-        action: 'TIMETABLE_AUTO_GENERATE',
+        action: mode === 'draft' ? 'TIMETABLE_DRAFT_GENERATE' : 'TIMETABLE_AUTO_GENERATE',
         resource: 'timetable_slots',
         resourceId: null,
         details: {
           scheduledCount: scheduled.length,
           skippedCount: skipped.length,
+          approvalStatus: targetApprovalStatus,
           departmentId: targetDeptId,
           sessionId,
         },
@@ -453,10 +477,52 @@ class TimetableService {
         scheduledCount: scheduled.length,
         skippedCount: skipped.length,
         mode,
+        approvalStatus: mode === 'draft' ? 'draft' : mode === 'commit' ? 'approved' : 'preview',
         collisionFreeRate: '100%',
       },
+      savedSlotIds: savedSlots.map((s) => s.id),
       scheduled,
       skipped,
+    };
+  }
+
+  static async approveTimetable({ slotIds, departmentId, sessionId, approvalStatus = 'approved' } = {}, currentUser, req) {
+    let targetDeptId = departmentId || null;
+    if (
+      currentUser &&
+      currentUser.roles.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles.includes(ROLES.SUPER_ADMIN)
+    ) {
+      targetDeptId = currentUser.departmentId;
+    }
+
+    const updated = await TimetableRepository.approveSlots({
+      slotIds,
+      departmentId: targetDeptId,
+      sessionId: sessionId || null,
+      approvalStatus,
+      approvedBy: currentUser?.id || null,
+    });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: approvalStatus === 'approved' ? 'TIMETABLE_APPROVE_BATCH' : 'TIMETABLE_REJECT_BATCH',
+      resource: 'timetable_slots',
+      resourceId: null,
+      details: {
+        approvalStatus,
+        affectedCount: updated.length,
+        departmentId: targetDeptId,
+        sessionId,
+      },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
+
+    return {
+      updatedCount: updated.length,
+      approvalStatus,
+      updatedSlots: updated,
     };
   }
 }

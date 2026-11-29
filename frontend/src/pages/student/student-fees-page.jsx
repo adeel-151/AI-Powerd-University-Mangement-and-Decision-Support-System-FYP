@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
@@ -9,32 +9,21 @@ import {
   CreditCard,
   Landmark,
   ShieldCheck,
-  AlertCircle,
   CheckCircle2,
-  Clock,
   Sparkles,
-  Download,
   Printer,
   Copy,
   Check,
   Search,
-  Filter,
   RefreshCw,
   Wallet,
-  ArrowRight,
-  FileText,
-  Building2,
   X,
-  Loader2,
   BadgeAlert,
-  ChevronDown,
   History,
-  QrCode,
 } from 'lucide-react';
 import FeeChallanModal from '../../components/student/fee-challan-modal';
 
 export default function StudentFeesPage() {
-  const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'unpaid' | 'partial' | 'paid'
@@ -504,13 +493,13 @@ export default function StudentFeesPage() {
       {/* 7. Receipts Ledger Drawer / Modal */}
       {viewReceiptsInvoice && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden my-8 text-slate-900">
-            <div className="p-5 border-b border-slate-200 bg-white flex items-center justify-between">
+          <div className="modal-surface w-full max-w-lg rounded-3xl overflow-hidden my-8">
+            <div className="modal-header p-5 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   Payment Audit Ledger
                 </span>
-                <h3 className="text-base font-extrabold text-slate-900">
+                <h3 className="text-base font-extrabold text-foreground">
                   Receipts for {viewReceiptsInvoice.invoiceNumber}
                 </h3>
               </div>
@@ -522,50 +511,50 @@ export default function StudentFeesPage() {
               </button>
             </div>
 
-            <div className="p-6 space-y-3 max-h-96 overflow-y-auto bg-slate-50">
+            <div className="p-6 space-y-3 max-h-96 overflow-y-auto bg-secondary/40">
               {Array.isArray(viewReceiptsInvoice.payments) && viewReceiptsInvoice.payments.length > 0 ? (
                 viewReceiptsInvoice.payments.map((p, idx) => (
                   <div
                     key={p.paymentId || idx}
-                    className="p-4 rounded-xl bg-white border border-slate-200 text-xs space-y-2 shadow-xs"
+                    className="p-4 rounded-xl bg-card border border-border text-xs space-y-2 shadow-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-slate-900">
+                      <span className="font-mono font-bold text-foreground">
                         Receipt: {p.receiptNumber}
                       </span>
-                      <span className="font-mono font-extrabold text-emerald-700">
+                      <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
                         PKR {Number(p.amount).toLocaleString()}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+                    <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
                       <div>
                         <span>Channel: </span>
-                        <strong className="text-slate-900 capitalize">
+                        <strong className="text-foreground capitalize">
                           {p.paymentMethod?.replace(/_/g, ' ')}
                         </strong>
                       </div>
                       <div>
                         <span>Date: </span>
-                        <strong className="text-slate-900">
+                        <strong className="text-foreground">
                           {p.paymentDate ? new Date(p.paymentDate).toLocaleDateString() : '—'}
                         </strong>
                       </div>
                     </div>
                     {p.transactionReference && (
-                      <div className="text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-100">
+                      <div className="text-[10px] font-mono text-muted-foreground pt-1 border-t border-border">
                         Ref: {p.transactionReference}
                       </div>
                     )}
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-xs text-slate-500">
+                <div className="text-center py-8 text-xs text-muted-foreground">
                   No payment transactions recorded for this invoice yet.
                 </div>
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-200 bg-white flex justify-end">
+            <div className="modal-footer p-4 flex justify-end">
               <button
                 onClick={() => setViewReceiptsInvoice(null)}
                 className="btn-secondary btn-sm"

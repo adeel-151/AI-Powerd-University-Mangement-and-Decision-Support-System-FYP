@@ -24,6 +24,8 @@ class ComplaintsRepository {
         c.category,
         c.title,
         c.description,
+        c.location,
+        c.evidence_url AS "evidenceUrl",
         c.priority,
         c.status,
         c.assigned_to AS "assignedTo",
@@ -31,6 +33,9 @@ class ComplaintsRepository {
         c.resolution_notes AS "resolutionNotes",
         c.ai_predicted_category AS "aiPredictedCategory",
         c.ai_urgency_score AS "aiUrgencyScore",
+        c.feedback_rating AS "feedbackRating",
+        c.feedback_comment AS "feedbackComment",
+        c.feedback_submitted_at AS "feedbackSubmittedAt",
         c.created_at AS "createdAt",
         c.updated_at AS "updatedAt"
       FROM complaints c
@@ -154,6 +159,8 @@ class ComplaintsRepository {
         c.category,
         c.title,
         c.description,
+        c.location,
+        c.evidence_url AS "evidenceUrl",
         c.priority,
         c.status,
         c.assigned_to AS "assignedTo",
@@ -161,6 +168,9 @@ class ComplaintsRepository {
         c.resolution_notes AS "resolutionNotes",
         c.ai_predicted_category AS "aiPredictedCategory",
         c.ai_urgency_score AS "aiUrgencyScore",
+        c.feedback_rating AS "feedbackRating",
+        c.feedback_comment AS "feedbackComment",
+        c.feedback_submitted_at AS "feedbackSubmittedAt",
         c.created_at AS "createdAt",
         c.updated_at AS "updatedAt"
       FROM complaints c
@@ -195,16 +205,27 @@ class ComplaintsRepository {
   }
 
   static async create(
-    { studentId, departmentId, category, title, description, priority, aiPredictedCategory, aiUrgencyScore },
+    {
+      studentId,
+      departmentId,
+      category,
+      title,
+      description,
+      location,
+      evidenceUrl,
+      priority,
+      aiPredictedCategory,
+      aiUrgencyScore,
+    },
     client
   ) {
     const sql = `
       INSERT INTO complaints (
-        student_id, department_id, category, title, description, priority, ai_predicted_category, ai_urgency_score
+        student_id, department_id, category, title, description, location, evidence_url, priority, ai_predicted_category, ai_urgency_score
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       RETURNING id, student_id AS "studentId", department_id AS "departmentId", category,
-                title, description, priority, status, created_at AS "createdAt"
+                title, description, location, evidence_url AS "evidenceUrl", priority, status, created_at AS "createdAt"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, [
@@ -213,6 +234,8 @@ class ComplaintsRepository {
       category,
       title,
       description,
+      location || null,
+      evidenceUrl || null,
       priority || 'medium',
       aiPredictedCategory || null,
       aiUrgencyScore || null,
@@ -220,11 +243,19 @@ class ComplaintsRepository {
     return result.rows[0];
   }
 
-  static async updateStatus(id, { status, assignedTo, resolutionNotes }, client) {
+  static async updateStatus(id, { status, category, priority, assignedTo, resolutionNotes }, client) {
     const setClauses = ['status = $2'];
     const params = [id, status];
     let index = 3;
 
+    if (category !== undefined) {
+      setClauses.push(`category = $${index++}`);
+      params.push(category);
+    }
+    if (priority !== undefined) {
+      setClauses.push(`priority = $${index++}`);
+      params.push(priority);
+    }
     if (assignedTo !== undefined) {
       setClauses.push(`assigned_to = $${index++}`);
       params.push(assignedTo);
@@ -243,6 +274,21 @@ class ComplaintsRepository {
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, params);
+    return result.rows[0] || null;
+  }
+
+  static async submitFeedback(id, { rating, comment }) {
+    const sql = `
+      UPDATE complaints
+      SET feedback_rating = $2,
+          feedback_comment = $3,
+          feedback_submitted_at = CURRENT_TIMESTAMP,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1
+      RETURNING id, feedback_rating AS "feedbackRating", feedback_comment AS "feedbackComment",
+                feedback_submitted_at AS "feedbackSubmittedAt"
+    `;
+    const result = await query(sql, [id, rating, comment || null]);
     return result.rows[0] || null;
   }
 

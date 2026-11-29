@@ -23,8 +23,6 @@ import {
   Menu,
   X,
   Search,
-  Bell,
-  ChevronRight,
   ShieldAlert,
   ShieldCheck,
   Megaphone,
@@ -192,6 +190,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Examination Desk', path: '/admin/exams', icon: FileSpreadsheet },
         { label: 'AI Exam Proctoring', path: '/admin/proctoring', icon: ShieldAlert, badge: 'Live' },
         { label: 'AI Risk Intelligence', path: '/admin/ai-analytics', icon: Sparkles, badge: 'AI' },
+        { label: 'Users & Roles', path: '/admin/users', icon: Users },
         { label: 'System & Metrics', path: '/admin/system', icon: Settings },
         { label: 'Audit & Compliance Logs', path: '/admin/audit-logs', icon: ShieldCheck },
         { label: 'Profile & Settings', path: '/admin/profile', icon: UserCheck },
@@ -220,6 +219,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         { label: 'Assessment & Grading', path: '/teacher/assessments', icon: Award },
         { label: 'AI Exam Proctoring', path: '/teacher/proctoring', icon: ShieldAlert, badge: 'Live' },
         { label: 'Bloom Question Bank', path: '/teacher/questions', icon: FileQuestion },
+        { label: 'Announcements', path: '/teacher/announcements', icon: Megaphone },
         { label: 'Profile & Settings', path: '/teacher/profile', icon: UserCheck },
       ];
     }
@@ -233,6 +233,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       { label: 'Grades & Transcript', path: '/student/results', icon: Award },
       { label: 'Fees & Financials', path: '/student/fees', icon: CreditCard },
       { label: 'Grievance Desk', path: '/student/complaints', icon: HelpCircle },
+      { label: 'Notifications', path: '/student/notifications', icon: Megaphone },
       { label: 'Profile & Settings', path: '/student/profile', icon: UserCheck },
     ];
   };

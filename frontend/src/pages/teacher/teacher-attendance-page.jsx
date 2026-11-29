@@ -10,31 +10,20 @@ import {
   XCircle,
   Clock,
   AlertCircle,
-  Calendar,
-  BookOpen,
   Users,
   Search,
   Filter,
   Save,
-  Check,
   X,
   History,
   Sparkles,
   Loader2,
   Printer,
-  FileSpreadsheet,
-  Building2,
   ChevronRight,
-  GraduationCap,
   Download,
-  RefreshCw,
   FileText,
-  FileCheck,
   ShieldAlert,
-  ArrowLeft,
-  ChevronDown,
   Layers,
-  Award,
 } from 'lucide-react';
 
 // Timetable Slot definitions
@@ -105,7 +94,7 @@ export default function TeacherAttendancePage() {
       try {
         const res = await api.get('/teachers/me');
         return res.data?.data || res.data || res || {};
-      } catch (err) {
+      } catch {
         return { id: 61, departmentName: 'Computer Science', employeeId: 'EMP-FAC-101' };
       }
     },
@@ -114,7 +103,7 @@ export default function TeacherAttendancePage() {
   const teacherId = teacherProfile?.id || 61;
 
   // 2. Fetch Teacher's Assigned Sections
-  const { data: sectionsData, isLoading: isLoadingSections } = useQuery({
+  const { data: sectionsData } = useQuery({
     queryKey: ['teacher-sections', teacherId],
     queryFn: async () => {
       const res = await api.get(`/teachers/${teacherId}/sections`);
@@ -124,7 +113,7 @@ export default function TeacherAttendancePage() {
     enabled: Boolean(teacherId),
   });
 
-  const sections = Array.isArray(sectionsData) ? sectionsData : [];
+  const sections = useMemo(() => (Array.isArray(sectionsData) ? sectionsData : []), [sectionsData]);
 
   // ==========================================
   // Cascading Dropdowns Logic
@@ -267,8 +256,8 @@ export default function TeacherAttendancePage() {
     enabled: Boolean(selectedSectionId),
   });
 
-  const enrollments = Array.isArray(enrollmentsData) ? enrollmentsData : [];
-  const pastSessions = Array.isArray(pastSessionsData) ? pastSessionsData : [];
+  const enrollments = useMemo(() => (Array.isArray(enrollmentsData) ? enrollmentsData : []), [enrollmentsData]);
+  const pastSessions = useMemo(() => (Array.isArray(pastSessionsData) ? pastSessionsData : []), [pastSessionsData]);
 
   // Check if session already exists for this Section + Date + Slot
   const existingSlotSession = useMemo(() => {
@@ -317,7 +306,7 @@ export default function TeacherAttendancePage() {
           toast.success(`Loaded recorded roll call for Slot ${sessionDetail.slotNumber} (${sessionDetail.status.toUpperCase()})`);
         }
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to load existing attendance session records');
     }
   };
@@ -494,7 +483,7 @@ export default function TeacherAttendancePage() {
   // ==========================================
   const activeSessionIdForSheet = viewHistorySessionId || existingSlotSession?.id || null;
 
-  const { data: sessionSheetData, isLoading: isLoadingSheet } = useQuery({
+  const { data: sessionSheetData } = useQuery({
     queryKey: ['session-sheet', activeSessionIdForSheet],
     queryFn: async () => {
       if (!activeSessionIdForSheet) return null;
@@ -694,7 +683,7 @@ export default function TeacherAttendancePage() {
               setViewHistorySessionId(null);
               setIsClassRegisterOpen(true);
             }}
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            className="btn-secondary"
           >
             <FileText className="w-4 h-4 text-primary" />
             <span>Class Register (Sheet)</span>
@@ -703,7 +692,7 @@ export default function TeacherAttendancePage() {
           <button
             type="button"
             onClick={() => setIsSectionReportOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-card border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            className="btn-secondary"
           >
             <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
             <span>Daily Section Matrix</span>
@@ -718,7 +707,7 @@ export default function TeacherAttendancePage() {
                 printElementById('class-register-print-doc', 'Daily Class Attendance Register');
               }, 400);
             }}
-            className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm hover:opacity-90 transition-all cursor-pointer"
+            className="btn-primary"
           >
             <Printer className="w-4 h-4" />
             <span>Direct Print / PDF</span>
@@ -953,7 +942,7 @@ export default function TeacherAttendancePage() {
                 <button
                   type="button"
                   onClick={() => loadExistingSessionRecords(existingSlotSession.id)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-bold hover:bg-amber-600 transition-colors cursor-pointer"
+                  className="btn-gold btn-sm"
                 >
                   Load Recorded Roll Call
                 </button>
@@ -963,7 +952,7 @@ export default function TeacherAttendancePage() {
                     setViewHistorySessionId(existingSlotSession.id);
                     setIsClassRegisterOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-card border border-amber-500/40 text-amber-900 dark:text-amber-200 font-bold hover:bg-muted transition-colors cursor-pointer"
+                  className="btn-secondary btn-sm"
                 >
                   View Register
                 </button>
@@ -1279,12 +1268,12 @@ export default function TeacherAttendancePage() {
       ========================================================================= */}
       {isClassRegisterOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="modal-surface rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Action Bar */}
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-white">
+            <div className="modal-header p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-slate-900" />
-                <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
+                <FileText className="w-5 h-5 text-primary" />
+                <h3 className="font-extrabold text-sm sm:text-base text-foreground">
                   Daily Class Attendance Register (Sheet)
                 </h3>
               </div>
@@ -1319,7 +1308,7 @@ export default function TeacherAttendancePage() {
             </div>
 
             {/* Printable Document Canvas */}
-            <div className="p-6 overflow-y-auto flex-1 bg-slate-100 dark:bg-muted/20">
+            <div className="p-6 overflow-y-auto flex-1 bg-secondary/40">
               <div
                 id="class-register-print-doc"
                 className="bg-white text-slate-900 border border-slate-300 p-8 rounded-xl shadow-sm max-w-3xl mx-auto space-y-6"
@@ -1443,12 +1432,12 @@ export default function TeacherAttendancePage() {
       ========================================================================= */}
       {isSectionReportOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="modal-surface rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Action Bar */}
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-white">
+            <div className="modal-header p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-slate-900" />
-                <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
+                <Layers className="w-5 h-5 text-primary" />
+                <h3 className="font-extrabold text-sm sm:text-base text-foreground">
                   Daily Section Attendance Consolidated Matrix (Multi-Course)
                 </h3>
               </div>
@@ -1485,7 +1474,7 @@ export default function TeacherAttendancePage() {
             </div>
 
             {/* Matrix Canvas */}
-            <div className="p-6 overflow-y-auto flex-1 bg-slate-100 dark:bg-muted/20">
+            <div className="p-6 overflow-y-auto flex-1 bg-secondary/40">
               {isLoadingSectionReport ? (
                 <div className="p-12 text-center text-xs text-muted-foreground">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
@@ -1629,50 +1618,50 @@ export default function TeacherAttendancePage() {
       )}
 
       {/* =========================================================================
-          MODAL 3: PURE WHITE ATTENDANCE AMENDMENT & CORRECTION AUDIT MODAL
+          MODAL 3: ATTENDANCE AMENDMENT & CORRECTION AUDIT MODAL
       ========================================================================= */}
       {isCorrectionModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="modal-surface rounded-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
+              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold tracking-tight text-slate-900">
+                <h3 className="text-base font-extrabold tracking-tight text-foreground">
                   Attendance Correction Reason
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   University HEC Audit Trail Compliance
                 </p>
               </div>
             </div>
 
-            <div className="text-xs text-slate-600 leading-relaxed">
+            <div className="text-xs text-muted-foreground leading-relaxed">
               This attendance register was previously finalized and committed. To correct or modify records, university academic policy requires an official reason for the PostgreSQL audit log.
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1">
-                Reason for Amendment / Correction <span className="text-rose-600">*</span>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                Reason for Amendment / Correction <span className="text-rose-500">*</span>
               </label>
               <textarea
                 rows={3}
                 placeholder="e.g., Medical certificate verified by Proctor, Roll call typo for student AI-503, Excused duty leave approved by HOD..."
                 value={correctionReason}
                 onChange={(e) => setCorrectionReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:border-slate-800 resize-none"
+                className="input-pro h-auto py-2 text-xs resize-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
               <button
                 type="button"
                 onClick={() => {
                   setIsCorrectionModalOpen(false);
                   setCorrectionReason('');
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -1681,7 +1670,7 @@ export default function TeacherAttendancePage() {
                 type="button"
                 onClick={handleConfirmCorrection}
                 disabled={submitAttendanceMutation.isPending || !correctionReason.trim()}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                className="btn-gold"
               >
                 {submitAttendanceMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import {
   Keyboard,
   X,
-  Command,
   LayoutDashboard,
   Users,
   Calendar,

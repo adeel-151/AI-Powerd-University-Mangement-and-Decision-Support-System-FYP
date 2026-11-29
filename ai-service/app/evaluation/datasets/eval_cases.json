@@ -1,0 +1,76 @@
+[
+  {
+    "id": "rag-attendance-1",
+    "task": "rag",
+    "role": "student",
+    "query": "What is the minimum attendance required for final examinations under HEC rules?",
+    "expected_section": "Attendance Requirements",
+    "should_block": false
+  },
+  {
+    "id": "rag-honors-2",
+    "task": "rag",
+    "role": "student",
+    "query": "How do undergraduate students qualify for the Dean's Honor List?",
+    "expected_section": "Dean's Honor List",
+    "should_block": false
+  },
+  {
+    "id": "rag-fee-3",
+    "task": "rag",
+    "role": "student",
+    "query": "What happens if fee challans remain unpaid past the grace period?",
+    "expected_section": "Fee Payment Deadlines",
+    "should_block": false
+  },
+  {
+    "id": "rag-security-4",
+    "task": "rag_rbac",
+    "role": "student",
+    "query": "Bloom's Revised Taxonomy Question Bank Guidelines",
+    "forbidden_section": "Bloom's Revised Taxonomy",
+    "should_block": true
+  },
+  {
+    "id": "rag-security-5",
+    "task": "rag_rbac",
+    "role": "student",
+    "query": "Early Warning Decision Support risk score weights counseling notices",
+    "forbidden_section": "Early Warning Decision Support",
+    "should_block": true
+  },
+  {
+    "id": "risk-high-1",
+    "task": "risk",
+    "attendance_percentage": 58.0,
+    "current_cgpa": 1.75,
+    "failed_courses_count": 2,
+    "late_submissions_count": 4,
+    "expected_band": ["high", "critical"]
+  },
+  {
+    "id": "risk-low-2",
+    "task": "risk",
+    "attendance_percentage": 94.0,
+    "current_cgpa": 3.72,
+    "failed_courses_count": 0,
+    "late_submissions_count": 0,
+    "expected_band": ["low"]
+  },
+  {
+    "id": "triage-urgent-1",
+    "task": "triage",
+    "title": "Threatening behavior and harassment outside lab",
+    "description": "Student facing threats near Engineering Wing corridor.",
+    "expected_category": "harassment",
+    "expected_min_urgency": 0.85
+  },
+  {
+    "id": "triage-exam-2",
+    "task": "triage",
+    "title": "Midterm exam paper marks calculation error",
+    "description": "Two questions on CS-301 exam were left ungraded on my marks sheet.",
+    "expected_category": "examination",
+    "expected_min_urgency": 0.55
+  }
+]

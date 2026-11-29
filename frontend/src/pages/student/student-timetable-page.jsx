@@ -5,19 +5,14 @@ import api from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import {
   Calendar,
-  Clock,
   MapPin,
   Users,
-  BookOpen,
   Printer,
   ChevronRight,
   RefreshCw,
   LayoutGrid,
   List,
-  Sparkles,
   ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
@@ -46,7 +41,7 @@ export default function StudentTimetablePage() {
       try {
         const res = await api.get('/students/me');
         return res.data?.data || res.data || res || {};
-      } catch (err) {
+      } catch {
         return {
           id: 1,
           rollNumber: 'BSCS-F22-001',
@@ -69,7 +64,7 @@ export default function StudentTimetablePage() {
         const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
         const list = res.data?.data || res.data;
         return Array.isArray(list) ? list : [];
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -90,7 +85,7 @@ export default function StudentTimetablePage() {
         const list = res.data?.data || res.data;
         if (Array.isArray(list) && list.length > 0) return list;
         throw new Error('No timetable slots returned');
-      } catch (err) {
+      } catch {
         // High-fidelity fallback timetable matching student's section
         return [
           {
@@ -255,8 +250,8 @@ export default function StudentTimetablePage() {
   }, [slots, currentDayName]);
 
   // Group by day for weekly matrix
-  const weekDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
   const weekMatrix = useMemo(() => {
+    const weekDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
     const grouped = {};
     weekDays.forEach((d) => {
       grouped[d] = slots

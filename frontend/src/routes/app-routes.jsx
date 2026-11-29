@@ -17,6 +17,7 @@ const AcademicsPage = lazy(() => import('../pages/super-admin/academics-page'));
 const TimetablePage = lazy(() => import('../pages/super-admin/timetable-page'));
 const AiAnalyticsPage = lazy(() => import('../pages/super-admin/ai-analytics-page'));
 const SystemPage = lazy(() => import('../pages/super-admin/system-page'));
+const UsersPage = lazy(() => import('../pages/super-admin/users-page'));
 const AuditLogsPage = lazy(() => import('../pages/super-admin/audit-logs-page'));
 const ExamsPage = lazy(() => import('../pages/super-admin/exams-page'));
 
@@ -26,6 +27,7 @@ const TeacherClassesPage = lazy(() => import('../pages/teacher/teacher-classes-p
 const TeacherAttendancePage = lazy(() => import('../pages/teacher/teacher-attendance-page'));
 const TeacherAssessmentsPage = lazy(() => import('../pages/teacher/teacher-assessments-page'));
 const TeacherQuestionsPage = lazy(() => import('../pages/teacher/teacher-questions-page'));
+const TeacherAnnouncementsPage = lazy(() => import('../pages/teacher/teacher-announcements-page'));
 
 // Student Portal
 const StudentDashboard = lazy(() => import('../pages/student/student-dashboard'));
@@ -36,6 +38,7 @@ const StudentResultsPage = lazy(() => import('../pages/student/student-results-p
 const StudentAssessmentsPage = lazy(() => import('../pages/student/student-assessments-page'));
 const StudentComplaintsPage = lazy(() => import('../pages/student/student-complaints-page'));
 const StudentFeesPage = lazy(() => import('../pages/student/student-fees-page'));
+const StudentNotificationsPage = lazy(() => import('../pages/student/student-notifications-page'));
 
 // Shared & Department Admin Portal
 const ProfileSettingsPage = lazy(() => import('../pages/common/profile-settings-page'));
@@ -133,6 +136,7 @@ export default function AppRoutes() {
           <Route path="exams" element={<ExamsPage />} />
           <Route path="proctoring" element={<ExamProctoringPage />} />
           <Route path="ai-analytics" element={<AiAnalyticsPage />} />
+          <Route path="users" element={<UsersPage />} />
           <Route path="system" element={<SystemPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
           <Route path="profile" element={<ProfileSettingsPage />} />
@@ -152,6 +156,7 @@ export default function AppRoutes() {
           <Route path="attendance" element={<TeacherAttendancePage />} />
           <Route path="assessments" element={<TeacherAssessmentsPage />} />
           <Route path="questions" element={<TeacherQuestionsPage />} />
+          <Route path="announcements" element={<TeacherAnnouncementsPage />} />
           <Route path="proctoring" element={<ExamProctoringPage />} />
           <Route path="profile" element={<ProfileSettingsPage />} />
         </Route>
@@ -173,6 +178,7 @@ export default function AppRoutes() {
           <Route path="results" element={<StudentResultsPage />} />
           <Route path="fees" element={<StudentFeesPage />} />
           <Route path="complaints" element={<StudentComplaintsPage />} />
+          <Route path="notifications" element={<StudentNotificationsPage />} />
           <Route path="profile" element={<ProfileSettingsPage />} />
         </Route>
 

@@ -19,12 +19,10 @@ import {
   Moon,
   LogOut,
   ArrowRight,
-  Command,
   X,
   UserCheck,
   Layers,
   GraduationCap,
-  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandIcon } from './brand-logo';
@@ -38,7 +36,6 @@ export default function CommandPalette({ isOpen, onClose }) {
   const { theme, toggleTheme } = useThemeStore();
 
   const userRoles = user?.roles || [];
-  const isSuperAdmin = userRoles.includes('super_admin');
   const isDeptAdmin = userRoles.includes('department_admin');
   const isTeacher = userRoles.includes('teacher');
   const isStudent = userRoles.includes('student');
@@ -93,6 +90,30 @@ export default function CommandPalette({ isOpen, onClose }) {
       icon: Sparkles,
       roles: ['super_admin'],
       action: () => navigate('/admin/ai-analytics'),
+    },
+    {
+      id: 'admin-users',
+      title: 'Users & RBAC Role Governance',
+      category: 'Admin Portal',
+      icon: Users,
+      roles: ['super_admin'],
+      action: () => navigate('/admin/users'),
+    },
+    {
+      id: 'teacher-announcements',
+      title: 'Publish & View Course Announcements',
+      category: 'Teacher Portal',
+      icon: Sparkles,
+      roles: ['teacher'],
+      action: () => navigate('/teacher/announcements'),
+    },
+    {
+      id: 'student-notifications',
+      title: 'Notifications & Academic Alerts Center',
+      category: 'Student Portal',
+      icon: Sparkles,
+      roles: ['student'],
+      action: () => navigate('/student/notifications'),
     },
     {
       id: 'admin-system',
@@ -351,35 +372,35 @@ export default function CommandPalette({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div
-        className="bg-white border border-slate-200 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150 text-slate-900"
+        className="modal-surface rounded-2xl w-full max-w-xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-slate-50">
-          <Search className="w-5 h-5 text-slate-400 shrink-0" />
+        <div className="modal-header flex items-center gap-3 px-4 py-3">
+          <Search className="w-5 h-5 text-muted-foreground shrink-0" />
           <input
             type="text"
             autoFocus
             placeholder="Search portal pages, commands, or quick actions..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-transparent border-none text-sm text-slate-900 focus:outline-none placeholder:text-slate-400 font-medium"
+            className="flex-1 bg-transparent border-none text-sm text-foreground focus:outline-none placeholder:text-muted-foreground font-medium"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200 text-slate-600 border border-slate-300">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-secondary text-muted-foreground border border-border">
             ESC
           </kbd>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-200 transition-colors cursor-pointer"
+            className="btn-icon-sm"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Action Results List */}
-        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-slate-100 bg-white dashboard-scrollbar">
+        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-border/50 bg-card dashboard-scrollbar">
           {filteredActions.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
+            <div className="p-8 text-center text-xs text-muted-foreground">
               No matching pages or actions found for "{query}".
             </div>
           ) : (
@@ -397,8 +418,8 @@ export default function CommandPalette({ isOpen, onClose }) {
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer text-xs transition-colors ${
                     isSelected
-                      ? 'bg-primary text-white font-semibold shadow-xs'
-                      : 'text-slate-800 hover:bg-slate-100'
+                      ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                      : 'text-foreground hover:bg-secondary'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -406,7 +427,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                       className={`p-1.5 rounded-lg ${
                         isSelected
                           ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 text-slate-600'
+                          : 'bg-secondary text-muted-foreground'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -415,7 +436,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                       <span className="block font-medium">{item.title}</span>
                       <span
                         className={`text-[10px] block ${
-                          isSelected ? 'text-white/80' : 'text-slate-500'
+                          isSelected ? 'text-white/80' : 'text-muted-foreground'
                         }`}
                       >
                         {item.category}
@@ -425,7 +446,7 @@ export default function CommandPalette({ isOpen, onClose }) {
 
                   <ArrowRight
                     className={`w-3.5 h-3.5 transition-transform ${
-                      isSelected ? 'translate-x-1 text-white' : 'text-slate-400'
+                      isSelected ? 'translate-x-1 text-white' : 'text-muted-foreground'
                     }`}
                   />
                 </div>

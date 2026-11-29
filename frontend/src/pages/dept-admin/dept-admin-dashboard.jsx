@@ -21,24 +21,13 @@ import {
   Award,
   ArrowRight,
   TrendingUp,
-  Clock,
   Sparkles,
   CheckCircle2,
-  AlertCircle,
   RefreshCw,
-  UserCheck,
   ShieldCheck,
   HelpCircle,
-  AlertTriangle,
-  BarChart3,
-  PieChart as PieIcon,
-  Activity,
-  ChevronRight,
   ClipboardCheck,
-  FileText,
-  ArrowUpRight,
   Gauge,
-  SlidersHorizontal,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -78,7 +67,6 @@ export default function DeptAdminDashboard() {
   // 1. Fetch Live Department Telemetry
   const {
     data: telemetryData,
-    isLoading: isTelemetryLoading,
     refetch: refetchTelemetry,
     isFetching,
   } = useQuery({

@@ -5,29 +5,18 @@ import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
-  HelpCircle,
-  AlertTriangle,
   CheckCircle2,
   Clock,
   Sparkles,
-  Send,
-  MessageSquare,
   Search,
-  Filter,
   ShieldAlert,
   Loader2,
   X,
   FileText,
-  UserCheck,
-  ChevronRight,
-  Info,
   RefreshCw,
   Building2,
-  Calendar,
-  AlertCircle,
   Check,
   Eye,
-  SlidersHorizontal,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -75,6 +64,8 @@ export default function DeptComplaintsPage() {
   // Resolution Modal State
   const [activeTicketId, setActiveTicketId] = useState(null);
   const [resolutionStatus, setResolutionStatus] = useState('in_progress');
+  const [resolutionCategory, setResolutionCategory] = useState('academic');
+  const [resolutionPriority, setResolutionPriority] = useState('medium');
   const [resolutionNotes, setResolutionNotes] = useState('');
 
   // 1. Fetch Department Telemetry / Summary
@@ -144,9 +135,11 @@ export default function DeptComplaintsPage() {
 
   // 4. Update Status & Resolution Mutation
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ id, status, resolutionNotes }) => {
+    mutationFn: async ({ id, status, category, priority, resolutionNotes }) => {
       return api.patch(`/complaints/${id}/status`, {
         status,
+        category,
+        priority,
         resolutionNotes,
       });
     },
@@ -182,6 +175,8 @@ export default function DeptComplaintsPage() {
   const openResolutionModal = (ticket) => {
     setActiveTicketId(ticket.id);
     setResolutionStatus(ticket.status === 'open' ? 'in_progress' : ticket.status);
+    setResolutionCategory(ticket.category || 'academic');
+    setResolutionPriority(ticket.priority || 'medium');
     setResolutionNotes(ticket.resolutionNotes || '');
   };
 
@@ -195,6 +190,8 @@ export default function DeptComplaintsPage() {
     updateStatusMutation.mutate({
       id: activeTicketId,
       status: resolutionStatus,
+      category: resolutionCategory,
+      priority: resolutionPriority,
       resolutionNotes: resolutionNotes.trim(),
     });
   };
@@ -441,7 +438,6 @@ export default function DeptComplaintsPage() {
               <tbody className="divide-y divide-border">
                 {complaints.map((item) => {
                   const urgency = Number(item.aiUrgencyScore ?? 0.5);
-                  const isUrgent = item.priority === 'urgent' || urgency >= 0.75;
 
                   return (
                     <tr key={item.id} className="hover:bg-muted/30 transition-colors">
@@ -600,14 +596,14 @@ export default function DeptComplaintsPage() {
       {/* Review & Resolve Modal */}
       {activeTicketId && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden my-8 text-slate-900">
+          <div className="modal-surface w-full max-w-2xl rounded-2xl overflow-hidden my-8">
             {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 bg-white flex items-center justify-between">
+            <div className="modal-header p-5 flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                   Grievance Investigation & Resolution
                 </span>
-                <h3 className="text-lg font-bold text-slate-900">Ticket #{activeTicketId}</h3>
+                <h3 className="text-lg font-bold text-foreground">Ticket #{activeTicketId}</h3>
               </div>
               <button
                 onClick={() => setActiveTicketId(null)}
@@ -619,73 +615,104 @@ export default function DeptComplaintsPage() {
 
             {isLoadingDetail ? (
               <div className="p-12 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-                <p className="text-xs text-slate-500">Loading ticket lifecycle data...</p>
+                <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                <p className="text-xs text-muted-foreground">Loading ticket lifecycle data...</p>
               </div>
             ) : activeTicketDetail ? (
-              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-white">
+              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-card text-foreground">
                 {/* Student Info Card */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="modal-well p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
                       Student Name
                     </span>
-                    <span className="font-bold text-slate-900">{activeTicketDetail.studentName}</span>
+                    <span className="font-bold text-foreground">{activeTicketDetail.studentName}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
                       Roll Number
                     </span>
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono font-bold text-foreground">
                       {activeTicketDetail.studentRollNumber}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
                       Department
                     </span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-foreground">
                       {activeTicketDetail.departmentName || deptName}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">
                       Current Priority
                     </span>
-                    <span className="font-bold capitalize text-blue-600">
+                    <span className="font-bold capitalize text-blue-600 dark:text-blue-400">
                       {activeTicketDetail.priority}
                     </span>
                   </div>
                 </div>
 
-                {/* Complaint Title & Description */}
-                <div className="space-y-1.5">
-                  <h4 className="text-base font-bold text-slate-900">{activeTicketDetail.title}</h4>
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                {/* Complaint Title, Location, Evidence & Description */}
+                <div className="space-y-2">
+                  <h4 className="text-base font-bold text-foreground">{activeTicketDetail.title}</h4>
+                  <div className="modal-well p-4 text-xs text-foreground whitespace-pre-wrap leading-relaxed">
                     {activeTicketDetail.description}
                   </div>
+                  {(activeTicketDetail.location || activeTicketDetail.evidenceUrl) && (
+                    <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
+                      {activeTicketDetail.location && (
+                        <span className="px-2.5 py-1 rounded-lg bg-secondary border border-border text-foreground">
+                          Location: <strong>{activeTicketDetail.location}</strong>
+                        </span>
+                      )}
+                      {activeTicketDetail.evidenceUrl && (
+                        <a
+                          href={activeTicketDetail.evidenceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/30 text-primary font-semibold hover:underline"
+                        >
+                          View Uploaded Evidence Attachment
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {activeTicketDetail.feedbackRating && (
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                      <span className="font-bold text-emerald-500">
+                        Student Resolution Rating: {activeTicketDetail.feedbackRating}/5
+                      </span>
+                      {activeTicketDetail.feedbackComment && (
+                        <p className="text-muted-foreground mt-1 italic">
+                          &ldquo;{activeTicketDetail.feedbackComment}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* AI Triage Insights Banner */}
-                <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 space-y-2">
+                <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 space-y-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-purple-600" />
-                    <span className="text-xs font-bold text-purple-700 uppercase tracking-wide">
+                    <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <span className="text-xs font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wide">
                       UniSmart AI Sentiment & Urgency Assessment
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
                     <div>
-                      <span className="text-slate-500 block text-[11px]">
+                      <span className="text-muted-foreground block text-[11px]">
                         Predicted Academic Category:
                       </span>
-                      <span className="font-bold text-slate-900 capitalize">
+                      <span className="font-bold text-foreground capitalize">
                         {activeTicketDetail.aiPredictedCategory || activeTicketDetail.category}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block text-[11px]">Urgency Score:</span>
-                      <span className="font-bold text-purple-700 font-mono">
+                      <span className="text-muted-foreground block text-[11px]">Urgency Score:</span>
+                      <span className="font-bold text-purple-700 dark:text-purple-300 font-mono">
                         {(Number(activeTicketDetail.aiUrgencyScore ?? 0.5) * 100).toFixed(0)}% / 100%
                       </span>
                     </div>
@@ -696,31 +723,31 @@ export default function DeptComplaintsPage() {
                 {Array.isArray(activeTicketDetail.statusHistory) &&
                   activeTicketDetail.statusHistory.length > 0 && (
                     <div className="space-y-2">
-                      <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                         Ticket Lifecycle History
                       </h5>
                       <div className="space-y-2">
                         {activeTicketDetail.statusHistory.map((hist, idx) => (
                           <div
                             key={hist.id || idx}
-                            className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-start gap-2.5"
+                            className="modal-well p-3 text-xs flex items-start gap-2.5"
                           >
-                            <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                            <Clock className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
                             <div className="flex-1">
                               <div className="flex items-center justify-between">
-                                <span className="font-semibold text-slate-900">
+                                <span className="font-semibold text-foreground">
                                   {hist.oldStatus} &rarr;{' '}
-                                  <span className="text-blue-600 font-bold">{hist.newStatus}</span>
+                                  <span className="text-blue-600 dark:text-blue-400 font-bold">{hist.newStatus}</span>
                                 </span>
-                                <span className="text-[10px] text-slate-500">
+                                <span className="text-[10px] text-muted-foreground">
                                   {new Date(hist.createdAt).toLocaleString()}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
+                              <p className="text-[11px] text-muted-foreground mt-0.5">
                                 By: {hist.changedByName || 'Administrator'}
                               </p>
                               {hist.comment && (
-                                <p className="text-xs text-slate-800 mt-1 italic bg-white p-2 rounded-lg border border-slate-200">
+                                <p className="text-xs text-foreground mt-1 italic bg-card p-2 rounded-lg border border-border">
                                   "{hist.comment}"
                                 </p>
                               )}
@@ -731,26 +758,63 @@ export default function DeptComplaintsPage() {
                     </div>
                   )}
 
-                {/* Resolution Form */}
-                <form onSubmit={handleSaveResolution} className="space-y-4 pt-3 border-t border-slate-200">
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-900">
-                      Set New Grievance Status
-                    </label>
-                    <select
-                      value={resolutionStatus}
-                      onChange={(e) => setResolutionStatus(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                    >
-                      <option value="in_progress">In Progress (Under Investigation)</option>
-                      <option value="resolved">Resolved (Investigation Concluded &amp; Resolved)</option>
-                      <option value="closed">Closed (Concluded / No Further Action)</option>
-                      <option value="rejected">Rejected (Invalid / Non-Applicable Request)</option>
-                    </select>
+                {/* Resolution Form with Admin Classification Override */}
+                <form onSubmit={handleSaveResolution} className="space-y-4 pt-3 border-t border-border">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-foreground">
+                        Set New Grievance Status
+                      </label>
+                      <select
+                        value={resolutionStatus}
+                        onChange={(e) => setResolutionStatus(e.target.value)}
+                        className="input-pro text-xs font-semibold cursor-pointer"
+                      >
+                        <option value="in_progress">In Progress</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="closed">Closed</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-foreground">
+                        Override Category
+                      </label>
+                      <select
+                        value={resolutionCategory}
+                        onChange={(e) => setResolutionCategory(e.target.value)}
+                        className="input-pro text-xs font-semibold cursor-pointer capitalize"
+                      >
+                        <option value="academic">Academic</option>
+                        <option value="facilities">Facilities</option>
+                        <option value="administrative">Administrative</option>
+                        <option value="harassment">Harassment</option>
+                        <option value="examination">Examination</option>
+                        <option value="library">Library</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-foreground">
+                        Override Priority
+                      </label>
+                      <select
+                        value={resolutionPriority}
+                        onChange={(e) => setResolutionPriority(e.target.value)}
+                        className="input-pro text-xs font-semibold cursor-pointer capitalize"
+                      >
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                      </select>
+                    </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-900">
+                    <label className="block text-xs font-bold text-foreground">
                       Administrative Resolution Notes / Response to Student
                     </label>
                     <textarea
@@ -758,9 +822,9 @@ export default function DeptComplaintsPage() {
                       value={resolutionNotes}
                       onChange={(e) => setResolutionNotes(e.target.value)}
                       placeholder="Enter formal findings, actions taken, or instructions for the student..."
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                      className="input-pro h-auto py-2 text-xs resize-y"
                     />
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-muted-foreground">
                       These remarks are permanently recorded into the audit trail and visible to the student.
                     </p>
                   </div>

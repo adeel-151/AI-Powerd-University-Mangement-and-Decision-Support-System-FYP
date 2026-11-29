@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { useThemeStore } from '../../store/theme.store';
+import api from '../../lib/api';
 import {
-  GraduationCap,
   Sparkles,
   ShieldCheck,
   Eye,
@@ -15,20 +15,53 @@ import {
   Building2,
   Lock,
   Mail,
+  KeyRound,
+  X,
+  ArrowLeft,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandLogo } from '../../components/common/brand-logo';
 
-// UniSmart AI Authentication Portal with 1-Click Viva Demo Profiles
+// UniSmart AI Authentication Portal with 1-Click Viva Demo Profiles, 2FA & Password Reset
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Two-Factor Verification state
+  const [twoFactorState, setTwoFactorState] = useState(null); // { challengeToken, devOtpPreview }
+  const [otpCode, setOtpCode] = useState('');
+
+  // Forgot / Reset Password Modal state
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetStep, setResetStep] = useState('request'); // 'request' | 'confirm'
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [devResetPreview, setDevResetPreview] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+
   const login = useAuthStore((state) => state.login);
+  const verifyTwoFactor = useAuthStore((state) => state.verifyTwoFactor);
   const theme = useThemeStore((state) => state.theme);
   const navigate = useNavigate();
+
+  const redirectByRole = (user) => {
+    toast.success(`Welcome back, ${user.firstName} ${user.lastName}!`);
+    const roles = user.roles || [];
+    if (roles.includes('super_admin')) {
+      navigate('/admin');
+    } else if (roles.includes('department_admin')) {
+      navigate('/dept-admin');
+    } else if (roles.includes('teacher')) {
+      navigate('/teacher');
+    } else if (roles.includes('student')) {
+      navigate('/student');
+    } else {
+      navigate('/');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
@@ -39,26 +72,86 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      const { user } = await login(email, password);
-      toast.success(`Welcome back, ${user.firstName} ${user.lastName}!`);
-
-      // Redirect according to primary role
-      const roles = user.roles || [];
-      if (roles.includes('super_admin')) {
-        navigate('/admin');
-      } else if (roles.includes('department_admin')) {
-        navigate('/dept-admin');
-      } else if (roles.includes('teacher')) {
-        navigate('/teacher');
-      } else if (roles.includes('student')) {
-        navigate('/student');
-      } else {
-        navigate('/');
+      const result = await login(email, password);
+      if (result.requiresTwoFactor) {
+        setTwoFactorState({
+          challengeToken: result.challengeToken,
+          devOtpPreview: result.devOtpPreview || '',
+        });
+        toast.info(result.message || 'Two-factor OTP required to complete sign-in.');
+        return;
       }
+      redirectByRole(result.user);
     } catch (err) {
       toast.error(err.message || 'Authentication failed. Please check credentials.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e?.preventDefault();
+    if (!otpCode.trim() || !twoFactorState?.challengeToken) {
+      toast.error('Please enter the 6-digit verification code.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const { user } = await verifyTwoFactor(twoFactorState.challengeToken, otpCode.trim());
+      setTwoFactorState(null);
+      setOtpCode('');
+      redirectByRole(user);
+    } catch (err) {
+      toast.error(err.message || 'Invalid or expired verification code.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e?.preventDefault();
+    if (!resetEmail.trim()) {
+      toast.error('Enter your institutional email address.');
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const res = await api.post('/auth/forgot-password', { email: resetEmail.trim() });
+      const devToken = res.data?.devResetToken || '';
+      setDevResetPreview(devToken);
+      if (devToken) setResetToken(devToken);
+      setResetStep('confirm');
+      toast.success(res.message || 'Password reset token generated.');
+    } catch (err) {
+      toast.error(err.message || 'Unable to process password reset request.');
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const handleConfirmReset = async (e) => {
+    e?.preventDefault();
+    if (!resetToken.trim() || newPassword.length < 8) {
+      toast.error('Provide a valid reset token and a new password (min 8 characters).');
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const res = await api.post('/auth/reset-password', {
+        token: resetToken.trim(),
+        newPassword,
+      });
+      toast.success(res.message || 'Password updated! You can now sign in.');
+      setShowResetModal(false);
+      setResetStep('request');
+      setResetToken('');
+      setDevResetPreview('');
+      setNewPassword('');
+      if (resetEmail) setEmail(resetEmail);
+    } catch (err) {
+      toast.error(err.message || 'Password reset failed.');
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -189,66 +282,262 @@ export default function LoginPage() {
               <div className="flex-grow border-t border-border" />
             </div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-foreground/90">Institutional Email</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. admin@unismart.edu"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-secondary border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
-                  />
+            {/* Form (Sign-in or 2FA Verification Step) */}
+            {twoFactorState ? (
+              <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/25 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                    <KeyRound className="w-4 h-4" />
+                    <span>Two-Factor Authentication Required</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Enter the 6-digit verification OTP to complete authentication for <span className="font-mono text-foreground">{email}</span>.
+                  </p>
+                  {twoFactorState.devOtpPreview && (
+                    <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-500 flex items-center justify-between">
+                      <span>Dev OTP Preview: <strong>{twoFactorState.devOtpPreview}</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => setOtpCode(twoFactorState.devOtpPreview)}
+                        className="underline font-sans font-semibold cursor-pointer"
+                      >
+                        Fill Code
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-foreground/90">Password</label>
-                  <span className="text-[11px] text-muted-foreground font-mono">Default: Password123!</span>
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-foreground/90">6-Digit OTP Code</label>
                   <input
-                    type={showPassword ? 'text' : 'password'}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
                     required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-secondary border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                    placeholder="Enter 6-digit code"
+                    className="input-pro font-mono tracking-widest text-center text-base"
                   />
+                </div>
+
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    onClick={() => {
+                      setTwoFactorState(null);
+                      setOtpCode('');
+                    }}
+                    className="btn-secondary btn-md"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="btn-ai btn-lg flex-1"
+                  >
+                    {isSubmitting ? (
+                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <span>Verify & Sign In</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
                   </button>
                 </div>
-              </div>
+              </form>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-foreground/90">Institutional Email</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="e.g. admin@unismart.edu"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-secondary border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
+                    />
+                  </div>
+                </div>
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="btn-ai btn-lg w-full"
-              >
-                {isSubmitting ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Authenticate & Enter Portal</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-foreground/90">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetEmail(email || '');
+                        setResetStep('request');
+                        setShowResetModal(true);
+                      }}
+                      className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-secondary border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground font-mono text-right">Default: Password123!</p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn-ai btn-lg w-full"
+                >
+                  {isSubmitting ? (
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>Authenticate & Enter Portal</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Password Reset Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="modal-surface w-full max-w-md overflow-hidden">
+            <div className="modal-header px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">Reset Portal Password</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {resetStep === 'request' ? 'Request a secure single-use reset token' : 'Confirm token and choose a new password'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {resetStep === 'request' ? (
+              <form onSubmit={handleForgotPassword} className="p-5 space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground/90">Institutional Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="user@unismart.edu"
+                    className="input-pro"
+                  />
+                </div>
+                <div className="modal-footer px-0 pt-3 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowResetModal(false)}
+                    className="btn-secondary btn-md"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isResetting}
+                    className="btn-primary btn-md"
+                  >
+                    {isResetting ? 'Issuing Token...' : 'Request Reset Token'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmReset} className="p-5 space-y-4">
+                {devResetPreview && (
+                  <div className="modal-well p-3 text-xs space-y-1">
+                    <p className="font-semibold text-amber-500">Dev Token Preview (Non-Production Only):</p>
+                    <p className="font-mono break-all text-foreground select-all">{devResetPreview}</p>
+                  </div>
+                )}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground/90">Reset Token</label>
+                  <input
+                    type="text"
+                    required
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                    placeholder="Paste single-use reset token"
+                    className="input-pro font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground/90">New Password (min 8 chars)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new strong password"
+                    className="input-pro"
+                  />
+                </div>
+                <div className="modal-footer px-0 pt-3 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResetStep('request')}
+                    className="btn-ghost btn-sm"
+                  >
+                    Back
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowResetModal(false)}
+                      className="btn-secondary btn-md"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isResetting}
+                      className="btn-primary btn-md"
+                    >
+                      {isResetting ? 'Updating...' : 'Update Password'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

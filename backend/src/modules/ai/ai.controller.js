@@ -14,7 +14,7 @@ class AiController {
   });
 
   static chatWithCopilot = asyncHandler(async (req, res) => {
-    const result = await AiService.chatWithCopilot(req.body, req.user);
+    const result = await AiService.chatWithCopilot(req.body, req.user, req);
     return ApiResponse.success(res, result, 'AI Copilot response generated');
   });
 
@@ -24,8 +24,28 @@ class AiController {
   });
 
   static triageComplaint = asyncHandler(async (req, res) => {
-    const triage = await AiService.triageComplaint(req.body);
+    const triage = await AiService.triageComplaint(req.body, req.user, req);
     return ApiResponse.success(res, triage, 'Automated complaint triage analysis completed');
+  });
+
+  static submitMessageFeedback = asyncHandler(async (req, res) => {
+    const updated = await AiService.submitMessageFeedback(
+      req.params.id,
+      req.body.rating,
+      req.user,
+      req
+    );
+    return ApiResponse.success(res, updated, 'AI response feedback recorded');
+  });
+
+  static getGovernanceMetrics = asyncHandler(async (_req, res) => {
+    const metrics = await AiService.getGovernanceMetrics();
+    return ApiResponse.success(res, metrics, 'AI observability and token telemetry retrieved');
+  });
+
+  static getEvaluationReport = asyncHandler(async (_req, res) => {
+    const report = await AiService.getEvaluationReport();
+    return ApiResponse.success(res, report, 'AI evaluation dataset benchmarks retrieved');
   });
 
   static listRiskAssessments = asyncHandler(async (req, res) => {

@@ -1,7 +1,7 @@
 const { query } = require('../../database/pool');
 
 class TimetableRepository {
-  static async listSlots({ sectionId, roomId, teacherId, dayOfWeek, departmentId, sessionId, studentId } = {}) {
+  static async listSlots({ sectionId, roomId, teacherId, dayOfWeek, departmentId, sessionId, studentId, approvalStatus, includeDrafts = true } = {}) {
     let sql = `
       SELECT 
         ts.id,
@@ -62,6 +62,9 @@ class TimetableRepository {
         ts.day_of_week AS "dayOfWeek",
         ts.start_time AS "startTime",
         ts.end_time AS "endTime",
+        ts.approval_status AS "approvalStatus",
+        ts.approved_by AS "approvedBy",
+        ts.approved_at AS "approvedAt",
         ts.created_at AS "createdAt",
         ts.updated_at AS "updatedAt"
       FROM timetable_slots ts
@@ -107,6 +110,12 @@ class TimetableRepository {
       sql += ` AND sec.session_id = $${paramIndex++}`;
       params.push(sessionId);
     }
+    if (approvalStatus) {
+      sql += ` AND ts.approval_status = $${paramIndex++}`;
+      params.push(approvalStatus);
+    } else if (!includeDrafts) {
+      sql += ` AND ts.approval_status = 'approved'`;
+    }
 
     sql += ` ORDER BY 
       CASE ts.day_of_week
@@ -144,6 +153,9 @@ class TimetableRepository {
         ts.day_of_week AS "dayOfWeek",
         ts.start_time AS "startTime",
         ts.end_time AS "endTime",
+        ts.approval_status AS "approvalStatus",
+        ts.approved_by AS "approvedBy",
+        ts.approved_at AS "approvedAt",
         ts.created_at AS "createdAt",
         ts.updated_at AS "updatedAt"
       FROM timetable_slots ts
@@ -222,15 +234,15 @@ class TimetableRepository {
     return collisions;
   }
 
-  static async createSlot({ sectionId, roomId, dayOfWeek, startTime, endTime }, client) {
+  static async createSlot({ sectionId, roomId, dayOfWeek, startTime, endTime, approvalStatus = 'approved' }, client) {
     const sql = `
-      INSERT INTO timetable_slots (section_id, room_id, day_of_week, start_time, end_time)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO timetable_slots (section_id, room_id, day_of_week, start_time, end_time, approval_status)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id, section_id AS "sectionId", room_id AS "roomId", day_of_week AS "dayOfWeek",
-                start_time AS "startTime", end_time AS "endTime", created_at AS "createdAt"
+                start_time AS "startTime", end_time AS "endTime", approval_status AS "approvalStatus", created_at AS "createdAt"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
-    const result = await executeQuery(sql, [sectionId, roomId, dayOfWeek, startTime, endTime]);
+    const result = await executeQuery(sql, [sectionId, roomId, dayOfWeek, startTime, endTime, approvalStatus || 'approved']);
     return result.rows[0];
   }
 
@@ -255,6 +267,10 @@ class TimetableRepository {
       setClauses.push(`end_time = $${index++}`);
       params.push(fields.endTime);
     }
+    if (fields.approvalStatus !== undefined) {
+      setClauses.push(`approval_status = $${index++}`);
+      params.push(fields.approvalStatus);
+    }
 
     if (setClauses.length === 0) return null;
 
@@ -263,7 +279,7 @@ class TimetableRepository {
       SET ${setClauses.join(', ')}
       WHERE id = $1
       RETURNING id, section_id AS "sectionId", room_id AS "roomId", day_of_week AS "dayOfWeek",
-                start_time AS "startTime", end_time AS "endTime", updated_at AS "updatedAt"
+                start_time AS "startTime", end_time AS "endTime", approval_status AS "approvalStatus", updated_at AS "updatedAt"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, params);
@@ -276,13 +292,14 @@ class TimetableRepository {
     return result.rows[0] || null;
   }
 
-  static async getWeeklySchedule({ sectionId, roomId, teacherId, studentId, departmentId }) {
+  static async getWeeklySchedule({ sectionId, roomId, teacherId, studentId, departmentId, includeDrafts = true }) {
     let sql = `
       SELECT 
         ts.id,
         ts.day_of_week AS "dayOfWeek",
         ts.start_time AS "startTime",
         ts.end_time AS "endTime",
+        ts.approval_status AS "approvalStatus",
         sec.id AS "sectionId",
         sec.section_name AS "sectionName",
         c.course_code AS "courseCode",
@@ -323,6 +340,9 @@ class TimetableRepository {
     if (departmentId) {
       sql += ` AND c.department_id = $${paramIndex++}`;
       params.push(departmentId);
+    }
+    if (!includeDrafts) {
+      sql += ` AND ts.approval_status = 'approved'`;
     }
 
     sql += ` ORDER BY 
@@ -407,25 +427,69 @@ class TimetableRepository {
     return result.rows;
   }
 
-  static async bulkCreateSlots(slots, client) {
+  static async bulkCreateSlots(slots, client, approvalStatus = 'approved') {
     if (!slots || slots.length === 0) return [];
     const values = [];
     const params = [];
     let pIdx = 1;
 
     for (const slot of slots) {
-      values.push(`($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++})`);
-      params.push(slot.sectionId, slot.roomId, slot.dayOfWeek, slot.startTime, slot.endTime);
+      values.push(`($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++})`);
+      params.push(
+        slot.sectionId,
+        slot.roomId,
+        slot.dayOfWeek,
+        slot.startTime,
+        slot.endTime,
+        slot.approvalStatus || approvalStatus
+      );
     }
 
     const sql = `
-      INSERT INTO timetable_slots (section_id, room_id, day_of_week, start_time, end_time)
+      INSERT INTO timetable_slots (section_id, room_id, day_of_week, start_time, end_time, approval_status)
       VALUES ${values.join(', ')}
       RETURNING id, section_id AS "sectionId", room_id AS "roomId", day_of_week AS "dayOfWeek",
-                start_time AS "startTime", end_time AS "endTime"
+                start_time AS "startTime", end_time AS "endTime", approval_status AS "approvalStatus"
     `;
     const executeQuery = client ? client.query.bind(client) : query;
     const result = await executeQuery(sql, params);
+    return result.rows;
+  }
+
+  static async approveSlots({ slotIds = null, departmentId = null, sessionId = null, approvalStatus = 'approved', approvedBy = null } = {}) {
+    const params = [approvalStatus, approvedBy];
+    let idx = 3;
+    const conditions = [];
+
+    if (Array.isArray(slotIds) && slotIds.length > 0) {
+      conditions.push(`ts.id = ANY($${idx++}::bigint[])`);
+      params.push(slotIds);
+    } else {
+      conditions.push(`ts.approval_status = 'draft'`);
+    }
+
+    if (departmentId) {
+      conditions.push(`c.department_id = $${idx++}`);
+      params.push(departmentId);
+    }
+    if (sessionId) {
+      conditions.push(`sec.session_id = $${idx++}`);
+      params.push(sessionId);
+    }
+
+    const sql = `
+      UPDATE timetable_slots ts
+      SET approval_status = $1,
+          approved_by = $2,
+          approved_at = CURRENT_TIMESTAMP,
+          updated_at = CURRENT_TIMESTAMP
+      FROM sections sec
+      JOIN courses c ON c.id = sec.course_id
+      WHERE ts.section_id = sec.id
+        AND ${conditions.join(' AND ')}
+      RETURNING ts.id, ts.section_id AS "sectionId", ts.approval_status AS "approvalStatus", ts.approved_at AS "approvedAt"
+    `;
+    const result = await query(sql, params);
     return result.rows;
   }
 }

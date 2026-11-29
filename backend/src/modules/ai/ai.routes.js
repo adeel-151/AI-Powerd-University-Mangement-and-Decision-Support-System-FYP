@@ -10,6 +10,7 @@ const {
   queryRiskAssessmentsSchema,
   optimizeTimetableSchema,
   analyzeProctoringSchema,
+  messageFeedbackSchema,
 } = require('./ai.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -43,10 +44,21 @@ router.post(
   validateRequest(generateQuestionsSchema),
   AiController.generateQuestions
 );
+router.post(
+  '/question-draft',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
+  validateRequest(generateQuestionsSchema),
+  AiController.generateQuestions
+);
 
 // Automated complaint sentiment & urgency classification
 router.post(
   '/triage-complaint',
+  validateRequest(triageComplaintSchema),
+  AiController.triageComplaint
+);
+router.post(
+  '/classify-complaint',
   validateRequest(triageComplaintSchema),
   AiController.triageComplaint
 );
@@ -108,6 +120,27 @@ router.post(
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
   validateRequest(analyzeProctoringSchema),
   AiController.analyzeProctoringTelemetry
+);
+
+// Thumbs up / down feedback rating on AI assistant message (Authenticated owner or admin)
+router.post(
+  '/messages/:id/feedback',
+  validateRequest(messageFeedbackSchema),
+  AiController.submitMessageFeedback
+);
+
+// AI Observability, Token/Cost Telemetry & Fallback Rate (Admins)
+router.get(
+  '/metrics',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  AiController.getGovernanceMetrics
+);
+
+// Offline AI Evaluation Benchmark Metrics (Admins)
+router.get(
+  '/evaluation',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  AiController.getEvaluationReport
 );
 
 module.exports = router;

@@ -1,11 +1,12 @@
 const express = require('express');
-const { StatusCodes } = require('http-status-codes');
 const { getSystemMetrics } = require('../../middleware/metrics.middleware');
 const { cache } = require('../../utils/cache');
 const { pool } = require('../../database/pool');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const { ROLES } = require('../../constants/roles');
+const ApiResponse = require('../../utils/api-response');
+const asyncHandler = require('../../utils/async-handler');
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ router.get(
   '/',
   authenticate,
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
-  async (_req, res) => {
+  asyncHandler(async (_req, res) => {
     const systemMetrics = getSystemMetrics();
     const cacheMetrics = cache.getMetrics();
 
@@ -29,16 +30,17 @@ router.get(
       maxAllowed: 20,
     };
 
-    return res.status(StatusCodes.OK).json({
-      success: true,
-      timestamp: new Date().toISOString(),
-      data: {
+    return ApiResponse.success(
+      res,
+      {
         ...systemMetrics,
         database: dbMetrics,
         cache: cacheMetrics,
       },
-    });
-  }
+      'System metrics retrieved',
+      { timestamp: new Date().toISOString() }
+    );
+  })
 );
 
 module.exports = router;

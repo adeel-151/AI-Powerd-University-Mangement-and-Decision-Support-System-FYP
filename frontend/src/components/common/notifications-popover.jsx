@@ -7,7 +7,6 @@ import {
   Check,
   CheckCheck,
   Clock,
-  Sparkles,
   AlertTriangle,
   GraduationCap,
   CalendarClock,
@@ -16,7 +15,6 @@ import {
   Server,
   RefreshCw,
   Inbox,
-  Filter,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -148,7 +146,7 @@ export default function NotificationsPopover() {
     refetchOnWindowFocus: true,
   });
 
-  const notifications = notificationsResponse || [];
+  const notifications = useMemo(() => notificationsResponse || [], [notificationsResponse]);
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.isRead).length,
     [notifications]

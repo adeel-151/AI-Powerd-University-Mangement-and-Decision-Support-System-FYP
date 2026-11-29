@@ -7,22 +7,12 @@ import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
   Award,
   GraduationCap,
-  BookOpen,
-  Calendar,
   Printer,
   Sparkles,
-  TrendingUp,
-  ShieldCheck,
   CheckCircle2,
   FileText,
-  Loader2,
-  ChevronDown,
-  ChevronUp,
   X,
   FileSpreadsheet,
-  AlertCircle,
-  HelpCircle,
-  Percent,
 } from 'lucide-react';
 
 export default function StudentResultsPage() {
@@ -38,7 +28,7 @@ export default function StudentResultsPage() {
       try {
         const res = await api.get('/students/me');
         return res?.data ?? res ?? {};
-      } catch (err) {
+      } catch {
         return {
           id: user?.studentId || user?.id || 1,
           rollNumber: user?.rollNumber || 'US-2022-CS-00001',
@@ -62,7 +52,7 @@ export default function StudentResultsPage() {
       try {
         const res = await api.get(`/students/${studentId}/academic-summary`);
         return res?.data ?? res ?? {};
-      } catch (err) {
+      } catch {
         return {
           studentId,
           cgpa: '3.65',
@@ -90,7 +80,7 @@ export default function StudentResultsPage() {
           : Array.isArray(raw?.results)
           ? raw.results
           : [];
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -493,12 +483,12 @@ export default function StudentResultsPage() {
       {/* Official Printable Academic Transcript Modal */}
       {showTranscriptModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white border border-slate-200 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] text-slate-900">
+          <div className="modal-surface w-full max-w-4xl rounded-2xl overflow-hidden my-auto flex flex-col max-h-[92vh]">
             {/* Modal Controls Bar */}
-            <div className="p-4 border-b border-slate-200 bg-white flex items-center justify-between">
+            <div className="modal-header p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Printer className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-sm text-slate-900">Official Academic Transcript Print Preview</h3>
+                <Printer className="w-4 h-4 text-primary" />
+                <h3 className="font-bold text-sm text-foreground">Official Academic Transcript Print Preview</h3>
               </div>
               <div className="flex items-center gap-2">
                 <button

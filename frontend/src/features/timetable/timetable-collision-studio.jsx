@@ -12,31 +12,21 @@ import {
   User,
   Plus,
   Trash2,
-  Filter,
   Search,
   Sparkles,
   Grid3X3,
   List,
-  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Building2,
   Users,
   Printer,
-  ChevronRight,
   X,
   Loader2,
-  ArrowRight,
-  RefreshCw,
   Play,
-  GraduationCap,
   ShieldCheck,
   ShieldAlert,
-  Flame,
   LayoutGrid,
-  Maximize2,
-  HelpCircle,
-  Download,
 } from 'lucide-react';
 
 export const STANDARD_TIME_SLOTS = [
@@ -79,7 +69,7 @@ export function formatTime12(timeStr) {
 export default function TimetableCollisionStudio({
   scopedDepartmentId = null,
   departmentName = null,
-  isSuperAdmin = false,
+  isSuperAdmin: _isSuperAdmin = false,
 }) {
   const queryClient = useQueryClient();
 
@@ -175,7 +165,7 @@ export default function TimetableCollisionStudio({
     staleTime: 60000,
   });
 
-  const slots = slotsData || [];
+  const slots = useMemo(() => slotsData || [], [slotsData]);
   const sections = sectionsData || [];
   const rooms = roomsData || [];
   const sessions = sessionsData || [];
@@ -185,7 +175,7 @@ export default function TimetableCollisionStudio({
   // Real-Time In-Memory Conflict Analyzer
   // Detects: Room Clashes, Teacher Clashes, Section Clashes, Capacity Deficits
   // -------------------------------------------------------------
-  const { slotConflictMap, totalConflictsCount, conflictList } = useMemo(() => {
+  const { slotConflictMap, totalConflictsCount } = useMemo(() => {
     const conflictMap = new Map();
     const allConflicts = [];
 
@@ -424,7 +414,11 @@ export default function TimetableCollisionStudio({
         setAiSimulationResult(data);
         toast.info(`AI Constraint Solver Simulation: ${data.summary?.scheduledCount || 0} slots placed conflict-free!`);
       } else {
-        toast.success(`AI Schedule Committed! ${data.summary?.scheduledCount || 0} conflict-free slots saved to database.`);
+        const msg =
+          variables.mode === 'draft'
+            ? `AI Draft Schedule Saved! ${data.summary?.scheduledCount || 0} slot(s) await admin approval.`
+            : `AI Schedule Published! ${data.summary?.scheduledCount || 0} conflict-free slots live.`;
+        toast.success(msg);
         queryClient.invalidateQueries({ queryKey: ['timetable-studio-slots'] });
         queryClient.invalidateQueries({ queryKey: ['timetable-slots'] });
         setIsAiSolverOpen(false);
@@ -433,6 +427,28 @@ export default function TimetableCollisionStudio({
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'AI Timetable Optimization failed');
+    },
+  });
+
+  // Approve Pending Draft Timetable Slots
+  const approveDraftsMutation = useMutation({
+    mutationFn: async () => {
+      return api.post('/timetable/approve', {
+        departmentId: scopedDepartmentId
+          ? Number(scopedDepartmentId)
+          : selectedDept
+          ? Number(selectedDept)
+          : undefined,
+        approvalStatus: 'approved',
+      });
+    },
+    onSuccess: (res) => {
+      toast.success(res.message || 'Draft timetable slots approved and published to students!');
+      queryClient.invalidateQueries({ queryKey: ['timetable-studio-slots'] });
+      queryClient.invalidateQueries({ queryKey: ['timetable-slots'] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to approve draft slots');
     },
   });
 
@@ -453,6 +469,7 @@ export default function TimetableCollisionStudio({
   const uniqueRoomsCount = new Set(filteredSlots.map((s) => s.roomId)).size;
   const uniqueFacultyCount = new Set(filteredSlots.map((s) => s.teacherId).filter(Boolean)).size;
   const activeDaySlotsCount = filteredSlots.filter((s) => s.dayOfWeek === activeDay).length;
+  const draftSlotsCount = filteredSlots.filter((s) => s.approvalStatus === 'draft').length;
 
   return (
     <div className="space-y-6">
@@ -493,6 +510,29 @@ export default function TimetableCollisionStudio({
 
           {/* Action Button Strip */}
           <div className="flex flex-wrap items-center gap-2.5">
+            {draftSlotsCount > 0 && (
+              <button
+                type="button"
+                disabled={approveDraftsMutation.isPending}
+                onClick={async () => {
+                  if (
+                    await confirmAction({
+                      title: 'Approve & Publish Draft Schedule',
+                      description: `Approve ${draftSlotsCount} drafted slot(s) and make them visible to students and faculty?`,
+                      confirmText: 'Approve & Publish',
+                      variant: 'primary',
+                    })
+                  ) {
+                    approveDraftsMutation.mutate();
+                  }
+                }}
+                className="btn-success"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Approve Drafts ({draftSlotsCount})</span>
+              </button>
+            )}
+
             <button
               onClick={() => printElementById('printable-timetable-datesheet', 'UniSmart_Schedule_Matrix')}
               className="btn-secondary"
@@ -1521,7 +1561,7 @@ export default function TimetableCollisionStudio({
                   Close
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={aiOptimizeMutation.isPending}
@@ -1530,7 +1570,17 @@ export default function TimetableCollisionStudio({
                   >
                     {aiOptimizeMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <Play className="w-3.5 h-3.5" />
-                    <span>Run AI Simulation</span>
+                    <span>Simulate</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={aiOptimizeMutation.isPending}
+                    onClick={() => aiOptimizeMutation.mutate({ mode: 'draft' })}
+                    className="btn-secondary"
+                  >
+                    {aiOptimizeMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Save as Draft</span>
                   </button>
 
                   <button
@@ -1552,7 +1602,7 @@ export default function TimetableCollisionStudio({
                   >
                     {aiOptimizeMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Commit & Publish Schedule</span>
+                    <span>Commit &amp; Publish Schedule</span>
                   </button>
                 </div>
               </div>

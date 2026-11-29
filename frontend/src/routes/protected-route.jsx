@@ -1,6 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
-import { Loader2 } from 'lucide-react';
 import { BrandIcon } from '../components/common/brand-logo';
 
 export function ProtectedRoute({ children, allowedRoles = [] }) {

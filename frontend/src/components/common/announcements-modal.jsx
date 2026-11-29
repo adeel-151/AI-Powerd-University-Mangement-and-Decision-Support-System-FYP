@@ -6,15 +6,12 @@ import { toast } from 'sonner';
 import {
   Megaphone,
   Plus,
-  Calendar,
   Clock,
-  Sparkles,
   AlertTriangle,
   X,
   Trash2,
   Users,
   Search,
-  CheckCircle2,
   Loader2,
   Pin,
   ChevronDown,
@@ -22,8 +19,6 @@ import {
   ShieldCheck,
   GraduationCap,
   Briefcase,
-  AlertCircle,
-  Filter,
   RefreshCw,
 } from 'lucide-react';
 
@@ -92,7 +87,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
     refetchInterval: isOpen ? 12000 : false, // Poll every 12 seconds when open
   });
 
-  const announcements = announcementsResponse || [];
+  const announcements = useMemo(() => announcementsResponse || [], [announcementsResponse]);
 
   // Create Announcement Mutation
   const createMutation = useMutation({
@@ -178,26 +173,26 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
       onClick={onClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[88vh] overflow-hidden relative animate-in zoom-in-95 duration-150 text-slate-900"
+        className="modal-surface rounded-2xl w-full max-w-4xl flex flex-col max-h-[88vh] overflow-hidden relative animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+        <div className="modal-header p-4 sm:p-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
               <Megaphone className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-slate-900 tracking-tight">
+                <h3 className="font-bold text-base text-foreground tracking-tight">
                   Campus Bulletin & Official Notices
                 </h3>
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 text-[10px] font-semibold font-mono">
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-semibold font-mono">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Live Sync
                 </span>
               </div>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Official institutional circulars, academic notices, and departmental alerts.
               </p>
             </div>
@@ -239,10 +234,10 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         {isPublishing && (
           <form
             onSubmit={handlePublishSubmit}
-            className="p-4 sm:p-5 rounded-none border-b border-slate-200 bg-slate-50 space-y-3.5 animate-in slide-in-from-top-2 duration-200 shrink-0 text-slate-900"
+            className="p-4 sm:p-5 rounded-none border-b border-border bg-secondary/40 space-y-3.5 animate-in slide-in-from-top-2 duration-200 shrink-0 text-foreground"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-              <span className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                 <Pin className="w-4 h-4 text-primary" /> Draft Campus Circular
               </span>
               <button
@@ -256,13 +251,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                <label className="block text-[11px] font-semibold text-foreground mb-1">
                   Target Audience
                 </label>
                 <select
                   value={formData.targetAudience}
                   onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 cursor-pointer"
+                  className="input-pro text-xs cursor-pointer"
                 >
                   <option value="all">Campus-wide (All Students & Faculty)</option>
                   <option value="students">Enrolled Students Only</option>
@@ -271,13 +266,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+                <label className="block text-[11px] font-semibold text-foreground mb-1">
                   Notice Urgency / Priority
                 </label>
                 <select
                   value={formData.priority}
                   onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 cursor-pointer"
+                  className="input-pro text-xs cursor-pointer"
                 >
                   <option value="standard">Standard (General Campus Notice)</option>
                   <option value="high">High (Action Required / Deadline)</option>
@@ -288,7 +283,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] font-semibold text-foreground mb-1">
                 Notice Title <span className="text-destructive">*</span>
               </label>
               <input
@@ -298,12 +293,12 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                 placeholder="e.g., Final Examination Datesheet Fall 2026 Notification"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 placeholder:text-slate-400"
+                className="input-pro text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] font-semibold text-foreground mb-1">
                 Circular Content & Body <span className="text-destructive">*</span>
               </label>
               <textarea
@@ -312,7 +307,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                 placeholder="Detail official instructions, circular numbers, relevant academic policies, and department contact info..."
                 value={formData.content}
                 onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 placeholder:text-slate-400 resize-y min-h-[75px]"
+                className="input-pro h-auto py-2 text-xs resize-y min-h-[75px]"
               />
             </div>
 
@@ -341,22 +336,22 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         )}
 
         {/* Filter and Search Bar */}
-        <div className="p-3.5 sm:px-5 border-b border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="p-3.5 sm:px-5 border-b border-border bg-secondary/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Search Box */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search circulars, topics, authors..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8.5 pr-8 py-1.5 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-slate-900 placeholder:text-slate-400"
+              className="input-pro pl-8.5 pr-8 text-xs"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -365,7 +360,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
 
           {/* Priority & Audience Filters */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-xl border border-slate-200 text-xs">
+            <div className="flex items-center gap-1 bg-muted p-0.5 rounded-xl border border-border text-xs">
               {['all', 'urgent', 'high', 'standard'].map((p) => (
                 <button
                   key={p}
@@ -374,7 +369,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-medium capitalize transition-all cursor-pointer ${
                     selectedPriority === p
                       ? 'bg-primary text-white shadow-xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {p}
@@ -382,7 +377,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               ))}
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-xl border border-slate-200 text-xs">
+            <div className="flex items-center gap-1 bg-muted p-0.5 rounded-xl border border-border text-xs">
               {[
                 { id: 'all', label: 'All Portals' },
                 { id: 'students', label: 'Students' },
@@ -394,8 +389,8 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   onClick={() => setSelectedAudience(aud.id)}
                   className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
                     selectedAudience === aud.id
-                      ? 'bg-white text-slate-900 font-semibold border border-slate-300 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-card text-foreground font-semibold border border-border shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {aud.label}
@@ -406,19 +401,19 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         </div>
 
         {/* Announcements List Container */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-white dashboard-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-card dashboard-scrollbar">
           {isLoading ? (
-            <div className="p-16 text-center text-xs text-slate-500 space-y-2">
+            <div className="p-16 text-center text-xs text-muted-foreground space-y-2">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" />
               <p>Fetching verified announcements from live database...</p>
             </div>
           ) : filteredAnnouncements.length === 0 ? (
-            <div className="p-16 text-center text-xs text-slate-500 space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+            <div className="p-16 text-center text-xs text-muted-foreground space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center mx-auto text-muted-foreground">
                 <Megaphone className="w-6 h-6" />
               </div>
-              <p className="font-semibold text-slate-900 text-sm">No announcements found</p>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <p className="font-semibold text-foreground text-sm">No announcements found</p>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                 {searchQuery || selectedPriority !== 'all' || selectedAudience !== 'all'
                   ? 'Try broadening your search term or clearing active filters.'
                   : 'There are no active official bulletins posted at this time.'}
@@ -441,12 +436,12 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
               return (
                 <div
                   key={item.id}
-                  className={`p-4 sm:p-4.5 rounded-2xl border transition-all relative group bg-white hover:shadow-md ${
+                  className={`p-4 sm:p-4.5 rounded-2xl border transition-all relative group bg-card hover:shadow-md border-border border-l-4 ${
                     isUrgent
-                      ? 'border-l-4 border-l-rose-500 border-slate-200 bg-rose-50/50'
+                      ? 'border-l-rose-500'
                       : isHigh
-                      ? 'border-l-4 border-l-amber-500 border-slate-200 bg-amber-50/50'
-                      : 'border-l-4 border-l-blue-500 border-slate-200 bg-slate-50/80'
+                      ? 'border-l-amber-500'
+                      : 'border-l-primary'
                   }`}
                 >
                   {/* Top Meta Header */}
@@ -456,10 +451,10 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border flex items-center gap-1 ${
                           isUrgent
-                            ? 'bg-rose-50 text-rose-600 border-rose-200 ring-2 ring-rose-500/10 animate-pulse'
+                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 ring-2 ring-rose-500/10 animate-pulse'
                             : isHigh
-                            ? 'bg-amber-50 text-amber-600 border-amber-200'
-                            : 'bg-blue-50 text-blue-600 border-blue-200'
+                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                            : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
                         }`}
                       >
                         {isUrgent && <AlertTriangle className="w-2.5 h-2.5" />}
@@ -467,13 +462,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                       </span>
 
                       {/* Target Audience Pill */}
-                      <span className="text-[10px] text-slate-600 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 flex items-center gap-1 font-medium capitalize">
+                      <span className="text-[10px] text-muted-foreground px-2 py-0.5 rounded-full bg-secondary border border-border flex items-center gap-1 font-medium capitalize">
                         {item.targetAudience === 'students' ? (
                           <GraduationCap className="w-3 h-3 text-primary" />
                         ) : item.targetAudience === 'teachers' ? (
                           <Briefcase className="w-3 h-3 text-amber-500" />
                         ) : (
-                          <Users className="w-3 h-3 text-slate-400" />
+                          <Users className="w-3 h-3 text-muted-foreground" />
                         )}
                         <span>
                           {item.targetAudience === 'all'
@@ -484,7 +479,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                     </div>
 
                     {/* Timestamp & Actions */}
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1 text-[10px] font-mono">
                         <Clock className="w-3 h-3" />
                         {formatRelativeTime(item.publishedAt || item.createdAt)}
@@ -515,7 +510,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(item.id)}
-                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-destructive/10 text-slate-400 hover:text-destructive rounded-lg transition-all cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition-all cursor-pointer"
                             title="Delete announcement"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -526,13 +521,13 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   </div>
 
                   {/* Title */}
-                  <h4 className="font-bold text-sm text-slate-900 leading-snug">
+                  <h4 className="font-bold text-sm text-foreground leading-snug">
                     {item.title}
                   </h4>
 
                   {/* Content Body */}
                   <p
-                    className={`text-xs text-slate-700 leading-relaxed whitespace-pre-line mt-1.5 ${
+                    className={`text-xs text-muted-foreground leading-relaxed whitespace-pre-line mt-1.5 ${
                       !isExpanded && isLongContent ? 'line-clamp-3' : ''
                     }`}
                   >
@@ -558,20 +553,20 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
                   )}
 
                   {/* Footer Meta */}
-                  <div className="text-[10px] text-slate-500 pt-2.5 mt-2 border-t border-slate-200/80 flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-[10px] text-muted-foreground pt-2.5 mt-2 border-t border-border flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-1.5">
                       <div className="w-4 h-4 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-[9px]">
                         {(item.authorName || 'U').charAt(0)}
                       </div>
                       <span>
                         Issued by:{' '}
-                        <strong className="text-slate-900 font-semibold">
+                        <strong className="text-foreground font-semibold">
                           {item.authorName || 'Registrar Secretariat'}
                         </strong>
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 text-emerald-600 font-medium">
+                    <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                       <ShieldCheck className="w-3 h-3" />
                       <span>Verified Official Notice</span>
                     </div>
@@ -583,9 +578,9 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="p-3 sm:px-5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-600 shrink-0">
+        <div className="modal-footer p-3 sm:px-5 flex items-center justify-between text-[11px] text-muted-foreground shrink-0">
           <span>
-            Showing <strong className="text-slate-900">{filteredAnnouncements.length}</strong> notice{filteredAnnouncements.length === 1 ? '' : 's'}
+            Showing <strong className="text-foreground">{filteredAnnouncements.length}</strong> notice{filteredAnnouncements.length === 1 ? '' : 's'}
           </span>
           <button
             type="button"

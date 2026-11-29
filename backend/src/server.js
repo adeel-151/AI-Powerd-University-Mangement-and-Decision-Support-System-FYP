@@ -4,6 +4,7 @@ require('express-async-errors');
 const app = require('./app');
 const { createServer } = require('http');
 const { initializeWebSocket } = require('./websocket');
+const { featureFlagService } = require('./services/feature-flag.service');
 const logger = require('./config/logger');
 
 const PORT = process.env.PORT || 5000;
@@ -15,6 +16,7 @@ const httpServer = createServer(app);
 initializeWebSocket(httpServer);
 
 httpServer.listen(PORT, () => {
+  featureFlagService.loadFromDatabase();
   logger.info(`🚀 UniSmart AI Backend running on port ${PORT} in ${NODE_ENV} mode`);
   logger.info(`📡 API available at http://localhost:${PORT}/api/v1`);
   logger.info(`🔌 WebSocket server initialized`);

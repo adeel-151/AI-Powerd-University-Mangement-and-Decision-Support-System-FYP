@@ -12,6 +12,7 @@ const ROUTE_LABELS = {
   '/admin/ai-analytics': 'AI Retention Sentinel',
   '/admin/audit-logs': 'System Audit Stream',
   '/admin/exams': 'Examinations & Grading',
+  '/admin/users': 'Users & Role Governance',
   '/admin/system': 'System Infrastructure',
 
   // Dept Admin
@@ -31,6 +32,7 @@ const ROUTE_LABELS = {
   '/teacher/attendance': 'Lecture Attendance Roll Call',
   '/teacher/assessments': 'Assessments & Grading',
   '/teacher/questions': "Bloom's Revised Taxonomy Question Bank",
+  '/teacher/announcements': 'Course Announcements',
   '/teacher/proctoring': 'Live Proctoring Cockpit',
 
   // Student
@@ -42,6 +44,7 @@ const ROUTE_LABELS = {
   '/student/results': 'Academic Transcripts',
   '/student/assessments': 'Assignments & Quizzes',
   '/student/complaints': 'Student Grievance Desk',
+  '/student/notifications': 'Notifications & Alerts',
 
   // Common
   '/profile': 'Profile & Account Settings',

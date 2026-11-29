@@ -7,8 +7,6 @@ import {
   X,
   QrCode,
   ShieldCheck,
-  Calendar,
-  Clock,
   MapPin,
   AlertTriangle,
   CheckCircle2,
@@ -115,18 +113,18 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       {/* Modal Dialog Shell */}
       <div
-        className="bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden text-slate-900"
+        className="modal-surface rounded-3xl w-full max-w-4xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Modal Top Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
+        <div className="modal-header p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 no-print">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center p-2 shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-white border border-border flex items-center justify-center p-2 shadow-xs">
               <BrandIcon theme="light" className="w-full h-full block" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-lg text-slate-900 tracking-tight">
+                <h3 className="font-extrabold text-lg text-foreground tracking-tight">
                   Official Examination Admit Card
                 </h3>
                 {isFinancialHoldActive ? (

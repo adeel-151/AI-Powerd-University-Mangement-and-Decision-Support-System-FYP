@@ -4,7 +4,7 @@ const NotificationsService = require('../notifications/notifications.service');
 const AiService = require('../ai/ai.service');
 const AuditService = require('../../services/audit.service');
 const { sendToRole, sendToDepartment } = require('../../websocket');
-const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
+const { NotFoundError, AuthorizationError, ValidationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
 class ComplaintsService {
@@ -143,6 +143,8 @@ class ComplaintsService {
       category: data.category,
       title: data.title,
       description: data.description,
+      location: data.location,
+      evidenceUrl: data.evidenceUrl,
       priority,
       aiPredictedCategory: predictedCategory,
       aiUrgencyScore: urgencyScore,
@@ -157,6 +159,8 @@ class ComplaintsService {
         studentId,
         category: data.category,
         priority,
+        location: data.location || null,
+        hasEvidence: Boolean(data.evidenceUrl),
         predictedCategory,
         urgencyScore,
       },
@@ -196,6 +200,8 @@ class ComplaintsService {
 
     await ComplaintsRepository.updateStatus(id, {
       status: updateData.status,
+      category: updateData.category,
+      priority: updateData.priority,
       assignedTo: updateData.assignedTo !== undefined ? updateData.assignedTo : existing.assignedTo,
       resolutionNotes: updateData.resolutionNotes !== undefined ? updateData.resolutionNotes : existing.resolutionNotes,
     });
@@ -208,6 +214,10 @@ class ComplaintsService {
       details: {
         oldStatus: existing.status,
         newStatus: updateData.status,
+        oldCategory: existing.category,
+        newCategory: updateData.category || existing.category,
+        oldPriority: existing.priority,
+        newPriority: updateData.priority || existing.priority,
         assignedTo: updateData.assignedTo,
         resolutionNotes: updateData.resolutionNotes,
       },
@@ -230,6 +240,36 @@ class ComplaintsService {
     } catch (_notifErr) {
       // Safe fallback
     }
+
+    return ComplaintsRepository.findById(id);
+  }
+
+  static async submitFeedback(id, { rating, comment }, currentUser, req) {
+    const existing = await ComplaintsRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundError(`Grievance ticket with ID ${id} not found.`);
+    }
+
+    const isSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN);
+    if (!isSuperAdmin && String(existing.studentUserId) !== String(currentUser.id)) {
+      throw new AuthorizationError('Only the grievance submitter can submit resolution feedback.');
+    }
+
+    if (!['resolved', 'closed'].includes(existing.status)) {
+      throw new ValidationError('Resolution feedback can only be submitted after the complaint is resolved or closed.');
+    }
+
+    await ComplaintsRepository.submitFeedback(id, { rating, comment });
+
+    await AuditService.log({
+      userId: currentUser ? currentUser.id : null,
+      action: 'COMPLAINT_FEEDBACK_SUBMITTED',
+      resource: 'complaints',
+      resourceId: id,
+      details: { rating, comment: comment || null },
+      ipAddress: req ? req.ip : null,
+      userAgent: req ? req.headers['user-agent'] : null,
+    });
 
     return ComplaintsRepository.findById(id);
   }

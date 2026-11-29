@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { openAiCopilot } from '../../lib/copilot';
@@ -10,25 +9,16 @@ import { confirmAction } from '../../components/common/confirm-dialog';
 import {
   FileQuestion,
   Sparkles,
-  BookOpen,
   BrainCircuit,
   Plus,
   Search,
-  Filter,
   CheckCircle2,
   Trash2,
   Copy,
-  Layers,
-  ChevronRight,
   Printer,
-  X,
   Loader2,
   Zap,
   SlidersHorizontal,
-  Download,
-  Check,
-  Share2,
-  Award,
 } from 'lucide-react';
 
 const BLOOM_LEVELS = [
@@ -42,7 +32,6 @@ const BLOOM_LEVELS = [
 
 export default function TeacherQuestionsPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'bank' | 'paper'
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -81,7 +70,7 @@ export default function TeacherQuestionsPage() {
     },
   });
 
-  const courses = Array.isArray(coursesData) ? coursesData : [];
+  const courses = useMemo(() => (Array.isArray(coursesData) ? coursesData : []), [coursesData]);
 
   // Set default course once loaded
   useEffect(() => {
@@ -142,6 +131,7 @@ export default function TeacherQuestionsPage() {
         correctAnswer: q.correctAnswer || null,
         explanation: q.explanation || null,
         isAiGenerated: true,
+        approvalStatus: q.approvalStatus || 'pending_review',
       };
       return api.post('/questions', body);
     },
@@ -151,6 +141,20 @@ export default function TeacherQuestionsPage() {
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Failed to add question to bank');
+    },
+  });
+
+  // Mutation: Approve / Reject Question Draft
+  const approveQuestionMutation = useMutation({
+    mutationFn: async ({ id, approvalStatus }) => {
+      return api.patch(`/questions/${id}/approve`, { approvalStatus });
+    },
+    onSuccess: (_res, vars) => {
+      toast.success(`Question marked as ${vars.approvalStatus.replace('_', ' ')}`);
+      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to update approval status');
     },
   });
 
@@ -480,12 +484,20 @@ export default function TeacherQuestionsPage() {
 
                     <div className="flex items-center justify-end gap-2 pt-1 border-t border-border/60">
                       <button
-                        onClick={() => saveToBankMutation.mutate(q)}
+                        onClick={() => saveToBankMutation.mutate({ ...q, approvalStatus: 'pending_review' })}
+                        disabled={saveToBankMutation.isPending}
+                        className="btn-secondary btn-sm"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Save Draft for Review</span>
+                      </button>
+                      <button
+                        onClick={() => saveToBankMutation.mutate({ ...q, approvalStatus: 'approved' })}
                         disabled={saveToBankMutation.isPending}
                         className="btn-primary btn-sm"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add to Question Bank</span>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Approve &amp; Add to Bank</span>
                       </button>
                     </div>
                   </div>
@@ -559,7 +571,7 @@ export default function TeacherQuestionsPage() {
                   className="glass-card p-4 rounded-2xl space-y-2 hover:border-primary/40 transition-all"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-primary">{q.courseCode}</span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
@@ -572,25 +584,58 @@ export default function TeacherQuestionsPage() {
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted uppercase text-muted-foreground">
                         {q.difficulty}
                       </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
+                          q.approvalStatus === 'approved'
+                            ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                            : q.approvalStatus === 'rejected'
+                            ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
+                            : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                        }`}
+                      >
+                        {(q.approvalStatus || 'approved').replace('_', ' ')}
+                      </span>
                     </div>
 
-                    <button
-                      onClick={async () => {
-                        if (
-                          await confirmAction({
-                            title: 'Delete Question Item',
-                            description: 'Delete this question permanently from the institutional Question Bank?',
-                            confirmText: 'Delete Question',
-                            variant: 'danger',
-                          })
-                        ) {
-                          deleteQuestionMutation.mutate(q.id);
-                        }
-                      }}
-                      className="btn-icon-sm hover:!text-destructive hover:!bg-destructive/10"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {q.approvalStatus !== 'approved' && (
+                        <button
+                          type="button"
+                          onClick={() => approveQuestionMutation.mutate({ id: q.id, approvalStatus: 'approved' })}
+                          disabled={approveQuestionMutation.isPending}
+                          className="btn-primary btn-xs"
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {q.approvalStatus !== 'rejected' && (
+                        <button
+                          type="button"
+                          onClick={() => approveQuestionMutation.mutate({ id: q.id, approvalStatus: 'rejected' })}
+                          disabled={approveQuestionMutation.isPending}
+                          className="btn-secondary btn-xs"
+                        >
+                          Reject
+                        </button>
+                      )}
+                      <button
+                        onClick={async () => {
+                          if (
+                            await confirmAction({
+                              title: 'Delete Question Item',
+                              description: 'Delete this question permanently from the institutional Question Bank?',
+                              confirmText: 'Delete Question',
+                              variant: 'danger',
+                            })
+                          ) {
+                            deleteQuestionMutation.mutate(q.id);
+                          }
+                        }}
+                        className="btn-icon-sm hover:!text-destructive hover:!bg-destructive/10"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <p className="text-xs font-semibold text-foreground">{q.questionText}</p>

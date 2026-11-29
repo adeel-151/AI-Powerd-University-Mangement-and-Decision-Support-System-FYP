@@ -471,6 +471,120 @@ class AiRepository {
     ]);
     return result.rows[0];
   }
+
+  static async findMessageById(messageId) {
+    const sql = `
+      SELECT m.id, m.conversation_id AS "conversationId", m.sender_role AS "senderRole",
+             m.feedback_rating AS "feedbackRating", c.user_id AS "ownerUserId"
+      FROM ai_messages m
+      JOIN ai_conversations c ON c.id = m.conversation_id
+      WHERE m.id = $1
+    `;
+    const res = await query(sql, [messageId]);
+    return res.rows[0] || null;
+  }
+
+  static async updateMessageFeedback(messageId, feedbackRating) {
+    const sql = `
+      UPDATE ai_messages
+      SET feedback_rating = $2
+      WHERE id = $1
+      RETURNING id, conversation_id AS "conversationId", feedback_rating AS "feedbackRating"
+    `;
+    const res = await query(sql, [messageId, feedbackRating]);
+    return res.rows[0] || null;
+  }
+
+  static async logUsage({
+    userId = null,
+    feature,
+    provider = 'deterministic',
+    modelName = null,
+    latencyMs = 0,
+    estimatedTokens = 0,
+    estimatedCostUsd = 0,
+    usedFallback = false,
+    success = true,
+    decisionStatus = null,
+  }) {
+    const sql = `
+      INSERT INTO ai_usage_logs (
+        user_id, feature, provider, model_name, latency_ms,
+        estimated_tokens, estimated_cost_usd, used_fallback, success, decision_status
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      RETURNING id, created_at AS "createdAt"
+    `;
+    const res = await query(sql, [
+      userId,
+      feature,
+      provider,
+      modelName,
+      Math.max(0, Math.round(Number(latencyMs) || 0)),
+      Math.max(0, Math.round(Number(estimatedTokens) || 0)),
+      Number(estimatedCostUsd) || 0,
+      Boolean(usedFallback),
+      Boolean(success),
+      decisionStatus,
+    ]);
+    return res.rows[0];
+  }
+
+  static async getGovernanceMetrics() {
+    const [summaryRes, byFeatureRes, feedbackRes, recentRes] = await Promise.all([
+      query(`
+        SELECT
+          COUNT(*)::int AS "totalCalls",
+          COUNT(*) FILTER (WHERE used_fallback = TRUE)::int AS "fallbackCalls",
+          COUNT(*) FILTER (WHERE success = FALSE)::int AS "failedCalls",
+          COALESCE(ROUND(AVG(latency_ms)::numeric, 1), 0)::float AS "avgLatencyMs",
+          COALESCE(SUM(estimated_tokens), 0)::int AS "totalTokens",
+          COALESCE(ROUND(SUM(estimated_cost_usd)::numeric, 6), 0)::float AS "totalCostUsd"
+        FROM ai_usage_logs
+      `),
+      query(`
+        SELECT
+          feature,
+          COUNT(*)::int AS calls,
+          COUNT(*) FILTER (WHERE used_fallback = TRUE)::int AS fallbacks,
+          COALESCE(ROUND(AVG(latency_ms)::numeric, 1), 0)::float AS "avgLatencyMs",
+          COALESCE(SUM(estimated_tokens), 0)::int AS tokens
+        FROM ai_usage_logs
+        GROUP BY feature
+        ORDER BY calls DESC
+      `),
+      query(`
+        SELECT
+          COUNT(*) FILTER (WHERE feedback_rating = 1)::int AS positive,
+          COUNT(*) FILTER (WHERE feedback_rating = -1)::int AS negative,
+          COUNT(*) FILTER (WHERE feedback_rating IS NOT NULL)::int AS total
+        FROM ai_messages
+      `),
+      query(`
+        SELECT
+          l.id, l.feature, l.provider, l.model_name AS "modelName",
+          l.latency_ms AS "latencyMs", l.estimated_tokens AS "estimatedTokens",
+          l.estimated_cost_usd AS "estimatedCostUsd", l.used_fallback AS "usedFallback",
+          l.success, l.decision_status AS "decisionStatus", l.created_at AS "createdAt"
+        FROM ai_usage_logs l
+        ORDER BY l.created_at DESC
+        LIMIT 25
+      `),
+    ]);
+
+    const summary = summaryRes.rows[0] || {};
+    const totalCalls = Number(summary.totalCalls || 0);
+    const fallbackCalls = Number(summary.fallbackCalls || 0);
+    return {
+      summary: {
+        ...summary,
+        fallbackRatePct: totalCalls > 0 ? Number(((fallbackCalls / totalCalls) * 100).toFixed(1)) : 0,
+      },
+      byFeature: byFeatureRes.rows,
+      feedback: feedbackRes.rows[0] || { positive: 0, negative: 0, total: 0 },
+      recentLogs: recentRes.rows,
+    };
+  }
 }
 
 module.exports = AiRepository;

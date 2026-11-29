@@ -57,15 +57,42 @@ router.get(
     const filePath = path.join(backupDir, safeFilename);
 
     if (!fs.existsSync(filePath)) {
-      return res.status(StatusCodes.NOT_FOUND).json({
-        success: false,
-        message: 'Backup file not found.',
-      });
+      return ApiResponse.error(
+        res,
+        'BACKUP_NOT_FOUND',
+        'Backup file not found.',
+        StatusCodes.NOT_FOUND
+      );
     }
 
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
     res.setHeader('Content-Type', 'application/json');
     return res.sendFile(filePath);
+  })
+);
+
+// POST /api/v1/system/backup/restore - Transactional restore from snapshot (Super Admin only)
+router.post(
+  '/restore',
+  authorizeRole(ROLES.SUPER_ADMIN),
+  asyncHandler(async (req, res) => {
+    const { filename, replace = false } = req.body || {};
+    const restoreSummary = await BackupService.restoreBackup(filename, { replace: Boolean(replace) });
+
+    await AuditService.log({
+      action: 'SYSTEM_BACKUP_RESTORED',
+      entityName: 'database_backups',
+      entityId: restoreSummary.filename,
+      actorId: req.user.id,
+      req,
+      newValues: restoreSummary,
+    });
+
+    return ApiResponse.success(
+      res,
+      restoreSummary,
+      `Database restore completed (${restoreSummary.restoredRows} row(s) applied)`
+    );
   })
 );
 

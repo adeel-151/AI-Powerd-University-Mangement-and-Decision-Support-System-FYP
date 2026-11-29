@@ -46,10 +46,10 @@ router.put(
   QuestionsController.updateQuestion
 );
 
-// Approve / reject question item (Admins only)
+// Approve / reject question item (Teachers on own drafts & Admins)
 router.patch(
   '/:id/approve',
-  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
   validateRequest(approveQuestionSchema),
   QuestionsController.approveQuestion
 );

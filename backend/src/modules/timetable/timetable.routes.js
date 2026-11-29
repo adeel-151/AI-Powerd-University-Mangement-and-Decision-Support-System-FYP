@@ -7,6 +7,7 @@ const {
   queryWeeklyScheduleSchema,
   checkCollisionSchema,
   autoGenerateTimetableSchema,
+  approveTimetableSchema,
 } = require('./timetable.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -26,13 +27,29 @@ router.post(
   TimetableController.checkCollision
 );
 
-// Auto-generate conflict-free timetable slots (Admins)
+// Auto-generate conflict-free timetable slots (Admins) + Sec. 10.2 /generate alias
 router.post(
   '/auto-generate',
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
   scopeDepartment,
   validateRequest(autoGenerateTimetableSchema),
   TimetableController.autoGenerateTimetable
+);
+router.post(
+  '/generate',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(autoGenerateTimetableSchema),
+  TimetableController.autoGenerateTimetable
+);
+
+// Approve / publish drafted timetable slots (Admins)
+router.post(
+  '/approve',
+  authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN),
+  scopeDepartment,
+  validateRequest(approveTimetableSchema),
+  TimetableController.approveTimetable
 );
 
 // Weekly schedule view (All authenticated users: students, teachers, admins)

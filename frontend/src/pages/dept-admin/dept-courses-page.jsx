@@ -11,8 +11,6 @@ import {
   Clock,
   Layers,
   X,
-  CheckCircle2,
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
   GraduationCap,
@@ -119,7 +117,6 @@ export default function DeptCoursesPage() {
   // 1. Query Curriculum Summary (Telemetry breakdown across semesters)
   const {
     data: summaryData,
-    isLoading: isSummaryLoading,
     refetch: refetchSummary,
   } = useQuery({
     queryKey: ['dept-courses-summary', departmentId],
@@ -130,7 +127,10 @@ export default function DeptCoursesPage() {
     staleTime: 30000,
   });
 
-  const semesterSummaryList = Array.isArray(summaryData) ? summaryData : [];
+  const semesterSummaryList = useMemo(
+    () => (Array.isArray(summaryData) ? summaryData : []),
+    [summaryData]
+  );
 
   // Summary Metrics
   const totalDegreeCredits = useMemo(() => {
@@ -181,9 +181,10 @@ export default function DeptCoursesPage() {
     staleTime: 30000,
   });
 
-  const coursesList = Array.isArray(coursesData)
-    ? coursesData
-    : coursesData?.items || coursesData?.data || [];
+  const coursesList = useMemo(
+    () => (Array.isArray(coursesData) ? coursesData : coursesData?.items || coursesData?.data || []),
+    [coursesData]
+  );
   const totalCourses = coursesData?.total ?? coursesList.length;
   const totalPages = Math.max(1, Math.ceil(totalCourses / 20));
 
@@ -593,7 +594,6 @@ export default function DeptCoursesPage() {
         <div className="space-y-5">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
             const semCourses = coursesBySemester[sem] || [];
-            const semSummary = semesterSummaryList.find((s) => Number(s.semester) === sem);
             const totalCredits = semCourses.reduce((acc, c) => acc + (c.creditHours || 0), 0);
             const isCollapsed = collapsedSemesters[sem];
 
@@ -857,17 +857,17 @@ export default function DeptCoursesPage() {
       {/* 5. Add / Edit Course Modal - Pure White Dialogue with Semester Selector */}
       {(isAddModalOpen || editingCourse) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 shadow-2xl space-y-6 text-slate-900 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+          <div className="modal-surface relative w-full max-w-lg rounded-2xl p-6 sm:p-7 space-y-6 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-100">
+                <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-foreground">
                     {editingCourse ? 'Edit Department Course' : 'Add Department Course'}
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-muted-foreground font-medium">
                     {deptName} • Assigned to Semester {courseForm.semester}
                   </p>
                 </div>
@@ -887,8 +887,8 @@ export default function DeptCoursesPage() {
               {/* Semester & Course Type Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                  <label className="text-xs font-bold text-foreground flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                     Target Semester
                   </label>
                   <select
@@ -896,7 +896,7 @@ export default function DeptCoursesPage() {
                     onChange={(e) =>
                       setCourseForm({ ...courseForm, semester: Number(e.target.value) })
                     }
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                    className="input-pro text-xs font-semibold cursor-pointer"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
                       <option key={s} value={s}>
@@ -907,8 +907,8 @@ export default function DeptCoursesPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900 flex items-center gap-1">
-                    <Award className="w-3.5 h-3.5 text-purple-600" />
+                  <label className="text-xs font-bold text-foreground flex items-center gap-1">
+                    <Award className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                     Course Category
                   </label>
                   <select
@@ -916,7 +916,7 @@ export default function DeptCoursesPage() {
                     onChange={(e) =>
                       setCourseForm({ ...courseForm, courseType: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                    className="input-pro text-xs font-semibold cursor-pointer"
                   >
                     <option value="Core">Core Academic Discipline</option>
                     <option value="Lab">Practical / Laboratory</option>
@@ -930,7 +930,7 @@ export default function DeptCoursesPage() {
               {/* Code & Credit Hours */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900">Course Code</label>
+                  <label className="text-xs font-bold text-foreground">Course Code</label>
                   <input
                     type="text"
                     required
@@ -940,12 +940,12 @@ export default function DeptCoursesPage() {
                     onChange={(e) =>
                       setCourseForm({ ...courseForm, courseCode: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-slate-300 bg-white text-slate-900 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 uppercase"
+                    className="input-pro text-xs font-mono font-bold uppercase disabled:opacity-60"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900">Credit Hours</label>
+                  <label className="text-xs font-bold text-foreground">Credit Hours</label>
                   <input
                     type="number"
                     min="1"
@@ -955,26 +955,26 @@ export default function DeptCoursesPage() {
                     onChange={(e) =>
                       setCourseForm({ ...courseForm, creditHours: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                    className="input-pro text-xs font-bold font-mono"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-900">Course Title</label>
+                <label className="text-xs font-bold text-foreground">Course Title</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Data Structures and Algorithm Analysis"
                   value={courseForm.title}
                   onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                  className="input-pro text-xs font-bold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900">Lecture Hours / Week</label>
+                  <label className="text-xs font-bold text-foreground">Lecture Hours / Week</label>
                   <input
                     type="number"
                     min="0"
@@ -983,25 +983,25 @@ export default function DeptCoursesPage() {
                     onChange={(e) =>
                       setCourseForm({ ...courseForm, lectureHours: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                    className="input-pro text-xs font-mono"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900">Lab Hours / Week</label>
+                  <label className="text-xs font-bold text-foreground">Lab Hours / Week</label>
                   <input
                     type="number"
                     min="0"
                     max="6"
                     value={courseForm.labHours}
                     onChange={(e) => setCourseForm({ ...courseForm, labHours: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                    className="input-pro text-xs font-mono"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-900">
+                <label className="text-xs font-bold text-foreground">
                   Course Description & Curriculum Scope
                 </label>
                 <textarea
@@ -1009,11 +1009,11 @@ export default function DeptCoursesPage() {
                   placeholder="Foundational topics, lab practice outline, learning objectives..."
                   value={courseForm.description}
                   onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 resize-none font-medium"
+                  className="input-pro h-auto py-2 text-xs resize-none font-medium"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => {

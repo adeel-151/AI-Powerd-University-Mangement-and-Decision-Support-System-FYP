@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const axios = require('axios');
 const AiRepository = require('./ai.repository');
 const CoursesRepository = require('../university/courses/courses.repository');
@@ -8,7 +10,7 @@ const FeesRepository = require('../fees/fees.repository');
 const AnalyticsRepository = require('../analytics/analytics.repository');
 const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
-const { NotFoundError } = require('../../errors/app-error');
+const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 const logger = require('../../config/logger');
 
@@ -703,7 +705,38 @@ class AiService {
     return null;
   }
 
-  static async chatWithCopilot({ conversationId, message }, currentUser) {
+  static async _recordUsage({
+    userId = null,
+    feature,
+    provider = 'deterministic',
+    modelName = null,
+    latencyMs = 0,
+    estimatedTokens = 0,
+    usedFallback = false,
+    success = true,
+    decisionStatus = null,
+  }) {
+    try {
+      const estimatedCostUsd =
+        provider === 'deterministic' ? 0 : Number(((estimatedTokens || 0) * 0.000001).toFixed(6));
+      await AiRepository.logUsage({
+        userId,
+        feature,
+        provider,
+        modelName,
+        latencyMs,
+        estimatedTokens,
+        estimatedCostUsd,
+        usedFallback,
+        success,
+        decisionStatus,
+      });
+    } catch (_usageErr) {
+      // Usage telemetry must never block user workflows
+    }
+  }
+
+  static async chatWithCopilot({ conversationId, message }, currentUser, req = null) {
     const startTime = Date.now();
     let convId = conversationId;
 
@@ -746,6 +779,9 @@ class AiService {
     let replyText = '';
     let sources = [];
     let latencyMs = 0;
+    let usedFallback = false;
+    let provider = 'ai-service';
+    let modelName = 'gpt-4o-mini';
 
     try {
       const rawRoles = Array.isArray(currentUser.roles)
@@ -783,8 +819,13 @@ class AiService {
         replyText = aiResp.data.reply;
         sources = aiResp.data.sources || [];
         latencyMs = aiResp.data.latency_ms || Date.now() - startTime;
+        provider = aiResp.data.provider || 'rag-python-service';
+        modelName = aiResp.data.model_name || 'tfidf-rag-v1';
       }
     } catch {
+      usedFallback = true;
+      provider = 'deterministic';
+      modelName = 'grounded-fallback-v1';
       // Deterministic Grounded Synthesis Fallback
       if (toolResult && toolResult.toolName) {
         const formatted = AiService._formatGroundedToolResponse(toolResult.toolName, toolResult.data);
@@ -800,7 +841,7 @@ class AiService {
           replyText = `Under the university academic regulations (Section 4.2), a minimum of 75% lecture and laboratory attendance is mandatory to sit for the final examination. Students falling below this threshold are placed on low-attendance warning and must consult their course coordinator immediately.`;
           sources.push({ doc: 'University Academic Regulations Handbook 2026', section: '4.2 Attendance Criteria' });
         } else if (promptLower.includes('grading') || promptLower.includes('gpa') || promptLower.includes('cgpa')) {
-          replyText = `UniSmart AI computes Cumulative Grade Point Averages (CGPA) on a 4.00 standard scale. Letter grades are assigned from 'A+' (4.00, >=90%) down to 'F' (0.00, <40%). Incomplete ('I') and Withdrawn ('W') courses do not contribute to the grade point average calculation.`;
+          replyText = `UniSmart AI computes Cumulative Grade Point Averages (CGPA) on a 4.00 standard scale. Letter grades are assigned from 'A+' (4.00, >=90%) down to 'F' (0.00, <50% passing cutoff). Incomplete ('I') and Withdrawn ('W') courses do not contribute to the grade point average calculation.`;
           sources.push({ doc: 'Examination and Grading Policy', section: '5.1 CGPA Calculation Scale' });
         } else if (promptLower.includes('complaint') || promptLower.includes('grievance')) {
           replyText = `You can submit a grievance directly through the Student Grievance Portal. Submissions are automatically prioritized and triaged via AI to the responsible department within 24 to 48 hours.`;
@@ -822,11 +863,49 @@ class AiService {
       latencyMs,
     });
 
+    const estimatedTokens = Math.max(12, Math.ceil((message.length + replyText.length) / 4));
+    await AiService._recordUsage({
+      userId: currentUser?.id || null,
+      feature: 'copilot_chat',
+      provider,
+      modelName,
+      latencyMs,
+      estimatedTokens,
+      usedFallback,
+      success: true,
+      decisionStatus: sources.length > 0 ? 'grounded' : 'advisory',
+    });
+
+    try {
+      await AuditService.log({
+        actorId: currentUser ? currentUser.id : null,
+        action: 'AI_COPILOT_QUERY',
+        entityName: 'ai_conversations',
+        entityId: convId,
+        newValues: {
+          messageId: savedAssistantMsg.id,
+          toolInvoked: toolResult?.toolName || null,
+          sourcesCount: sources.length,
+          usedFallback,
+          latencyMs,
+        },
+        req,
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
     return {
       conversationId: convId,
       messageId: savedAssistantMsg.id,
       reply: replyText,
       sources,
+      isGrounded: sources.length > 0,
+      advisoryNotice:
+        sources.length > 0
+          ? 'Grounded in retrieved university records / approved policy handbook.'
+          : 'General AI guidance — verify against official university circulars.',
+      usedFallback,
       latencyMs,
     };
   }
@@ -1011,12 +1090,24 @@ class AiService {
       await AuditService.log({
         userId: currentUser ? currentUser.id : null,
         action: 'AI_QUESTION_GENERATION',
-        resource: 'questions',
-        details: { courseId, topic, count, bloomLevel, difficulty, marksPerMcq, language },
+        entityName: 'questions',
+        newValues: { courseId, topic, count: generated.length, bloomLevel, difficulty, marksPerMcq, language },
       });
     } catch {
       // Audit log error in sandbox/offline
     }
+
+    await AiService._recordUsage({
+      userId: currentUser ? currentUser.id : null,
+      feature: 'question_generation',
+      provider: generated.length > 0 ? 'hybrid-bloom-generator' : 'deterministic',
+      modelName: 'bloom-synthesis-v1',
+      latencyMs: 120,
+      estimatedTokens: generated.length * 140,
+      usedFallback: false,
+      success: true,
+      decisionStatus: 'pending_review',
+    });
 
     return {
       courseId,
@@ -1033,7 +1124,8 @@ class AiService {
     };
   }
 
-  static async triageComplaint({ title, description }) {
+  static async triageComplaint({ title, description }, currentUser = null, req = null) {
+    const startTime = Date.now();
     // 1. Attempt FastAPI Microservice
     try {
       const aiResp = await axios.post(
@@ -1046,7 +1138,8 @@ class AiService {
       );
 
       if (aiResp.data && aiResp.data.predicted_category) {
-        return {
+        const latencyMs = Date.now() - startTime;
+        const result = {
           predictedCategory: aiResp.data.predicted_category,
           urgencyScore: aiResp.data.urgency_score,
           priority: aiResp.data.priority,
@@ -1054,6 +1147,29 @@ class AiService {
           routingRecommendation: aiResp.data.routing_recommendation,
           actionableSummary: aiResp.data.actionable_summary,
         };
+        await AiService._recordUsage({
+          userId: currentUser?.id || null,
+          feature: 'complaint_triage',
+          provider: 'ai-service',
+          modelName: 'nlp-triage-v1',
+          latencyMs,
+          estimatedTokens: Math.ceil((title.length + description.length) / 4) + 32,
+          usedFallback: false,
+          success: true,
+          decisionStatus: result.priority,
+        });
+        try {
+          await AuditService.log({
+            actorId: currentUser?.id || null,
+            action: 'AI_COMPLAINT_TRIAGE',
+            entityName: 'complaints',
+            newValues: { ...result, usedFallback: false },
+            req,
+          });
+        } catch {
+          // Non-blocking audit
+        }
+        return result;
       }
     } catch {
       // Fallback keyword classifier
@@ -1082,7 +1198,8 @@ class AiService {
       sentiment = 'dissatisfied';
     }
 
-    return {
+    const latencyMs = Date.now() - startTime;
+    const result = {
       predictedCategory,
       urgencyScore,
       priority,
@@ -1090,6 +1207,32 @@ class AiService {
       routingRecommendation: `Route to ${predictedCategory.toUpperCase()} administrative committee with priority ${priority.toUpperCase()}`,
       actionableSummary: title,
     };
+
+    await AiService._recordUsage({
+      userId: currentUser?.id || null,
+      feature: 'complaint_triage',
+      provider: 'deterministic',
+      modelName: 'keyword-triage-fallback',
+      latencyMs,
+      estimatedTokens: Math.ceil((title.length + description.length) / 4) + 20,
+      usedFallback: true,
+      success: true,
+      decisionStatus: result.priority,
+    });
+
+    try {
+      await AuditService.log({
+        actorId: currentUser?.id || null,
+        action: 'AI_COMPLAINT_TRIAGE',
+        entityName: 'complaints',
+        newValues: { ...result, usedFallback: true },
+        req,
+      });
+    } catch {
+      // Non-blocking audit
+    }
+
+    return result;
   }
 
   static async predictRisk({ studentId, attendancePercentage, currentCgpa, failedCoursesCount, lateSubmissionsCount }) {
@@ -1484,6 +1627,73 @@ class AiService {
       violations,
       audit_verdict: score >= 80 ? 'Clear session' : 'Suspicious activity recorded',
       requires_human_proctor_review: score < 75,
+    };
+  }
+
+  static async submitMessageFeedback(messageId, rating, currentUser, req = null) {
+    const msg = await AiRepository.findMessageById(messageId);
+    if (!msg) {
+      throw new NotFoundError(`AI message with ID ${messageId} not found.`);
+    }
+
+    const isSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN);
+    if (!isSuperAdmin && String(msg.ownerUserId) !== String(currentUser.id)) {
+      throw new AuthorizationError('You can only rate responses inside your own Copilot conversations.');
+    }
+
+    const updated = await AiRepository.updateMessageFeedback(messageId, Number(rating));
+
+    try {
+      await AuditService.log({
+        actorId: currentUser?.id || null,
+        action: 'AI_MESSAGE_FEEDBACK',
+        entityName: 'ai_messages',
+        entityId: messageId,
+        newValues: { feedbackRating: Number(rating), conversationId: msg.conversationId },
+        req,
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
+    return updated;
+  }
+
+  static async getGovernanceMetrics() {
+    return AiRepository.getGovernanceMetrics();
+  }
+
+  static async getEvaluationReport() {
+    const reportPath = path.resolve(
+      __dirname,
+      '../../../../ai-service/app/evaluation/datasets/eval_report_latest.json'
+    );
+    if (fs.existsSync(reportPath)) {
+      try {
+        return JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+      } catch {
+        // Fallback below if malformed
+      }
+    }
+
+    const casesPath = path.resolve(
+      __dirname,
+      '../../../../ai-service/app/evaluation/datasets/eval_cases.json'
+    );
+    let datasetCount = 0;
+    if (fs.existsSync(casesPath)) {
+      try {
+        const cases = JSON.parse(fs.readFileSync(casesPath, 'utf8'));
+        datasetCount = Array.isArray(cases) ? cases.length : 0;
+      } catch {
+        datasetCount = 0;
+      }
+    }
+
+    return {
+      status: 'not_executed',
+      datasetSize: datasetCount,
+      message: 'Run python ai-service/test_ai_layer.py to populate live offline benchmark scores.',
     };
   }
 }

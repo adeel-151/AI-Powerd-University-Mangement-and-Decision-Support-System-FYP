@@ -24,7 +24,7 @@ const createQuestionSchema = Joi.object({
   isAiGenerated: Joi.boolean().default(false),
   approvalStatus: Joi.string()
     .valid('draft', 'pending_review', 'approved', 'rejected')
-    .default('approved'),
+    .optional(),
 });
 
 const updateQuestionSchema = Joi.object({

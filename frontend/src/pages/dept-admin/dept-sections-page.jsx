@@ -8,19 +8,15 @@ import {
   Search,
   RefreshCw,
   Users,
-  BookOpen,
   UserCheck,
   Calendar,
   X,
-  Edit2,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
   Sparkles,
   ChevronDown,
   ChevronUp,
-  GraduationCap,
   Clock,
   Filter,
 } from 'lucide-react';
@@ -46,7 +42,7 @@ export default function DeptSectionsPage() {
 
   // Navigation & Filtering States
   const [selectedSemester, setSelectedSemester] = useState('all'); // 'all' or 1..8
-  const [selectedCourseId, setSelectedCourseId] = useState('all');
+  const [selectedCourseId] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [viewMode, setViewMode] = useState('roadmap'); // 'roadmap' | 'table'
   const [page, setPage] = useState(1);
@@ -81,7 +77,6 @@ export default function DeptSectionsPage() {
   // 1. Fetch Semester Telemetry Summary
   const {
     data: summaryData,
-    isLoading: isSummaryLoading,
     refetch: refetchSummary,
   } = useQuery({
     queryKey: ['dept-sections-summary', departmentId],
@@ -92,7 +87,10 @@ export default function DeptSectionsPage() {
     staleTime: 30000,
   });
 
-  const semesterSummaryList = Array.isArray(summaryData) ? summaryData : [];
+  const semesterSummaryList = useMemo(
+    () => (Array.isArray(summaryData) ? summaryData : []),
+    [summaryData]
+  );
 
   // Summary Metrics Aggregation
   const totalCapacityAll = useMemo(() => {
@@ -120,7 +118,7 @@ export default function DeptSectionsPage() {
     staleTime: 60000,
   });
 
-  const coursesList = deptCourses || [];
+  const coursesList = useMemo(() => deptCourses || [], [deptCourses]);
 
   // Filter courses available for the selected semester in Create modal
   const filteredCoursesForModal = useMemo(() => {
@@ -190,9 +188,10 @@ export default function DeptSectionsPage() {
     staleTime: 30000,
   });
 
-  const sectionsList = Array.isArray(sectionsData)
-    ? sectionsData
-    : sectionsData?.items || sectionsData?.data || [];
+  const sectionsList = useMemo(
+    () => (Array.isArray(sectionsData) ? sectionsData : sectionsData?.items || sectionsData?.data || []),
+    [sectionsData]
+  );
   const totalSections = sectionsData?.total ?? sectionsList.length;
   const totalPages = Math.max(1, Math.ceil(totalSections / 20));
 
@@ -598,7 +597,6 @@ export default function DeptSectionsPage() {
         <div className="space-y-5">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
             const semSections = sectionsBySemester[sem] || [];
-            const semSummary = semesterSummaryList.find((s) => Number(s.semester) === sem);
             const totalCapacity = semSections.reduce((acc, s) => acc + (s.maxCapacity || 0), 0);
             const totalEnrolled = semSections.reduce((acc, s) => acc + (Number(s.enrolledCount) || 0), 0);
             const isCollapsed = collapsedSemesters[sem];
@@ -932,15 +930,15 @@ export default function DeptSectionsPage() {
       {/* 5. Create Section Modal - Intelligent Semester Course Filtering */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 shadow-2xl space-y-6 text-slate-900 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+          <div className="modal-surface relative w-full max-w-lg rounded-2xl p-6 sm:p-7 space-y-6 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-100">
+                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Create Class Section</h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <h3 className="text-base font-bold text-foreground">Create Class Section</h3>
+                  <p className="text-xs text-muted-foreground font-medium">
                     {deptName} • Assigned to Semester {sectionForm.semester}
                   </p>
                 </div>
@@ -956,8 +954,8 @@ export default function DeptSectionsPage() {
             <form onSubmit={handleCreateSubmit} className="space-y-4">
               {/* Semester Selector First */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-900 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-amber-600" />
+                <label className="text-xs font-bold text-foreground flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                   Target Semester Cohort
                 </label>
                 <select
@@ -971,7 +969,7 @@ export default function DeptSectionsPage() {
                       courseId: matchingCourses[0]?.id || '',
                     });
                   }}
-                  className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                  className="input-pro text-xs font-bold cursor-pointer"
                 >
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
                     <option key={s} value={s}>
@@ -983,9 +981,9 @@ export default function DeptSectionsPage() {
 
               {/* Course Selection (Filtered by Semester) */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-900 flex items-center justify-between">
+                <label className="text-xs font-bold text-foreground flex items-center justify-between">
                   <span>Course for Semester {sectionForm.semester}</span>
-                  <span className="text-[10px] text-amber-600 font-bold">
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">
                     {filteredCoursesForModal.length} courses available
                   </span>
                 </label>
@@ -993,7 +991,7 @@ export default function DeptSectionsPage() {
                   required
                   value={sectionForm.courseId}
                   onChange={(e) => setSectionForm({ ...sectionForm, courseId: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                  className="input-pro text-xs font-bold cursor-pointer"
                 >
                   <option value="">-- Choose Course --</option>
                   {filteredCoursesForModal.map((c) => (
@@ -1006,7 +1004,7 @@ export default function DeptSectionsPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900">Section Identifier</label>
+                  <label className="text-xs font-bold text-foreground">Section Identifier</label>
                   <input
                     type="text"
                     required
@@ -1015,12 +1013,12 @@ export default function DeptSectionsPage() {
                     onChange={(e) =>
                       setSectionForm({ ...sectionForm, sectionName: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 uppercase"
+                    className="input-pro text-xs font-mono font-bold uppercase"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-900">Max Capacity (Seats)</label>
+                  <label className="text-xs font-bold text-foreground">Max Capacity (Seats)</label>
                   <input
                     type="number"
                     min="10"
@@ -1030,18 +1028,18 @@ export default function DeptSectionsPage() {
                     onChange={(e) =>
                       setSectionForm({ ...sectionForm, maxCapacity: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                    className="input-pro text-xs font-bold font-mono"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-900">Academic Term / Session</label>
+                <label className="text-xs font-bold text-foreground">Academic Term / Session</label>
                 <select
                   required
                   value={sectionForm.sessionId}
                   onChange={(e) => setSectionForm({ ...sectionForm, sessionId: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                  className="input-pro text-xs font-medium cursor-pointer"
                 >
                   <option value="">-- Choose Academic Session --</option>
                   {(academicSessions || []).map((s) => (
@@ -1053,13 +1051,13 @@ export default function DeptSectionsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-900">
+                <label className="text-xs font-bold text-foreground">
                   Assign Faculty Instructor (Optional)
                 </label>
                 <select
                   value={sectionForm.teacherId}
                   onChange={(e) => setSectionForm({ ...sectionForm, teacherId: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                  className="input-pro text-xs font-medium cursor-pointer"
                 >
                   <option value="">-- Leave Unassigned for Now --</option>
                   {(deptTeachers || []).map((t) => (
@@ -1070,7 +1068,7 @@ export default function DeptSectionsPage() {
                 </select>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
@@ -1091,18 +1089,18 @@ export default function DeptSectionsPage() {
         </div>
       )}
 
-      {/* 6. Reassign Faculty Modal - Pure White Dialogue */}
+      {/* 6. Reassign Faculty Modal */}
       {reassigningSection && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="relative w-full max-w-md rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl space-y-5 text-slate-900 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+          <div className="modal-surface relative w-full max-w-md rounded-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                   <UserCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Assign Faculty Instructor</h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <h3 className="text-base font-bold text-foreground">Assign Faculty Instructor</h3>
+                  <p className="text-xs text-muted-foreground font-medium">
                     Section {reassigningSection.sectionName} • Semester {reassigningSection.semester || 1}
                   </p>
                 </div>
@@ -1115,17 +1113,17 @@ export default function DeptSectionsPage() {
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-              <div className="font-bold text-slate-900">{reassigningSection.courseTitle}</div>
-              <div className="text-slate-500 font-mono font-medium">{reassigningSection.courseCode}</div>
+            <div className="modal-well p-3 text-xs space-y-1">
+              <div className="font-bold text-foreground">{reassigningSection.courseTitle}</div>
+              <div className="text-muted-foreground font-mono font-medium">{reassigningSection.courseCode}</div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-900">Select Faculty Member</label>
+              <label className="text-xs font-bold text-foreground">Select Faculty Member</label>
               <select
                 value={selectedTeacherId}
                 onChange={(e) => setSelectedTeacherId(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="input-pro text-xs font-medium cursor-pointer"
               >
                 <option value="">-- No Faculty / Unassigned --</option>
                 {(deptTeachers || []).map((t) => (
@@ -1136,7 +1134,7 @@ export default function DeptSectionsPage() {
               </select>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => setReassigningSection(null)}

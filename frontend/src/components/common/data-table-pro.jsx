@@ -2,9 +2,7 @@ import { useState } from 'react';
 import {
   Search,
   X,
-  Download,
   Printer,
-  SlidersHorizontal,
   Inbox,
   FilterX,
   FileSpreadsheet,

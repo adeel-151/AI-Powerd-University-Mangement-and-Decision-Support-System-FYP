@@ -4,6 +4,7 @@ const TeachersRepository = require('../teachers/teachers.repository');
 const StudentsRepository = require('../students/students.repository');
 const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
+const { SettingsService } = require('../system/settings.service');
 const { query } = require('../../database/pool');
 const { withTransaction } = require('../../database/transaction');
 const { NotFoundError, ConflictError, AuthorizationError, ValidationError } = require('../../errors/app-error');
@@ -242,16 +243,24 @@ class AttendanceService {
       userAgent: req ? req.headers['user-agent'] : null,
     });
 
-    // 4. Asynchronous Attendance Threshold Evaluation (< 75% triggers alert & real-time notification)
+    // 4. Asynchronous Attendance Threshold Evaluation (reads configurable threshold from system_settings)
     try {
-      const summaryList = await AttendanceRepository.getSectionAttendanceSummary(session.sectionId);
+      const thresholdCfg = await SettingsService.getAttendanceThreshold();
+      const summaryList = await AttendanceRepository.getSectionAttendanceSummary(
+        session.sectionId,
+        thresholdCfg.minimumPercentage
+      );
       const sectionInfo = await SectionsRepository.findById(session.sectionId);
       const courseLabel = sectionInfo
         ? `${sectionInfo.courseCode || ''} (${sectionInfo.courseTitle || 'Course'})`
         : 'Course';
 
       for (const item of summaryList) {
-        if (item.userId && item.isLowAttendanceWarning && Number(item.totalSessionsHeld) >= 2) {
+        if (
+          item.userId &&
+          item.isLowAttendanceWarning &&
+          Number(item.totalSessionsHeld) >= thresholdCfg.minimumSessionsForWarning
+        ) {
           // Check if an alert was already generated in the last 24h
           const existingWarning = await query(
             `SELECT id FROM notifications 
@@ -264,7 +273,7 @@ class AttendanceService {
             await NotificationsService.createNotification({
               userId: item.userId,
               title: `Attendance Alert: ${item.attendancePercentage}% in ${sectionInfo?.courseCode || 'Section'}`,
-              message: `Your attendance in ${courseLabel} is currently ${item.attendancePercentage}% (${item.absentCount} absences in ${item.totalSessionsHeld} sessions). HEC regulations require at least 75% for final exam eligibility.`,
+              message: `Your attendance in ${courseLabel} is currently ${item.attendancePercentage}% (${item.absentCount} absences in ${item.totalSessionsHeld} sessions). Institutional policy requires at least ${thresholdCfg.minimumPercentage}% for final exam eligibility.`,
               type: 'attendance_warning',
               link: '/student/attendance',
             });
@@ -300,12 +309,17 @@ class AttendanceService {
     if (!section) {
       throw new NotFoundError(`Section with ID ${sectionId} not found.`);
     }
-    const summary = await AttendanceRepository.getSectionAttendanceSummary(sectionId);
+    const thresholdCfg = await SettingsService.getAttendanceThreshold();
+    const summary = await AttendanceRepository.getSectionAttendanceSummary(
+      sectionId,
+      thresholdCfg.minimumPercentage
+    );
     return {
       sectionId,
       sectionName: section.sectionName,
       courseCode: section.courseCode,
       courseTitle: section.courseTitle,
+      thresholdPercentage: thresholdCfg.minimumPercentage,
       studentAttendance: summary,
     };
   }
@@ -329,11 +343,17 @@ class AttendanceService {
       }
     }
 
-    const summary = await AttendanceRepository.getStudentAttendanceSummary(studentId, sessionId);
+    const thresholdCfg = await SettingsService.getAttendanceThreshold();
+    const summary = await AttendanceRepository.getStudentAttendanceSummary(
+      studentId,
+      sessionId,
+      thresholdCfg.minimumPercentage
+    );
     return {
       studentId,
       studentName: student.fullName,
       rollNumber: student.rollNumber,
+      thresholdPercentage: thresholdCfg.minimumPercentage,
       attendance: summary,
     };
   }

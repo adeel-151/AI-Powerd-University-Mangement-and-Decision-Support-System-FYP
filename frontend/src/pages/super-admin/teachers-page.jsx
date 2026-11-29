@@ -5,18 +5,11 @@ import {
   BookOpen,
   Search,
   Plus,
-  GraduationCap,
   Sparkles,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
-  Mail,
-  Phone,
-  Briefcase,
-  Layers,
   X,
-  Eye,
-  Building,
   UploadCloud,
   Download,
   CheckSquare,
@@ -27,9 +20,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Check,
-  Clock,
   Trash2,
-  Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
@@ -130,7 +121,6 @@ export default function TeachersPage() {
   // 4. Query Unassigned Sections available to allocate
   const {
     data: unassignedSectionsData,
-    isLoading: isUnassignedLoading,
     refetch: refetchUnassigned,
   } = useQuery({
     queryKey: ['unassigned-sections', selectedTeacher?.departmentId],
@@ -823,7 +813,7 @@ export default function TeachersPage() {
           onClick={() => setIsDetailsOpen(false)}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[88vh] overflow-y-auto p-6 space-y-6 shadow-2xl relative text-slate-900 dashboard-scrollbar"
+            className="modal-surface rounded-2xl w-full max-w-3xl max-h-[88vh] overflow-y-auto p-6 space-y-6 relative dashboard-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -834,28 +824,28 @@ export default function TeachersPage() {
             </button>
 
             {/* Profile Overview */}
-            <div className="flex items-center gap-4 border-b border-slate-200 pb-5">
+            <div className="flex items-center gap-4 border-b border-border pb-5">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#10A6A6] to-[#16345C] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-teal-500/20 shrink-0">
                 {selectedTeacher.firstName?.[0] || 'T'}
                 {selectedTeacher.lastName?.[0] || ''}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xl font-extrabold text-slate-900 truncate">
+                  <h3 className="text-xl font-extrabold text-foreground truncate">
                     {selectedTeacher.designation?.startsWith('Prof') ? '' : 'Prof. '}
                     {selectedTeacher.fullName || `${selectedTeacher.firstName} ${selectedTeacher.lastName}`}
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold capitalize">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold capitalize">
                     {selectedTeacher.status || 'Active'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">{selectedTeacher.email}</p>
+                <p className="text-xs text-muted-foreground font-mono mt-0.5">{selectedTeacher.email}</p>
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                  <span className="text-xs font-bold text-teal-700 font-mono bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+                  <span className="text-xs font-bold text-teal-600 dark:text-teal-400 font-mono bg-teal-500/10 px-2 py-0.5 rounded-md border border-teal-500/20">
                     {selectedTeacher.employeeId}
                   </span>
-                  <span className="text-slate-300">•</span>
-                  <span className="text-xs text-slate-600 font-medium">
+                  <span className="text-muted-foreground/50">•</span>
+                  <span className="text-xs text-muted-foreground font-medium">
                     {selectedTeacher.designation} — {selectedTeacher.departmentName}
                   </span>
                 </div>
@@ -863,30 +853,30 @@ export default function TeachersPage() {
             </div>
 
             {/* Workload Capacity Gauge Card */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div className="modal-well p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Active Semester Workload
                   </span>
-                  <div className="text-lg font-extrabold text-slate-900 font-mono mt-0.5">
+                  <div className="text-lg font-extrabold text-foreground font-mono mt-0.5">
                     {selectedTeacher.currentWorkloadHours || 0} / {selectedTeacher.maxWorkloadHours || 15}{' '}
-                    <span className="text-xs font-sans text-slate-500 font-normal">Credit Hours</span>
+                    <span className="text-xs font-sans text-muted-foreground font-normal">Credit Hours</span>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Teaching Load
                   </span>
-                  <div className="text-xs font-bold text-slate-700 mt-0.5">
+                  <div className="text-xs font-bold text-foreground mt-0.5">
                     {selectedTeacher.activeSectionsCount || assignedSections.length} Active Course Sections
                   </div>
                 </div>
               </div>
 
               {/* Workload Progress Bar */}
-              <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+              <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     (Number(selectedTeacher.currentWorkloadHours) || 0) > (Number(selectedTeacher.maxWorkloadHours) || 15)
@@ -905,7 +895,7 @@ export default function TeachersPage() {
               </div>
 
               {(Number(selectedTeacher.currentWorkloadHours) || 0) >= (Number(selectedTeacher.maxWorkloadHours) || 15) && (
-                <p className="text-[11px] text-amber-700 font-medium flex items-center gap-1.5 pt-1">
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5 pt-1">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>Faculty has reached maximum recommended credit hours for their rank.</span>
                 </p>
@@ -915,25 +905,25 @@ export default function TeachersPage() {
             {/* Section A: Assigned Courses */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-teal-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   <span>Currently Assigned Course Sections ({assignedSections.length})</span>
                 </h4>
               </div>
 
               {isSectionsLoading ? (
-                <div className="p-6 text-center text-slate-400">
+                <div className="p-6 text-center text-muted-foreground">
                   <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1" />
                   <span className="text-xs">Loading course sections...</span>
                 </div>
               ) : assignedSections.length === 0 ? (
-                <div className="p-5 text-center bg-slate-50 border border-slate-200 rounded-xl text-slate-500 text-xs">
+                <div className="p-5 text-center modal-well text-muted-foreground text-xs">
                   No courses currently allocated to this faculty member. Allocate an open section below.
                 </div>
               ) : (
-                <div className="border border-slate-200 rounded-xl overflow-hidden dashboard-scrollbar max-h-56 overflow-y-auto">
+                <div className="border border-border rounded-xl overflow-hidden dashboard-scrollbar max-h-56 overflow-y-auto">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[11px] uppercase">
+                    <thead className="bg-secondary/60 border-b border-border text-muted-foreground font-bold text-[11px] uppercase">
                       <tr>
                         <th className="py-2.5 px-3">Course Code & Title</th>
                         <th className="py-2.5 px-3">Academic Cohort (Dept • Batch • Sem • Sec)</th>
@@ -942,35 +932,35 @@ export default function TeachersPage() {
                         <th className="py-2.5 px-3 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium">
+                    <tbody className="divide-y divide-border font-medium">
                       {assignedSections.map((sec) => (
-                        <tr key={sec.id} className="hover:bg-slate-50 transition-colors">
+                        <tr key={sec.id} className="hover:bg-muted/50 transition-colors">
                           <td className="py-2.5 px-3">
-                            <span className="font-bold text-slate-900 font-mono">{sec.courseCode}</span>
-                            <span className="text-slate-500 block text-[11px] truncate max-w-[200px]">
+                            <span className="font-bold text-foreground font-mono">{sec.courseCode}</span>
+                            <span className="text-muted-foreground block text-[11px] truncate max-w-[200px]">
                               {sec.courseTitle}
                             </span>
                           </td>
                           <td className="py-2.5 px-3">
                             <div className="flex flex-wrap items-center gap-1 text-[10px]">
-                              <span className="font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                              <span className="font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                                 {sec.departmentCode || sec.departmentName || 'CS'}
                               </span>
-                              <span className="font-medium px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                              <span className="font-medium px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                                 Batch {sec.batchYear || '2026'}
                               </span>
-                              <span className="font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                 Sem {sec.semester || 1}
                               </span>
-                              <span className="font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                              <span className="font-extrabold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                                 Sec {sec.sectionName}
                               </span>
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-slate-800">
+                          <td className="py-2.5 px-3 text-center font-bold text-foreground">
                             {sec.creditHours}
                           </td>
-                          <td className="py-2.5 px-3 text-[11px] text-slate-600">
+                          <td className="py-2.5 px-3 text-[11px] text-muted-foreground">
                             {sec.schedule && sec.schedule.length > 0 ? (
                               sec.schedule.map((slot, sIdx) => (
                                 <div key={sIdx} className="capitalize">
@@ -978,7 +968,7 @@ export default function TeachersPage() {
                                 </div>
                               ))
                             ) : (
-                              <span className="text-slate-400 italic">No slot scheduled</span>
+                              <span className="text-muted-foreground/70 italic">No slot scheduled</span>
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-right">
@@ -991,7 +981,7 @@ export default function TeachersPage() {
                                 })
                               }
                               disabled={deallocateSectionMutation.isPending}
-                              className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                              className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
                               title="Unassign section"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -1007,9 +997,9 @@ export default function TeachersPage() {
             </div>
 
             {/* Section B: Allocate Open Section */}
-            <div className="p-4 rounded-xl bg-teal-50/50 border border-teal-200 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-teal-900 flex items-center gap-1.5">
-                <Plus className="w-4 h-4 text-teal-700" />
+            <div className="p-4 rounded-xl bg-teal-500/10 border border-teal-500/20 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                <Plus className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 <span>Allocate Course Section to Faculty</span>
               </h4>
 
@@ -1017,7 +1007,7 @@ export default function TeachersPage() {
                 <select
                   value={selectedSectionId}
                   onChange={(e) => setSelectedSectionId(e.target.value)}
-                  className="flex-1 w-full px-3 py-2 rounded-xl bg-white border border-teal-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20"
+                  className="input-pro flex-1 text-xs cursor-pointer"
                 >
                   <option value="">-- Choose an open unassigned section --</option>
                   {unassignedSections.map((sec) => (
@@ -1056,7 +1046,7 @@ export default function TeachersPage() {
                 </button>
               </div>
 
-              <p className="text-[11px] text-teal-700">
+              <p className="text-[11px] text-teal-700 dark:text-teal-300">
                 The allocation engine automatically checks timetable schedules and prevents room or instructor lecture collisions.
               </p>
             </div>
@@ -1085,7 +1075,7 @@ export default function TeachersPage() {
           }}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-6 shadow-2xl relative text-slate-900 dashboard-scrollbar"
+            className="modal-surface rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-6 relative dashboard-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1097,16 +1087,16 @@ export default function TeachersPage() {
             </button>
 
             {/* Modal Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600 shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
                   <UploadCloud className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-extrabold text-slate-900">
+                  <h3 className="text-lg font-extrabold text-foreground">
                     Bulk Faculty Onboarding & Verification Engine
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-foreground">
                     Import faculty records via CSV. Pre-validates duplicate emails, employee IDs, and department boundaries.
                   </p>
                 </div>
@@ -1124,7 +1114,7 @@ export default function TeachersPage() {
             </div>
 
             {/* Import Mode Switcher */}
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
+            <div className="flex items-center gap-2 border-b border-border pb-2">
               <button
                 type="button"
                 onClick={() => setImportInputMode('file')}
@@ -1143,7 +1133,7 @@ export default function TeachersPage() {
 
             {/* Mode 1: File Upload */}
             {importInputMode === 'file' && (
-              <div className="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-2xl p-6 text-center transition-colors bg-slate-50/50">
+              <div className="border-2 border-dashed border-border hover:border-primary rounded-2xl p-6 text-center transition-colors bg-secondary/40">
                 <input
                   type="file"
                   id="faculty-csv-file"
@@ -1155,23 +1145,23 @@ export default function TeachersPage() {
                   htmlFor="faculty-csv-file"
                   className="cursor-pointer flex flex-col items-center justify-center space-y-2"
                 >
-                  <div className="w-12 h-12 rounded-full bg-teal-100/70 text-teal-700 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
                     <FileSpreadsheet className="w-6 h-6" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-teal-700 hover:underline">
+                    <span className="text-xs font-bold text-primary hover:underline">
                       Click to choose CSV file
                     </span>{' '}
-                    <span className="text-xs text-slate-500">or drag and drop</span>
+                    <span className="text-xs text-muted-foreground">or drag and drop</span>
                   </div>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-muted-foreground">
                     Supports comma-delimited (.csv) with faculty columns
                   </p>
                 </label>
 
                 {bulkImportFileName && (
-                  <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800 shadow-2xs">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 bg-card border border-border rounded-lg text-xs font-medium text-foreground shadow-2xs">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Loaded: {bulkImportFileName}</span>
                   </div>
                 )}
@@ -1186,7 +1176,7 @@ export default function TeachersPage() {
                   value={bulkCsvText}
                   onChange={(e) => setBulkCsvText(e.target.value)}
                   placeholder="Paste CSV rows here (e.g. firstName,lastName,email,employeeId,department,designation,qualification,specialization,phoneNumber,joiningDate)"
-                  className="w-full p-3 rounded-xl bg-slate-50 border border-slate-300 font-mono text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="input-pro h-auto p-3 font-mono text-xs resize-y"
                 />
                 <button
                   type="button"
@@ -1206,12 +1196,12 @@ export default function TeachersPage() {
 
             {/* Validation Loading State */}
             {validateBulkMutation.isPending && (
-              <div className="p-6 rounded-2xl bg-teal-50/50 border border-teal-200 text-center space-y-2">
-                <div className="w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs font-bold text-teal-900">
+              <div className="p-6 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-center space-y-2">
+                <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs font-bold text-foreground">
                   Running Faculty Dry-Run Pre-Validation Engine...
                 </p>
-                <p className="text-[11px] text-teal-700">
+                <p className="text-[11px] text-muted-foreground">
                   Checking uniqueness in database (emails, employee IDs), verifying department authorization.
                 </p>
               </div>
@@ -1222,38 +1212,38 @@ export default function TeachersPage() {
               <div className="space-y-4">
                 {/* 4 KPI Summary Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="modal-well p-3.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                       Total Records
                     </span>
-                    <div className="text-xl font-extrabold text-slate-900 font-mono mt-0.5">
+                    <div className="text-xl font-extrabold text-foreground font-mono mt-0.5">
                       {validationReport.summary.totalRows}
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                       Valid & Verified
                     </span>
-                    <div className="text-xl font-extrabold text-emerald-800 font-mono mt-0.5">
+                    <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 font-mono mt-0.5">
                       {validationReport.summary.validRows}
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                       Warnings
                     </span>
-                    <div className="text-xl font-extrabold text-amber-800 font-mono mt-0.5">
+                    <div className="text-xl font-extrabold text-amber-700 dark:text-amber-300 font-mono mt-0.5">
                       {validationReport.summary.warningRows}
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                       Rejected (Errors)
                     </span>
-                    <div className="text-xl font-extrabold text-rose-800 font-mono mt-0.5">
+                    <div className="text-xl font-extrabold text-rose-700 dark:text-rose-300 font-mono mt-0.5">
                       {validationReport.summary.errorRows}
                     </div>
                   </div>
@@ -1285,16 +1275,16 @@ export default function TeachersPage() {
                     </button>
                   </div>
 
-                  <span className="text-[11px] text-slate-500 font-medium">
+                  <span className="text-[11px] text-muted-foreground font-medium">
                     Only verified faculty records will be committed to the database.
                   </span>
                 </div>
 
                 {/* Preview Matrix Table */}
-                <div className="border border-slate-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto dashboard-scrollbar">
+                <div className="border border-border rounded-xl overflow-hidden max-h-64 overflow-y-auto dashboard-scrollbar">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[11px] uppercase">
+                      <tr className="bg-secondary/60 border-b border-border text-muted-foreground font-bold text-[11px] uppercase">
                         <th className="py-2.5 px-3 w-12 text-center">Row</th>
                         <th className="py-2.5 px-3">Faculty Name</th>
                         <th className="py-2.5 px-3">Email & Employee ID</th>
@@ -1302,7 +1292,7 @@ export default function TeachersPage() {
                         <th className="py-2.5 px-3">Status & Issues</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium">
+                    <tbody className="divide-y divide-border font-medium">
                       {validationReport.results
                         .filter((r) => {
                           if (bulkPreviewFilter === 'valid') return r.isValid;
@@ -1313,51 +1303,51 @@ export default function TeachersPage() {
                           <tr
                             key={row.rowIndex}
                             className={`transition-colors ${
-                              !row.isValid ? 'bg-rose-50/40' : 'hover:bg-slate-50'
+                              !row.isValid ? 'bg-rose-500/5' : 'hover:bg-muted/50'
                             }`}
                           >
-                            <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-400">
+                            <td className="py-2.5 px-3 text-center font-mono font-bold text-muted-foreground">
                               #{row.rowIndex}
                             </td>
-                            <td className="py-2.5 px-3 font-semibold text-slate-900">
+                            <td className="py-2.5 px-3 font-semibold text-foreground">
                               {row.data?.firstName} {row.data?.lastName}
                             </td>
                             <td className="py-2.5 px-3">
-                              <div className="font-mono text-slate-800 text-[11px] truncate max-w-[180px]">
+                              <div className="font-mono text-foreground text-[11px] truncate max-w-[180px]">
                                 {row.data?.email}
                               </div>
-                              <div className="font-mono text-slate-500 text-[10px]">
+                              <div className="font-mono text-muted-foreground text-[10px]">
                                 {row.data?.employeeId}
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
-                              <span className="font-semibold text-slate-800">
+                              <span className="font-semibold text-foreground">
                                 {row.data?.designation || 'Assistant Professor'}
                               </span>
-                              <span className="text-slate-400 text-[11px]">
+                              <span className="text-muted-foreground text-[11px]">
                                 {' '}• {row.data?.department}
                               </span>
                             </td>
                             <td className="py-2.5 px-3">
                               {row.isValid ? (
                                 <div className="space-y-0.5">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                                     <Check className="w-3 h-3" />
                                     <span>Verified</span>
                                   </span>
                                   {row.warnings?.length > 0 && (
-                                    <p className="text-[10px] text-amber-700 font-normal">
+                                    <p className="text-[10px] text-amber-600 dark:text-amber-400 font-normal">
                                       {row.warnings.join(', ')}
                                     </p>
                                   )}
                                 </div>
                               ) : (
                                 <div className="space-y-1">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
                                     <AlertCircle className="w-3 h-3" />
                                     <span>Rejected</span>
                                   </span>
-                                  <ul className="text-[10px] text-rose-700 list-disc list-inside space-y-0.5">
+                                  <ul className="text-[10px] text-rose-600 dark:text-rose-400 list-disc list-inside space-y-0.5">
                                     {row.errors?.map((err, eIdx) => (
                                       <li key={eIdx}>{err}</li>
                                     ))}
@@ -1372,10 +1362,10 @@ export default function TeachersPage() {
                 </div>
 
                 {/* Commit Action Footer */}
-                <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-xs text-slate-600">
+                <div className="pt-3 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">
                     Ready to commit{' '}
-                    <strong className="text-emerald-700 font-bold">
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-bold">
                       {validationReport.summary.validRows}
                     </strong>{' '}
                     verified faculty records to university database.
@@ -1432,7 +1422,7 @@ export default function TeachersPage() {
           }}
         >
           <div
-            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl relative text-slate-900"
+            className="modal-surface rounded-2xl w-full max-w-md p-6 space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1444,21 +1434,21 @@ export default function TeachersPage() {
             </button>
 
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400">
                 <SlidersHorizontal className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">
+                <h3 className="text-base font-extrabold text-foreground">
                   Batch Update Faculty Status
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Updating status for {selectedTeacherIds.length} selected faculty members
                 </p>
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-foreground">
                 Select Target Status
               </label>
               <div className="grid grid-cols-1 gap-2">
@@ -1472,8 +1462,8 @@ export default function TeachersPage() {
                     key={st.id}
                     className={`flex items-start gap-3 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
                       bulkTargetStatus === st.id
-                        ? 'bg-teal-50/50 border-teal-500 text-teal-950 font-medium'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'bg-teal-500/10 border-teal-500 text-foreground font-medium'
+                        : 'border-border hover:bg-muted/50 text-muted-foreground'
                     }`}
                   >
                     <input
@@ -1485,15 +1475,15 @@ export default function TeachersPage() {
                       className="mt-0.5 accent-teal-600"
                     />
                     <div>
-                      <p className="font-bold text-slate-900">{st.label}</p>
-                      <p className="text-[11px] text-slate-500">{st.desc}</p>
+                      <p className="font-bold text-foreground">{st.label}</p>
+                      <p className="text-[11px] text-muted-foreground">{st.desc}</p>
                     </div>
                   </label>
                 ))}
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>
                 Department access policies strictly enforced. Department Admins can only modify faculty within their assigned department.
@@ -1539,11 +1529,11 @@ export default function TeachersPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 4. ONBOARD NEW FACULTY MEMBER MODAL (SOLID WHITE)        */}
+      {/* 4. ONBOARD NEW FACULTY MEMBER MODAL                      */}
       {/* ======================================================== */}
       {isOnboardModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 shadow-2xl relative text-slate-900 dashboard-scrollbar">
+          <div className="modal-surface w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-5 relative dashboard-scrollbar">
             <button
               onClick={() => setIsOnboardModalOpen(false)}
               className="btn-icon-sm absolute right-4 top-4"
@@ -1551,9 +1541,9 @@ export default function TeachersPage() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="space-y-1 border-b border-slate-200 pb-3">
-              <h3 className="text-xl font-bold tracking-tight text-slate-900">Onboard New Faculty Member</h3>
-              <p className="text-xs text-slate-500">
+            <div className="space-y-1 border-b border-border pb-3">
+              <h3 className="text-xl font-bold tracking-tight text-foreground">Onboard New Faculty Member</h3>
+              <p className="text-xs text-muted-foreground">
                 Registers user identity, security role, and academic departmental allocation.
               </p>
             </div>
@@ -1561,59 +1551,59 @@ export default function TeachersPage() {
             <form onSubmit={handleCreateTeacher} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">First Name</label>
+                  <label className="text-xs font-semibold text-foreground">First Name</label>
                   <input
                     type="text"
                     required
                     value={formData.firstName}
                     onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                     placeholder="e.g. Tariq"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    className="input-pro text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Last Name</label>
+                  <label className="text-xs font-semibold text-foreground">Last Name</label>
                   <input
                     type="text"
                     required
                     value={formData.lastName}
                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                     placeholder="e.g. Mahmood"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    className="input-pro text-xs"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Faculty Institutional Email</label>
+                <label className="text-xs font-semibold text-foreground">Faculty Institutional Email</label>
                 <input
                   type="email"
                   required
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="e.g. dr.tariq@unismart.edu"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="input-pro text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Employee ID</label>
+                  <label className="text-xs font-semibold text-foreground">Employee ID</label>
                   <input
                     type="text"
                     required
                     value={formData.employeeId}
                     onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
                     placeholder="EMP-CS-105"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-mono text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    className="input-pro text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Department</label>
+                  <label className="text-xs font-semibold text-foreground">Department</label>
                   <select
                     value={formData.departmentId}
                     onChange={(e) => setFormData({ ...formData, departmentId: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer focus:ring-2 focus:ring-teal-500/20"
+                    className="input-pro text-xs cursor-pointer"
                   >
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -1626,11 +1616,11 @@ export default function TeachersPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Academic Rank / Designation</label>
+                  <label className="text-xs font-semibold text-foreground">Academic Rank / Designation</label>
                   <select
                     value={formData.designation}
                     onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none cursor-pointer focus:ring-2 focus:ring-teal-500/20"
+                    className="input-pro text-xs cursor-pointer"
                   >
                     <option value="Professor">Professor (Max 12 Cr Hrs)</option>
                     <option value="Associate Professor">Associate Professor (Max 12 Cr Hrs)</option>
@@ -1639,31 +1629,31 @@ export default function TeachersPage() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Highest Degree</label>
+                  <label className="text-xs font-semibold text-foreground">Highest Degree</label>
                   <input
                     type="text"
                     required
                     value={formData.qualification}
                     onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
                     placeholder="Ph.D. in Computer Science"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    className="input-pro text-xs"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Research Specialization</label>
+                <label className="text-xs font-semibold text-foreground">Research Specialization</label>
                 <input
                   type="text"
                   required
                   value={formData.specialization}
                   onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
                   placeholder="e.g. Distributed Databases, Machine Learning"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="input-pro text-xs"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-200">
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsOnboardModalOpen(false)}

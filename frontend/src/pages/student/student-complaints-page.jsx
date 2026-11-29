@@ -1,27 +1,22 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import {
-  HelpCircle,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
   Sparkles,
   Send,
   MessageSquare,
   Search,
-  Filter,
   Plus,
+  ChevronRight,
   Zap,
-  ShieldAlert,
   Loader2,
   X,
-  FileText,
-  UserCheck,
-  ChevronRight,
-  Info,
+  Upload,
+  Paperclip,
+  MapPin,
+  Star,
+  CheckCircle2,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -36,7 +31,6 @@ const CATEGORIES = [
 
 export default function StudentComplaintsPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState('tickets'); // 'tickets' | 'new'
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,7 +43,14 @@ export default function StudentComplaintsPage() {
     priority: 'medium',
     title: '',
     description: '',
+    location: '',
+    evidenceUrl: '',
   });
+  const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
+
+  // Post-resolution feedback state
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState('');
 
   // AI Sentiment / Triage Preview State
   const [aiPreview, setAiPreview] = useState(null);
@@ -68,13 +69,13 @@ export default function StudentComplaintsPage() {
           : Array.isArray(raw?.complaints)
           ? raw.complaints
           : [];
-      } catch (err) {
+      } catch {
         return [];
       }
     },
   });
 
-  const complaints = complaintsData || [];
+  const complaints = useMemo(() => complaintsData || [], [complaintsData]);
 
   // Submit Complaint Mutation
   const submitComplaintMutation = useMutation({
@@ -89,6 +90,8 @@ export default function StudentComplaintsPage() {
         priority: 'medium',
         title: '',
         description: '',
+        location: '',
+        evidenceUrl: '',
       });
       setAiPreview(null);
       setActiveTab('tickets');
@@ -96,6 +99,22 @@ export default function StudentComplaintsPage() {
     onError: (err) => {
       const msg = err.response?.data?.message || err.message || 'Failed to submit grievance';
       toast.error(msg);
+    },
+  });
+
+  const submitFeedbackMutation = useMutation({
+    mutationFn: async ({ id, rating, comment }) => {
+      return api.post(`/complaints/${id}/feedback`, { rating, comment });
+    },
+    onSuccess: (res) => {
+      const updated = res?.data || res;
+      toast.success('Thank you! Your resolution feedback has been recorded.');
+      setSelectedTicket((prev) => (prev ? { ...prev, ...updated } : null));
+      setFeedbackComment('');
+      queryClient.invalidateQueries({ queryKey: ['student-complaints'] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || err.message || 'Failed to submit feedback');
     },
   });
 
@@ -110,18 +129,47 @@ export default function StudentComplaintsPage() {
     onSuccess: (res) => {
       const data = res?.data ?? res;
       setAiPreview(data);
-      if (data?.priority) {
-        setFormData((prev) => ({ ...prev, priority: data.priority }));
-      }
-      if (data?.predictedCategory && CATEGORIES.some((c) => c.id === data.predictedCategory)) {
-        setFormData((prev) => ({ ...prev, category: data.predictedCategory }));
-      }
-      toast.info('AI NLP sentiment severity & routing analysis completed!');
+      toast.info('AI NLP triage ready — click "Apply AI Suggestions" if you wish to pre-fill.');
     },
     onError: () => {
       toast.error('AI Triage service temporarily unavailable.');
     },
   });
+
+  const handleEvidenceUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const payload = new FormData();
+    payload.append('file', file);
+    setIsUploadingEvidence(true);
+    try {
+      const res = await api.post('/uploads', payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const url = res?.data?.url;
+      if (url) {
+        setFormData((prev) => ({ ...prev, evidenceUrl: url }));
+        toast.success(`Attached evidence file: ${file.name}`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Evidence upload failed.');
+    } finally {
+      setIsUploadingEvidence(false);
+    }
+  };
+
+  const handleApplyAiSuggestions = () => {
+    if (!aiPreview) return;
+    setFormData((prev) => ({
+      ...prev,
+      priority: aiPreview.priority || prev.priority,
+      category:
+        aiPreview.predictedCategory && CATEGORIES.some((c) => c.id === aiPreview.predictedCategory)
+          ? aiPreview.predictedCategory
+          : prev.category,
+    }));
+    toast.success('Applied AI suggested category & priority.');
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -425,13 +473,69 @@ export default function StudentComplaintsPage() {
                   Detailed Description <span className="text-destructive">*</span>
                 </label>
                 <textarea
-                  rows={5}
+                  rows={4}
                   placeholder="Describe your inquiry, affected course, date, faculty member or venue..."
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
                   required
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1 text-foreground">
+                    Location / Lab / Block (Optional)
+                  </label>
+                  <div className="relative">
+                    <MapPin className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="e.g. CS Block Room 204"
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1 text-foreground">
+                    Supporting Evidence Attachment (Optional)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="btn-secondary btn-sm flex-1 justify-center cursor-pointer">
+                      {isUploadingEvidence ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>{formData.evidenceUrl ? 'Replace File' : 'Upload PDF / Image'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.txt"
+                        onChange={handleEvidenceUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {formData.evidenceUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, evidenceUrl: '' })}
+                        className="btn-icon-sm"
+                        title="Remove attachment"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {formData.evidenceUrl && (
+                    <p className="text-[11px] text-emerald-500 mt-1 flex items-center gap-1 truncate">
+                      <Paperclip className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{formData.evidenceUrl}</span>
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
@@ -506,6 +610,14 @@ export default function StudentComplaintsPage() {
                         {aiPreview.actionableSummary}
                       </p>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={handleApplyAiSuggestions}
+                      className="btn-primary btn-xs w-full mt-2"
+                    >
+                      Apply AI Suggestions to Form
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -521,13 +633,13 @@ export default function StudentComplaintsPage() {
       {/* Ticket Details Modal */}
       {selectedTicket && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4 text-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="modal-surface w-full max-w-xl rounded-2xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-primary px-2.5 py-1 rounded-lg bg-primary/10">
                   TKT-2026-{String(selectedTicket.id).padStart(4, '0')}
                 </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize border border-slate-200">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-secondary text-foreground capitalize border border-border">
                   {selectedTicket.category}
                 </span>
               </div>
@@ -540,27 +652,117 @@ export default function StudentComplaintsPage() {
             </div>
 
             <div>
-              <h3 className="font-bold text-base text-slate-900">{selectedTicket.title}</h3>
-              <p className="text-xs text-slate-700 mt-2 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <h3 className="font-bold text-base text-foreground">{selectedTicket.title}</h3>
+              <p className="modal-well text-xs text-foreground mt-2 leading-relaxed p-3">
                 {selectedTicket.description}
               </p>
+              {(selectedTicket.location || selectedTicket.evidenceUrl) && (
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
+                  {selectedTicket.location && (
+                    <span className="px-2.5 py-1 rounded-lg bg-secondary border border-border text-foreground flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-muted-foreground" />
+                      <span>{selectedTicket.location}</span>
+                    </span>
+                  )}
+                  {selectedTicket.evidenceUrl && (
+                    <a
+                      href={selectedTicket.evidenceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/30 text-primary font-semibold flex items-center gap-1 hover:underline"
+                    >
+                      <Paperclip className="w-3.5 h-3.5" />
+                      <span>Open Attached Evidence</span>
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             {selectedTicket.resolutionNotes && (
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
-                <span className="font-bold block text-emerald-950">Official University Resolution:</span>
-                <p className="text-[11px] leading-relaxed text-emerald-900">{selectedTicket.resolutionNotes}</p>
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 space-y-1">
+                <span className="font-bold block text-foreground">Official University Resolution:</span>
+                <p className="text-[11px] leading-relaxed">{selectedTicket.resolutionNotes}</p>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 pt-2 border-t border-slate-200">
+            {/* Post-Resolution Feedback Section */}
+            {['resolved', 'closed'].includes(selectedTicket.status) && (
+              <div className="p-3.5 rounded-xl bg-secondary/40 border border-border space-y-2.5 text-xs">
+                {selectedTicket.feedbackRating ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-emerald-500 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Your Feedback Recorded: {selectedTicket.feedbackRating}/5 Stars
+                      </span>
+                      {selectedTicket.feedbackComment && (
+                        <p className="text-muted-foreground mt-1 italic">
+                          &ldquo;{selectedTicket.feedbackComment}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-foreground">Rate Resolution Satisfaction</span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setFeedbackRating(star)}
+                            className="p-0.5 cursor-pointer"
+                            title={`${star} Star`}
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                star <= feedbackRating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-muted-foreground'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={feedbackComment}
+                        onChange={(e) => setFeedbackComment(e.target.value)}
+                        placeholder="Optional comment about how this issue was resolved..."
+                        className="input-pro text-xs flex-1"
+                      />
+                      <button
+                        type="button"
+                        disabled={submitFeedbackMutation.isPending}
+                        onClick={() =>
+                          submitFeedbackMutation.mutate({
+                            id: selectedTicket.id,
+                            rating: feedbackRating,
+                            comment: feedbackComment,
+                          })
+                        }
+                        className="btn-primary btn-xs shrink-0"
+                      >
+                        {submitFeedbackMutation.isPending ? 'Saving...' : 'Submit Rating'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-2 border-t border-border">
               <div>
                 <span>Assigned Authority: </span>
-                <strong className="text-slate-900">{selectedTicket.assignedToName || 'Student Affairs Office'}</strong>
+                <strong className="text-foreground">{selectedTicket.assignedToName || 'Student Affairs Office'}</strong>
               </div>
               <div>
                 <span>Status: </span>
-                <strong className="text-emerald-700 capitalize font-bold">{selectedTicket.status?.replace('_', ' ')}</strong>
+                <strong className="text-emerald-600 dark:text-emerald-400 capitalize font-bold">{selectedTicket.status?.replace('_', ' ')}</strong>
               </div>
             </div>
 

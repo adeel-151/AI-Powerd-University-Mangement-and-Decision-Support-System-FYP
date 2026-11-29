@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
@@ -8,32 +8,27 @@ import {
   Sparkles,
   AlertTriangle,
   TrendingDown,
-  TrendingUp,
   BrainCircuit,
-  MessageSquare,
   Send,
   ShieldAlert,
   GraduationCap,
-  Users,
   CheckCircle2,
-  RefreshCw,
   Search,
-  Filter,
   BarChart3,
   Bot,
   User,
   Zap,
-  ArrowRight,
-  Info,
   Loader2,
   Flag,
   Bell,
   Printer,
-  Check,
   X,
   Play,
-  FileText,
   Building2,
+  Activity,
+  ThumbsUp,
+  Coins,
+  Cpu,
 } from 'lucide-react';
 
 export default function AiAnalyticsPage() {
@@ -89,7 +84,6 @@ export default function AiAnalyticsPage() {
   const {
     data: riskResponseData,
     isLoading: isLoadingRisk,
-    refetch: refetchRisk,
   } = useQuery({
     queryKey: ['ai-risk-assessments', selectedRiskBand, selectedDept, selectedSession, selectedFlagged, searchQuery],
     queryFn: async () => {
@@ -123,15 +117,7 @@ export default function AiAnalyticsPage() {
     },
   });
 
-  // 3. Fetch Institutional Overview & GPA
-  const { data: overviewData } = useQuery({
-    queryKey: ['analytics-overview'],
-    queryFn: async () => {
-      const res = await api.get('/analytics/dashboard');
-      return res.data || res || {};
-    },
-  });
-
+  // 3. Fetch Institutional GPA Distribution
   const { data: gpaData } = useQuery({
     queryKey: ['analytics-gpa'],
     queryFn: async () => {
@@ -157,7 +143,6 @@ export default function AiAnalyticsPage() {
   const telemetry = riskResponseData?.telemetry || {};
   const departments = Array.isArray(deptsData) ? deptsData : [];
   const sessions = Array.isArray(sessionsData) ? sessionsData : [];
-  const overview = overviewData || {};
   const gpa = gpaData || {};
   const attendanceRisks = attendanceRiskData || [];
 
@@ -216,6 +201,25 @@ export default function AiAnalyticsPage() {
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Failed to update flag');
     },
+  });
+
+  // Governance Telemetry & Offline Evaluation Metrics Queries (Super/Dept Admin)
+  const { data: governanceMetrics } = useQuery({
+    queryKey: ['ai-governance-metrics'],
+    queryFn: async () => {
+      const res = await api.get('/ai/metrics');
+      return res.data || {};
+    },
+    enabled: activeTab === 'governance',
+  });
+
+  const { data: evalBenchmark } = useQuery({
+    queryKey: ['ai-eval-benchmark'],
+    queryFn: async () => {
+      const res = await api.get('/ai/evaluation');
+      return res.data || {};
+    },
+    enabled: activeTab === 'governance',
   });
 
   // Copilot Chat Mutation
@@ -310,6 +314,10 @@ export default function AiAnalyticsPage() {
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Predictive machine learning models monitoring student dropout vulnerability, attendance attrition, and automated grievance triage.
+          </p>
+          <p className="text-xs font-semibold text-amber-500 mt-1.5 flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>Statistical Estimate — Advisory Decision Support Only. Requires faculty review before disciplinary action.</span>
           </p>
         </div>
 
@@ -425,6 +433,14 @@ export default function AiAnalyticsPage() {
         >
           <Zap className="w-4 h-4" />
           <span>NLP Grievance Triage Classifier</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('governance')}
+          className={activeTab === 'governance' ? 'btn-tab-active' : 'btn-tab'}
+        >
+          <Activity className="w-4 h-4" />
+          <span>AI Governance &amp; Telemetry</span>
         </button>
       </div>
 
@@ -1062,55 +1078,173 @@ export default function AiAnalyticsPage() {
         </div>
       )}
 
+      {/* Tab 5: AI Governance, Token Observability & Offline Evaluation */}
+      {activeTab === 'governance' && (
+        <div className="space-y-6">
+          {/* Advisory Notice */}
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3 text-xs">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-foreground block">AI Governance &amp; Human-in-the-Loop Policy</strong>
+              <span className="text-muted-foreground">
+                Every risk prediction, complaint routing recommendation, and synthetic question draft is logged for auditability and acts as an advisory estimate only. Final academic decisions require authorized human approval.
+              </span>
+            </div>
+          </div>
+
+          {/* Usage & Cost KPI Row */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="glass-card p-4 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>AI Requests Logged</span>
+                <Cpu className="w-4 h-4 text-primary" />
+              </div>
+              <p className="text-2xl font-black font-mono text-foreground">
+                {governanceMetrics?.summary?.totalCalls ?? 0}
+              </p>
+            </div>
+
+            <div className="glass-card p-4 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Fallback Rate</span>
+                <AlertTriangle className="w-4 h-4 text-amber-500" />
+              </div>
+              <p className="text-2xl font-black font-mono text-amber-500">
+                {governanceMetrics?.summary?.fallbackRatePct ?? 0}%
+              </p>
+            </div>
+
+            <div className="glass-card p-4 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Avg Latency</span>
+                <Activity className="w-4 h-4 text-blue-400" />
+              </div>
+              <p className="text-2xl font-black font-mono text-blue-400">
+                {governanceMetrics?.summary?.avgLatencyMs ?? 0} ms
+              </p>
+            </div>
+
+            <div className="glass-card p-4 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Est. Tokens / Cost</span>
+                <Coins className="w-4 h-4 text-emerald-500" />
+              </div>
+              <p className="text-xl font-black font-mono text-emerald-500">
+                {(governanceMetrics?.summary?.totalTokens ?? 0).toLocaleString()}
+              </p>
+              <p className="text-[11px] text-muted-foreground font-mono">
+                ${Number(governanceMetrics?.summary?.totalCostUsd ?? 0).toFixed(4)}
+              </p>
+            </div>
+
+            <div className="glass-card p-4 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Copilot Feedback</span>
+                <ThumbsUp className="w-4 h-4 text-purple-400" />
+              </div>
+              <p className="text-xl font-black font-mono text-purple-400">
+                {governanceMetrics?.feedback?.positive ?? 0} + / {governanceMetrics?.feedback?.negative ?? 0} -
+              </p>
+            </div>
+          </div>
+
+          {/* Offline Evaluation Benchmarks */}
+          <div className="glass-card p-5 rounded-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div>
+                <h3 className="font-bold text-sm text-foreground">
+                  Offline AI Benchmark Evaluation Suite
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Evaluated against curated cases in <span className="font-mono">ai-service/app/evaluation/datasets/</span>
+                </p>
+              </div>
+              <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                {evalBenchmark?.datasetSize ?? 0} Eval Cases
+              </span>
+            </div>
+
+            {evalBenchmark?.status === 'executed' ? (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-xs">
+                <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <span className="text-[10px] uppercase text-muted-foreground">Groundedness</span>
+                  <p className="text-xl font-black text-emerald-500 font-mono mt-1">{evalBenchmark.groundednessPct}%</p>
+                </div>
+                <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <span className="text-[10px] uppercase text-muted-foreground">Permission Safety</span>
+                  <p className="text-xl font-black text-emerald-500 font-mono mt-1">{evalBenchmark.permissionSafetyPct}%</p>
+                </div>
+                <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <span className="text-[10px] uppercase text-muted-foreground">Task Success</span>
+                  <p className="text-xl font-black text-primary font-mono mt-1">{evalBenchmark.taskSuccessRatePct}%</p>
+                </div>
+                <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <span className="text-[10px] uppercase text-muted-foreground">False Answer Rate</span>
+                  <p className="text-xl font-black text-amber-500 font-mono mt-1">{evalBenchmark.falseAnswerRatePct}%</p>
+                </div>
+                <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <span className="text-[10px] uppercase text-muted-foreground">Corpus Docs</span>
+                  <p className="text-xl font-black text-foreground font-mono mt-1">{evalBenchmark.corpusDocumentsCount}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {evalBenchmark?.message || 'Evaluation benchmark report pending execution.'}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Modal 1: Send Warning Notice */}
       {warningModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900">
+          <div className="modal-surface rounded-2xl w-full max-w-lg p-6 relative">
             <button
               onClick={() => setWarningModalItem(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="btn-icon-sm absolute top-4 right-4"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                 <Bell className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-slate-900">
+                <h3 className="font-bold text-lg text-foreground">
                   Dispatch Statutory Low-Attendance Notice
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Delivered as an official in-app alert to student portal and recorded in audit log.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 my-4 text-xs space-y-1">
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 my-4 text-xs space-y-1">
               <p>
-                <span className="text-slate-500">Student:</span>{' '}
-                <strong className="text-slate-900">{warningModalItem.studentName}</strong> (
-                <span className="font-mono text-slate-700">{warningModalItem.rollNumber}</span>)
+                <span className="text-muted-foreground">Student:</span>{' '}
+                <strong className="text-foreground">{warningModalItem.studentName}</strong> (
+                <span className="font-mono text-foreground">{warningModalItem.rollNumber}</span>)
               </p>
               <p>
-                <span className="text-slate-500">Course Section:</span>{' '}
-                <strong className="text-slate-900">
+                <span className="text-muted-foreground">Course Section:</span>{' '}
+                <strong className="text-foreground">
                   [{warningModalItem.courseCode}] {warningModalItem.courseTitle} (Sec {warningModalItem.sectionName})
                 </strong>
               </p>
               <p>
-                <span className="text-slate-500">Recorded Attendance:</span>{' '}
-                <strong className="text-rose-600 font-bold font-mono">
+                <span className="text-muted-foreground">Recorded Attendance:</span>{' '}
+                <strong className="text-rose-600 dark:text-rose-400 font-bold font-mono">
                   {Number(warningModalItem.attendanceRate || 0).toFixed(1)}%
                 </strong>{' '}
-                <span className="text-slate-500">(Statutory minimum is 75%)</span>
+                <span className="text-muted-foreground">(Statutory minimum is 75%)</span>
               </p>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-slate-900">
+                <label className="block text-xs font-semibold mb-1 text-foreground">
                   Notice Message (Leave blank for default HEC warning notice)
                 </label>
                 <textarea
@@ -1118,7 +1252,7 @@ export default function AiAnalyticsPage() {
                   placeholder={`Dear ${warningModalItem.studentName}, your recorded attendance stands at ${Number(warningModalItem.attendanceRate || 0).toFixed(1)}%, which is below the mandatory 75% examination threshold...`}
                   value={customWarningMsg}
                   onChange={(e) => setCustomWarningMsg(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                  className="input-pro"
                 />
               </div>
 
@@ -1155,7 +1289,7 @@ export default function AiAnalyticsPage() {
       {/* Modal 2: Academic Counseling Flag */}
       {counselingModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md shadow-2xl p-6 relative text-slate-900">
+          <div className="modal-surface rounded-2xl w-full max-w-md p-6 relative">
             <button
               onClick={() => setCounselingModalItem(null)}
               className="btn-icon-sm absolute top-4 right-4"
@@ -1164,27 +1298,27 @@ export default function AiAnalyticsPage() {
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
-                <Flag className="w-5 h-5 fill-rose-600" />
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                <Flag className="w-5 h-5 fill-rose-600 dark:fill-rose-400" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-slate-900">
+                <h3 className="font-bold text-lg text-foreground">
                   Flag for Dean / HOD Counseling
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Highlights student in executive watchlist for academic intervention.
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 my-3">
-              Student: <strong className="text-slate-900">{counselingModalItem.studentName}</strong> (
-              <span className="font-mono text-slate-700">{counselingModalItem.rollNumber}</span>)
+            <p className="text-xs text-muted-foreground my-3">
+              Student: <strong className="text-foreground">{counselingModalItem.studentName}</strong> (
+              <span className="font-mono text-foreground">{counselingModalItem.rollNumber}</span>)
             </p>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-slate-900">
+                <label className="block text-xs font-semibold mb-1 text-foreground">
                   Counseling Instructions / Directives
                 </label>
                 <textarea
@@ -1192,7 +1326,7 @@ export default function AiAnalyticsPage() {
                   placeholder="e.g. Mandatory meeting with Academic Advisor scheduled for Tuesday. Guardian notified."
                   value={counselingNotes}
                   onChange={(e) => setCounselingNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                  className="input-pro"
                 />
               </div>
 
@@ -1248,7 +1382,7 @@ export default function AiAnalyticsPage() {
       {/* Modal 3: Detailed Multi-Factor Risk Assessment Breakdown */}
       {detailModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 max-h-[90vh] overflow-y-auto">
+          <div className="modal-surface rounded-2xl w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto dashboard-scrollbar">
             <button
               onClick={() => setDetailModalItem(null)}
               className="btn-icon-sm absolute top-4 right-4"
@@ -1257,28 +1391,28 @@ export default function AiAnalyticsPage() {
             </button>
 
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-200">
+              <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-slate-900">
+                <h3 className="font-bold text-lg text-foreground">
                   AI Risk Assessment Diagnostics
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Multi-factor composite scoring breakdown.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 my-4 text-xs space-y-1">
+            <div className="modal-well p-3.5 rounded-xl my-4 text-xs space-y-1">
               <p>
-                <span className="text-slate-500">Student:</span>{' '}
-                <strong className="text-slate-900">{detailModalItem.studentName}</strong> (
-                <span className="font-mono text-slate-700">{detailModalItem.rollNumber}</span>)
+                <span className="text-muted-foreground">Student:</span>{' '}
+                <strong className="text-foreground">{detailModalItem.studentName}</strong> (
+                <span className="font-mono text-foreground">{detailModalItem.rollNumber}</span>)
               </p>
               <p>
-                <span className="text-slate-500">Course:</span>{' '}
-                <strong className="text-slate-900">
+                <span className="text-muted-foreground">Course:</span>{' '}
+                <strong className="text-foreground">
                   [{detailModalItem.courseCode}] {detailModalItem.courseTitle}
                 </strong>
               </p>
@@ -1286,23 +1420,23 @@ export default function AiAnalyticsPage() {
 
             {/* Metrics Triad */}
             <div className="grid grid-cols-3 gap-2 text-center text-xs mb-4">
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-500">Attendance</span>
-                <p className={`font-mono font-bold text-sm ${Number(detailModalItem.attendanceRate) < 75 ? 'text-rose-600' : 'text-emerald-600'}`}>
+              <div className="modal-well p-2.5 rounded-xl">
+                <span className="text-[10px] text-muted-foreground">Attendance</span>
+                <p className={`font-mono font-bold text-sm ${Number(detailModalItem.attendanceRate) < 75 ? 'text-rose-500' : 'text-emerald-500'}`}>
                   {Number(detailModalItem.attendanceRate || 0).toFixed(1)}%
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-500">Assessment Avg</span>
-                <p className="font-mono font-bold text-sm text-slate-900">
+              <div className="modal-well p-2.5 rounded-xl">
+                <span className="text-[10px] text-muted-foreground">Assessment Avg</span>
+                <p className="font-mono font-bold text-sm text-foreground">
                   {Number(detailModalItem.assessmentAverage || 0).toFixed(1)}%
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-500">Cumulative CGPA</span>
-                <p className="font-mono font-bold text-sm text-purple-700">
+              <div className="modal-well p-2.5 rounded-xl">
+                <span className="text-[10px] text-muted-foreground">Cumulative CGPA</span>
+                <p className="font-mono font-bold text-sm text-primary">
                   {detailModalItem.currentCgpa ? Number(detailModalItem.currentCgpa).toFixed(2) : '3.00'}
                 </p>
               </div>
@@ -1311,40 +1445,40 @@ export default function AiAnalyticsPage() {
             {/* Identified Contributing Factors */}
             <div className="space-y-3 text-xs">
               <div>
-                <h4 className="font-bold text-slate-900 mb-1">Identified Risk Factors:</h4>
+                <h4 className="font-bold text-foreground mb-1">Identified Risk Factors:</h4>
                 <div className="space-y-1.5">
                   {detailModalItem.riskFactors?.reasons?.map((reason, i) => (
-                    <div key={i} className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600" />
+                    <div key={i} className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>{reason}</span>
                     </div>
-                  )) || <p className="text-slate-500">No critical deficits detected.</p>}
+                  )) || <p className="text-muted-foreground">No critical deficits detected.</p>}
                 </div>
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-900 mb-1">Recommended Interventions:</h4>
+                <h4 className="font-bold text-foreground mb-1">Recommended Interventions:</h4>
                 <div className="space-y-1.5">
                   {detailModalItem.riskFactors?.actions?.map((act, i) => (
-                    <div key={i} className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600" />
+                    <div key={i} className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>{act}</span>
                     </div>
-                  )) || <p className="text-slate-500">Maintain regular monitoring.</p>}
+                  )) || <p className="text-muted-foreground">Maintain regular monitoring.</p>}
                 </div>
               </div>
 
               {detailModalItem.riskFactors?.counseling_notes && (
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] text-slate-500 font-semibold block mb-0.5">
+                <div className="modal-well p-2.5 rounded-lg">
+                  <span className="text-[10px] text-muted-foreground font-semibold block mb-0.5">
                     Dean / HOD Counseling Directive:
                   </span>
-                  <p className="font-medium text-slate-900">{detailModalItem.riskFactors.counseling_notes}</p>
+                  <p className="font-medium text-foreground">{detailModalItem.riskFactors.counseling_notes}</p>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-slate-200 mt-4">
+            <div className="modal-footer flex justify-end pt-4 mt-4">
               <button
                 type="button"
                 onClick={() => setDetailModalItem(null)}

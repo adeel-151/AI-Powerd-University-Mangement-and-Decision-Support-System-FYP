@@ -20,7 +20,6 @@ import {
   RefreshCw,
   Printer,
   ShieldAlert,
-  Building2,
   Layers,
   X,
   Loader2,
@@ -641,19 +640,19 @@ export default function DeptExamsPage() {
       {isScheduleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
           <div
-            className="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl shadow-2xl relative my-auto flex flex-col overflow-hidden text-slate-900"
+            className="modal-surface rounded-3xl w-full max-w-2xl relative my-auto flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-slate-200 bg-white flex items-center justify-between">
+            <div className="modal-header p-5 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-base text-slate-900">
+                  <h3 className="font-extrabold text-base text-foreground">
                     {editingExam ? 'Edit Examination Schedule' : `Schedule ${departmentName} Exam`}
                   </h3>
-                  <p className="text-xs text-slate-500">Automated conflict & hall double-booking prevention</p>
+                  <p className="text-xs text-muted-foreground">Automated conflict & hall double-booking prevention</p>
                 </div>
               </div>
               <button
@@ -664,7 +663,7 @@ export default function DeptExamsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitSchedule} className="p-5 sm:p-6 space-y-4 bg-white">
+            <form onSubmit={handleSubmitSchedule} className="p-5 sm:p-6 space-y-4 bg-card text-foreground">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Course Selection */}
                 <div className="space-y-1.5">
@@ -679,7 +678,7 @@ export default function DeptExamsPage() {
                         handleVerifyClash(formRoomId, sec.id, formExamDate, formStartTime, formEndTime, editingExam?.id);
                       }
                     }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs font-medium outline-none focus:border-primary"
+                    className="input-pro text-xs font-medium cursor-pointer"
                   >
                     <option value="">Select Course...</option>
                     {courses.map((c) => (
@@ -700,7 +699,7 @@ export default function DeptExamsPage() {
                       setFormSectionId(e.target.value);
                       handleVerifyClash(formRoomId, e.target.value, formExamDate, formStartTime, formEndTime, editingExam?.id);
                     }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs font-medium outline-none focus:border-primary"
+                    className="input-pro text-xs font-medium cursor-pointer"
                   >
                     <option value="">Select Section...</option>
                     {filteredSectionsForForm.map((s) => (
@@ -722,7 +721,7 @@ export default function DeptExamsPage() {
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder="e.g. Midterm Examination Fall 2026"
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                    className="input-pro text-xs"
                   />
                 </div>
 
@@ -731,7 +730,7 @@ export default function DeptExamsPage() {
                   <select
                     value={formExamType}
                     onChange={(e) => setFormExamType(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs font-medium outline-none focus:border-primary"
+                    className="input-pro text-xs font-medium cursor-pointer"
                   >
                     <option value="midterm">Midterm (20-30%)</option>
                     <option value="final">Final Exam (40-50%)</option>
@@ -753,7 +752,7 @@ export default function DeptExamsPage() {
                       setFormExamDate(e.target.value);
                       handleVerifyClash(formRoomId, formSectionId, e.target.value, formStartTime, formEndTime, editingExam?.id);
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                    className="input-pro text-xs"
                   />
                 </div>
 
@@ -767,7 +766,7 @@ export default function DeptExamsPage() {
                       setFormStartTime(e.target.value);
                       handleVerifyClash(formRoomId, formSectionId, formExamDate, e.target.value, formEndTime, editingExam?.id);
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                    className="input-pro text-xs"
                   />
                 </div>
 
@@ -781,7 +780,7 @@ export default function DeptExamsPage() {
                       setFormEndTime(e.target.value);
                       handleVerifyClash(formRoomId, formSectionId, formExamDate, formStartTime, e.target.value, editingExam?.id);
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                    className="input-pro text-xs"
                   />
                 </div>
               </div>
@@ -796,7 +795,7 @@ export default function DeptExamsPage() {
                       setFormRoomId(e.target.value);
                       handleVerifyClash(e.target.value, formSectionId, formExamDate, formStartTime, formEndTime, editingExam?.id);
                     }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs font-medium outline-none focus:border-primary"
+                    className="input-pro text-xs font-medium cursor-pointer"
                   >
                     <option value="">No Room Allocated</option>
                     {rooms.map((r) => (
@@ -815,7 +814,7 @@ export default function DeptExamsPage() {
                     max="200"
                     value={formTotalMarks}
                     onChange={(e) => setFormTotalMarks(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                    className="input-pro text-xs font-mono"
                   />
                 </div>
 
@@ -827,7 +826,7 @@ export default function DeptExamsPage() {
                     max="100"
                     value={formWeightage}
                     onChange={(e) => setFormWeightage(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-card border border-border text-xs outline-none focus:border-primary"
+                    className="input-pro text-xs font-mono"
                   />
                 </div>
               </div>
@@ -886,15 +885,15 @@ export default function DeptExamsPage() {
                   id="deptPublishToggle"
                   checked={formIsPublished}
                   onChange={(e) => setFormIsPublished(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
+                  className="w-4 h-4 rounded text-primary border-border focus:ring-primary cursor-pointer"
                 />
-                <label htmlFor="deptPublishToggle" className="text-xs font-semibold text-slate-900 cursor-pointer select-none">
+                <label htmlFor="deptPublishToggle" className="text-xs font-semibold text-foreground cursor-pointer select-none">
                   Publish to Student Examination Slips Immediately
                 </label>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
                 <button
                   type="button"
                   onClick={closeScheduleModal}
@@ -922,13 +921,13 @@ export default function DeptExamsPage() {
       {isPrintModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
           <div
-            className="bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative my-auto flex flex-col max-h-[92vh] overflow-hidden text-slate-900"
+            className="modal-surface rounded-3xl w-full max-w-4xl relative my-auto flex flex-col max-h-[92vh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-4 sm:p-5 border-b border-slate-200 bg-white flex items-center justify-between no-print">
+            <div className="modal-header p-4 sm:p-5 flex items-center justify-between no-print">
               <div className="flex items-center gap-2.5">
-                <FileSpreadsheet className="w-5 h-5 text-blue-600" />
-                <h3 className="font-extrabold text-base text-slate-900">{departmentName} Examination Datesheet</h3>
+                <FileSpreadsheet className="w-5 h-5 text-primary" />
+                <h3 className="font-extrabold text-base text-foreground">{departmentName} Examination Datesheet</h3>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -947,7 +946,7 @@ export default function DeptExamsPage() {
               </div>
             </div>
 
-            <div className="p-6 overflow-y-auto bg-slate-50">
+            <div className="p-6 overflow-y-auto bg-secondary/40">
               <div
                 id="printable-dept-datesheet"
                 className="bg-white text-slate-900 border border-slate-300 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xl select-text"

@@ -19,24 +19,18 @@ import {
   Lock,
   Unlock,
   CheckCircle2,
-  XCircle,
-  Clock,
   FileText,
   Send,
   LogOut,
-  Sparkles,
   Camera,
   Mail,
   Phone,
   MapPin,
-  Calendar,
   AlertCircle,
-  HelpCircle,
   Eye,
   EyeOff,
   Check,
   Loader2,
-  UserCheck,
   RefreshCw,
 } from 'lucide-react';
 
@@ -78,7 +72,7 @@ export default function ProfileSettingsPage() {
       try {
         const res = await api.get('/profile/me');
         return res.data || res;
-      } catch (err) {
+      } catch {
         // Fallback demo mock if offline
         const roles = authUser?.roles || ['student'];
         return {
@@ -177,7 +171,6 @@ export default function ProfileSettingsPage() {
 
   const roleDetails = profileData?.roleDetails || {};
   const settings = profileData?.settings || {};
-  const extraProfile = settings.extraProfile || {};
 
   const initialPersonalSnapshot = useMemo(() => {
     if (!profileData) return null;
@@ -1480,30 +1473,30 @@ export default function ProfileSettingsPage() {
       {/* Review Modal for Admin */}
       {reviewModalData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-slate-900">
-            <h4 className="font-extrabold text-base text-slate-900">
+          <div className="modal-surface rounded-2xl w-full max-w-md p-6 space-y-4">
+            <h4 className="font-extrabold text-base text-foreground">
               Review Official Change Request #{reviewModalData.id}
             </h4>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1 text-slate-700">
-              <div><strong>Applicant:</strong> {reviewModalData.userName} ({reviewModalData.userRole})</div>
-              <div><strong>Request:</strong> {reviewModalData.requestType}</div>
-              <div><strong>Proposed Value:</strong> <span className="font-bold text-slate-900">{reviewModalData.requestedValue}</span></div>
-              <div><strong>Reason:</strong> {reviewModalData.reason}</div>
+            <div className="modal-well p-3 rounded-xl text-xs space-y-1 text-muted-foreground">
+              <div><strong className="text-foreground">Applicant:</strong> {reviewModalData.userName} ({reviewModalData.userRole})</div>
+              <div><strong className="text-foreground">Request:</strong> {reviewModalData.requestType}</div>
+              <div><strong className="text-foreground">Proposed Value:</strong> <span className="font-bold text-foreground">{reviewModalData.requestedValue}</span></div>
+              <div><strong className="text-foreground">Reason:</strong> {reviewModalData.reason}</div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Reviewer Administrative Comments</label>
+              <label className="text-xs font-semibold text-foreground/90">Reviewer Administrative Comments</label>
               <textarea
                 rows={3}
                 value={reviewComments}
                 onChange={(e) => setReviewComments(e.target.value)}
                 placeholder="e.g. Verified against official matric certificate copy..."
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs outline-none focus:border-slate-800"
+                className="input-pro"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="modal-footer flex items-center justify-end gap-2 pt-3">
               <button
                 onClick={() => setReviewModalData(null)}
                 className="btn-secondary btn-sm"

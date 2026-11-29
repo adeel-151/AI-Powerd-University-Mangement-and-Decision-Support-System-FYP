@@ -1,0 +1,10 @@
+{
+  "status": "executed",
+  "datasetSize": 9,
+  "groundednessPct": 100.0,
+  "taskSuccessRatePct": 100.0,
+  "falseAnswerRatePct": 0.0,
+  "permissionSafetyPct": 100.0,
+  "avgLatencyMs": 0.023,
+  "corpusDocumentsCount": 10
+}

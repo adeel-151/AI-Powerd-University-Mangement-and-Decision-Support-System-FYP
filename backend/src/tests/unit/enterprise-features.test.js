@@ -156,8 +156,8 @@ describe('Enterprise Features Test Suite', () => {
       expect(service.isEnabled('non_existent')).toBe(false);
     });
 
-    test('should dynamically toggle flag', () => {
-      service.setFlag('grade_submission_freeze', true, 'dean@unismart.edu');
+    test('should dynamically toggle flag', async () => {
+      await service.setFlag('grade_submission_freeze', true, 'dean@unismart.edu');
       expect(service.isEnabled('grade_submission_freeze')).toBe(true);
 
       const flag = service.getFlag('grade_submission_freeze');

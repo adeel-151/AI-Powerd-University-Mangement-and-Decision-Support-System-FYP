@@ -3,7 +3,9 @@ UniSmart AI - Vector Knowledge Base & Institutional Document Retrieval Store
 Semantic Vector Space Model, TF-IDF Vectorizer & Cosine Similarity Engine
 Zero external native binary dependency (immune to Windows AppLocker/DLL policies).
 """
+import json
 import math
+import os
 import re
 import logging
 from collections import Counter, defaultdict
@@ -155,6 +157,29 @@ def tokenize_text(text: str) -> List[str]:
     return tokens
 
 
+def load_approved_documents_from_disk() -> List[Dict[str, Any]]:
+    """Load curated institutional handbook JSON files from ai-service/data/approved_documents/."""
+    base_dir = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "data", "approved_documents")
+    )
+    loaded: List[Dict[str, Any]] = []
+    if os.path.isdir(base_dir):
+        for fname in sorted(os.listdir(base_dir)):
+            if not fname.endswith(".json"):
+                continue
+            fpath = os.path.join(base_dir, fname)
+            try:
+                with open(fpath, "r", encoding="utf-8") as fh:
+                    items = json.load(fh)
+                    if isinstance(items, list):
+                        for item in items:
+                            if isinstance(item, dict) and item.get("doc") and item.get("content"):
+                                loaded.append(item)
+            except Exception as exc:
+                logger.warning("Failed loading approved document '%s': %s", fname, exc)
+    return loaded or INSTITUTIONAL_DOCUMENTS
+
+
 class VectorKnowledgeStore:
     """
     Pure Python Vector Space Model utilizing TF-IDF and Cosine Similarity
@@ -162,7 +187,7 @@ class VectorKnowledgeStore:
     """
 
     def __init__(self, documents: List[Dict[str, Any]] = None):
-        self.documents = documents or INSTITUTIONAL_DOCUMENTS
+        self.documents = documents if documents is not None else load_approved_documents_from_disk()
         self.doc_vectors: List[Dict[str, float]] = []
         self.doc_norms: List[float] = []
         self.idf: Dict[str, float] = {}

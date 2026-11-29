@@ -51,7 +51,7 @@ class ResultsController {
     ) {
       const student = await StudentsRepository.findByUserId(req.user.id);
       if (!student) {
-        return ApiResponse.error(res, 'Student profile not found for user account', 404);
+        return ApiResponse.error(res, 'NOT_FOUND', 'Student profile not found for user account', 404);
       }
       studentId = student.id;
     }

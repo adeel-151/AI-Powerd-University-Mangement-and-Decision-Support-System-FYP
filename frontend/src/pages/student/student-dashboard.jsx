@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
@@ -26,7 +26,6 @@ import {
   CartesianGrid,
   Tooltip,
   ReferenceLine,
-  Legend,
 } from 'recharts';
 import {
   GraduationCap,
@@ -39,24 +38,18 @@ import {
   CheckCircle,
   QrCode,
   Clock,
-  MapPin,
-  AlertCircle,
   AlertTriangle,
   ArrowRight,
   RefreshCw,
   HelpCircle,
-  FileText,
   Users,
   CheckCircle2,
-  ExternalLink,
-  Layers,
   ChevronRight,
   TrendingUp,
   CreditCard,
   FileCheck2,
   Printer,
   ShieldCheck,
-  Building,
   BarChart3,
   PieChart as PieChartIcon,
   Activity,
@@ -69,7 +62,6 @@ import AdmitCardModal from '../../components/student/admit-card-modal';
 import StudentIdCardModal from '../../components/student/student-id-card-modal';
 
 export default function StudentDashboard() {
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user } = useAuthStore();
 
@@ -87,7 +79,6 @@ export default function StudentDashboard() {
   // 1. Fetch Student Profile
   const {
     data: studentProfile,
-    isLoading: isLoadingStudent,
     refetch: refetchStudent,
     isRefetching: isRefetchingStudent,
   } = useQuery({
@@ -96,7 +87,7 @@ export default function StudentDashboard() {
       try {
         const res = await api.get('/students/me');
         return res.data?.data || res.data || res || {};
-      } catch (err) {
+      } catch {
         return {
           id: 1,
           rollNumber: 'BSCS-F22-001',
@@ -123,7 +114,7 @@ export default function StudentDashboard() {
       try {
         const res = await api.get(`/students/${studentId}/academic-summary`);
         return res.data?.data || res.data || {};
-      } catch (err) {
+      } catch {
         return {
           totalEnrollments: 2,
           completedCourses: 0,
@@ -147,14 +138,17 @@ export default function StudentDashboard() {
         const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
         const list = res.data?.data || res.data;
         return Array.isArray(list) ? list : [];
-      } catch (err) {
+      } catch {
         return [];
       }
     },
     enabled: Boolean(studentId),
   });
 
-  const enrolledCourses = Array.isArray(enrollmentsData) ? enrollmentsData : [];
+  const enrolledCourses = useMemo(
+    () => (Array.isArray(enrollmentsData) ? enrollmentsData : []),
+    [enrollmentsData]
+  );
 
   // 4. Fetch Live Attendance Summary
   const { data: attendanceData, refetch: refetchAttendance } = useQuery({
@@ -163,19 +157,21 @@ export default function StudentDashboard() {
       try {
         const res = await api.get(`/attendance/students/${studentId}/summary`);
         return res.data?.data || res.data || {};
-      } catch (err) {
+      } catch {
         return { attendance: [] };
       }
     },
     enabled: Boolean(studentId),
   });
 
-  const attendanceRecords = Array.isArray(attendanceData?.attendance) ? attendanceData.attendance : [];
+  const attendanceRecords = useMemo(
+    () => (Array.isArray(attendanceData?.attendance) ? attendanceData.attendance : []),
+    [attendanceData]
+  );
 
   // 5. Fetch Student Lecture Timetable Slots
   const {
     data: timetableSlotsData = [],
-    isLoading: isLoadingTimetable,
     refetch: refetchTimetable,
   } = useQuery({
     queryKey: ['student-timetable-slots', studentId],
@@ -184,7 +180,7 @@ export default function StudentDashboard() {
         const res = await api.get(`/timetable?studentId=${studentId}`);
         const list = res.data?.data || res.data;
         return Array.isArray(list) ? list : [];
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -220,7 +216,7 @@ export default function StudentDashboard() {
         const res = await api.get('/assignments?limit=6');
         const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : (res?.data?.data || []));
         return list;
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -236,7 +232,7 @@ export default function StudentDashboard() {
         const res = await api.get('/complaints');
         const list = res.data?.data || res.data;
         return Array.isArray(list) ? list : [];
-      } catch (err) {
+      } catch {
         return [];
       }
     },

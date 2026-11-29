@@ -44,10 +44,10 @@ async function backup() {
 
     for (const table of tableNames) {
       const countRes = await pool.query(`SELECT count(*) FROM "${table}"`);
-      const sampleRes = await pool.query(`SELECT * FROM "${table}" LIMIT 100`);
+      const allRowsRes = await pool.query(`SELECT * FROM "${table}"`);
       backupData.tables[table] = {
         totalRows: parseInt(countRes.rows[0].count, 10),
-        snapshotRows: sampleRes.rows,
+        snapshotRows: allRowsRes.rows,
       };
     }
 
