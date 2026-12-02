@@ -96,14 +96,14 @@ export default function DashboardLayout({ portalType = 'admin' }) {
     };
   }, []);
 
-  // Query announcements for topbar indicator badge
+  // Query announcements for topbar indicator badge (WS invalidates automatically; relaxed fallback poll when disconnected)
   const { data: announcementsList } = useQuery({
     queryKey: ['announcements-list'],
     queryFn: async () => {
       const res = await api.get('/announcements?limit=10');
       return Array.isArray(res?.data) ? res.data : (res?.data?.data || res || []);
     },
-    refetchInterval: 20000,
+    refetchInterval: isWsConnected ? false : 60000,
   });
 
   const hasUrgentNotice = (announcementsList || []).some(

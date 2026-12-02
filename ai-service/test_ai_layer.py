@@ -10,6 +10,7 @@ Tests core microservice intelligence engines + offline evaluation metrics:
 7. Copilot Semantic RAG RBAC Role-Filtering Enforcement
 8. Offline Evaluation Benchmark (Groundedness, Permission Safety, Task Success, Latency)
 """
+import asyncio
 import json
 import os
 import sys
@@ -27,6 +28,8 @@ from app.services.timetable_service import TimetableService
 from app.schemas.timetable import TimetableOptimizeRequest, TimetableSection, TimetableRoom
 from app.services.proctoring_service import ProctoringService
 from app.schemas.proctoring import ProctoringAnalysisRequest, ProctoringLogEvent
+from app.services.copilot_service import CopilotService
+from app.schemas.copilot import CopilotChatRequest
 
 
 def run_tests():
@@ -295,6 +298,35 @@ def run_tests():
         print(f"       -> Groundedness: {groundedness_pct}% | Permission Safety: {rbac_safety_pct}% | Task Success: {task_success_pct}% | Avg Latency: {avg_latency_ms}ms")
     else:
         print(f"[TEST 8/{total}] FAIL: Offline Evaluation Benchmark")
+
+    # -------------------------------------------------------------
+    # Test 9: Copilot SSE Streaming Event Pipeline
+    # -------------------------------------------------------------
+    total += 1
+
+    async def collect_sse():
+        frames = []
+        req = CopilotChatRequest(
+            conversation_id="sse-test-1",
+            message="What is the HEC 75% attendance policy?",
+            role="student",
+            history=[],
+        )
+        async for chunk in CopilotService.stream_chat(req):
+            frames.append(chunk)
+        return frames
+
+    sse_frames = asyncio.run(collect_sse())
+    has_status = any(f.startswith("event: status\n") for f in sse_frames)
+    has_sources = any(f.startswith("event: sources\n") for f in sse_frames)
+    has_delta = any(f.startswith("event: delta\n") for f in sse_frames)
+    has_done = any(f.startswith("event: done\n") for f in sse_frames)
+
+    if has_status and has_sources and has_delta and has_done:
+        passed += 1
+        print(f"[TEST 9/{total}] PASS: Copilot SSE Streaming Pipeline ({len(sse_frames)} SSE frames)")
+    else:
+        print(f"[TEST 9/{total}] FAIL: Copilot SSE Streaming Pipeline (frames={len(sse_frames)})")
 
     print("=" * 65)
     print(f"RESULT: {passed}/{total} AI microservice tests passed successfully!")

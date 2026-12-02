@@ -36,6 +36,11 @@ router.post(
   validateRequest(chatMessageSchema),
   AiController.chatWithCopilot
 );
+router.post(
+  '/chat/stream',
+  validateRequest(chatMessageSchema),
+  AiController.streamChatWithCopilot
+);
 
 // AI Question Generator for Bloom's taxonomy & courses (Teachers, Admins)
 router.post(

@@ -1,9 +1,32 @@
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { pool } = require('../../database/pool');
 const { withTransaction } = require('../../database/transaction');
 const { NotFoundError, BadRequestError } = require('../../errors/app-error');
+const { jobQueueService } = require('../../services/job-queue.service');
 const logger = require('../../config/logger');
+
+const writeStreamChunk = async (stream, chunk) => {
+  if (!stream.write(chunk, 'utf8')) {
+    await new Promise((resolve, reject) => {
+      const cleanup = () => {
+        stream.off('drain', onDrain);
+        stream.off('error', onErr);
+      };
+      const onDrain = () => {
+        cleanup();
+        resolve();
+      };
+      const onErr = (err) => {
+        cleanup();
+        reject(err);
+      };
+      stream.once('drain', onDrain);
+      stream.once('error', onErr);
+    });
+  }
+};
 
 class BackupService {
   static getBackupDir() {
@@ -14,13 +37,15 @@ class BackupService {
     return backupDir;
   }
 
-  static async createBackup() {
+  static async createBackup(onProgress = null) {
     const backupDir = this.getBackupDir();
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `unismart_backup_${timestamp}.json`;
+    const filename = `unismart_backup_${timestamp}.json.gz`;
     const filePath = path.join(backupDir, filename);
+    const tempPath = `${filePath}.tmp`;
+    const createdAt = new Date().toISOString();
 
-    logger.info('Initiating full administrative database snapshot...');
+    logger.info('Initiating streaming gzip database snapshot...');
 
     const tablesQuery = `
       SELECT table_name 
@@ -31,66 +56,107 @@ class BackupService {
     const tablesRes = await pool.query(tablesQuery);
     const tableNames = tablesRes.rows.map((r) => r.table_name);
 
+    const gzip = zlib.createGzip({ level: zlib.constants.Z_DEFAULT_COMPRESSION });
+    const outStream = fs.createWriteStream(tempPath);
+    const finishPromise = new Promise((resolve, reject) => {
+      outStream.once('finish', resolve);
+      outStream.once('error', reject);
+      gzip.once('error', reject);
+    });
+    gzip.pipe(outStream);
+
     let totalRecordsCount = 0;
-    const tablesData = {};
 
-    for (const table of tableNames) {
-      try {
-        const allRowsRes = await pool.query(`SELECT * FROM "${table}"`);
-        const rows = allRowsRes.rows;
-        totalRecordsCount += rows.length;
+    try {
+      const headerJson = JSON.stringify({
+        system: 'UniSmart AI University Management System',
+        format: 'unismart-full-json-v2',
+        version: '2.0.0',
+        createdAt,
+        database: 'unismart_ai',
+        tablesCount: tableNames.length,
+      });
+      await writeStreamChunk(gzip, `${headerJson.slice(0, -1)},"tables":{`);
 
-        tablesData[table] = {
-          totalRows: rows.length,
-          snapshotRows: rows,
-        };
-      } catch (err) {
-        logger.warn(`Could not dump table ${table}: ${err.message}`);
+      const CHUNK_ROWS = 200;
+      for (let i = 0; i < tableNames.length; i += 1) {
+        const table = tableNames[i];
+        let rows = [];
+        try {
+          const allRowsRes = await pool.query(`SELECT * FROM "${table}"`);
+          rows = allRowsRes.rows || [];
+          totalRecordsCount += rows.length;
+        } catch (err) {
+          logger.warn(`Could not dump table ${table}: ${err.message}`);
+        }
+
+        const comma = i > 0 ? ',' : '';
+        await writeStreamChunk(gzip, `${comma}${JSON.stringify(table)}:{"totalRows":${rows.length},"snapshotRows":[`);
+
+        for (let offset = 0; offset < rows.length; offset += CHUNK_ROWS) {
+          const slice = rows
+            .slice(offset, offset + CHUNK_ROWS)
+            .map((r) => JSON.stringify(r))
+            .join(',');
+          await writeStreamChunk(gzip, `${offset > 0 ? ',' : ''}${slice}`);
+        }
+
+        await writeStreamChunk(gzip, ']}');
+
+        if (typeof onProgress === 'function' && tableNames.length > 0) {
+          const pct = Math.min(95, 5 + Math.round(((i + 1) / tableNames.length) * 85));
+          await onProgress(pct);
+        }
       }
+
+      await writeStreamChunk(gzip, `},"totalRecordsCount":${totalRecordsCount}}`);
+      gzip.end();
+      await finishPromise;
+      fs.renameSync(tempPath, filePath);
+    } catch (err) {
+      gzip.destroy();
+      outStream.destroy();
+      if (fs.existsSync(tempPath)) {
+        try {
+          fs.unlinkSync(tempPath);
+        } catch {
+          // Non-fatal temp cleanup failure
+        }
+      }
+      throw err;
     }
 
-    const backupPayload = {
-      system: 'UniSmart AI University Management System',
-      format: 'unismart-full-json-v2',
-      version: '2.0.0',
-      createdAt: new Date().toISOString(),
-      database: 'unismart_ai',
-      tablesCount: tableNames.length,
-      totalRecordsCount,
-      tables: tablesData,
-    };
-
-    fs.writeFileSync(filePath, JSON.stringify(backupPayload), 'utf8');
     const stats = fs.statSync(filePath);
-
-    logger.info(`Database snapshot created: ${filename} (${(stats.size / 1024).toFixed(2)} KB)`);
+    logger.info(`Compressed database snapshot created: ${filename} (${(stats.size / 1024).toFixed(2)} KB)`);
 
     return {
       filename,
       fileSizeKb: parseFloat((stats.size / 1024).toFixed(2)),
+      compressed: true,
       tablesCount: tableNames.length,
       totalRecordsCount,
-      createdAt: backupPayload.createdAt,
+      createdAt,
     };
   }
 
   static listBackups() {
     const backupDir = this.getBackupDir();
     const files = fs.readdirSync(backupDir);
-    const jsonBackups = files
-      .filter((f) => f.startsWith('unismart_backup_') && f.endsWith('.json'))
+    return files
+      .filter(
+        (f) => f.startsWith('unismart_backup_') && (f.endsWith('.json.gz') || f.endsWith('.json'))
+      )
       .map((f) => {
         const filePath = path.join(backupDir, f);
         const stats = fs.statSync(filePath);
         return {
           filename: f,
+          compressed: f.endsWith('.gz'),
           sizeKb: parseFloat((stats.size / 1024).toFixed(2)),
           createdAt: stats.mtime.toISOString(),
         };
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-    return jsonBackups;
   }
 
   static async _getTopologicalTableOrder(client, targetTables) {
@@ -154,9 +220,12 @@ class BackupService {
 
     let payload;
     try {
-      payload = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const rawJson = safeFilename.endsWith('.gz')
+        ? zlib.gunzipSync(fs.readFileSync(filePath)).toString('utf8')
+        : fs.readFileSync(filePath, 'utf8');
+      payload = JSON.parse(rawJson);
     } catch (_err) {
-      throw new BadRequestError('Backup file is not valid JSON.');
+      throw new BadRequestError('Backup file is corrupted or not valid gzip/JSON.');
     }
 
     if (!payload || !payload.tables || typeof payload.tables !== 'object') {
@@ -283,5 +352,9 @@ class BackupService {
     return summary;
   }
 }
+
+jobQueueService.registerHandler('database_backup', async (_payload, reportProgress) => {
+  return BackupService.createBackup((pct) => reportProgress(pct));
+});
 
 module.exports = BackupService;

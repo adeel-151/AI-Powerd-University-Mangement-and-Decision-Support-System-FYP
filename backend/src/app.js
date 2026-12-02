@@ -16,6 +16,7 @@ const notFound = require('./middleware/not-found');
 const requestId = require('./middleware/request-id');
 const { idempotency } = require('./middleware/idempotency');
 const { metricsCollector } = require('./middleware/metrics.middleware');
+const { prometheusHandler } = require('./modules/system/metrics.routes');
 
 const app = express();
 
@@ -114,6 +115,9 @@ app.get('/health', (_req, res) => {
     environment: process.env.NODE_ENV || 'development',
   });
 });
+
+// Prometheus / OpenMetrics scrape endpoint
+app.get('/metrics/prometheus', prometheusHandler);
 
 // API routes
 app.use('/api', routes);

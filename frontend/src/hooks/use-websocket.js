@@ -1,21 +1,29 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/auth.store';
+import { useRealtimeStore } from '../store/realtime.store';
+import { QUERY_KEYS } from '../lib/query-keys';
 import { toast } from 'sonner';
 
 /**
  * useWebSocket Hook
- * Manages WebSocket connection to UniSmart AI backend event bus,
- * authenticates with JWT, and triggers live notifications & toasts.
+ * Connects cleanly to UniSmart AI real-time event bus (first-frame auth without URL token leak),
+ * synchronizes React Query caches using canonical keys, and replays missed updates on reconnect.
  */
 export function useWebSocket() {
   const { user, isAuthenticated } = useAuthStore();
+  const isConnected = useRealtimeStore((s) => s.isWsConnected);
+  const setWsConnected = useRealtimeStore((s) => s.setWsConnected);
+  const touchEvent = useRealtimeStore((s) => s.touchEvent);
+  const pushProctoringAlert = useRealtimeStore((s) => s.pushProctoringAlert);
+  const setLiveSystemMetrics = useRealtimeStore((s) => s.setLiveSystemMetrics);
+
   const queryClient = useQueryClient();
 
-  const [isConnected, setIsConnected] = useState(false);
   const socketRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
+  const hasAuthenticatedOnceRef = useRef(false);
   const connectRef = useRef(null);
 
   const connect = useCallback(() => {
@@ -24,17 +32,18 @@ export function useWebSocket() {
         socketRef.current.close();
         socketRef.current = null;
       }
-      setIsConnected(false);
+      hasAuthenticatedOnceRef.current = false;
+      setWsConnected(false);
       return;
     }
 
     const token = localStorage.getItem('unismart_access_token');
     if (!token) return;
 
-    // Build WebSocket URL
+    // Never leak JWT access tokens in query params or server access logs
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws?token=${encodeURIComponent(token)}`;
+    const wsUrl = `${protocol}//${host}/ws`;
 
     try {
       if (socketRef.current) {
@@ -45,9 +54,7 @@ export function useWebSocket() {
       socketRef.current = ws;
 
       ws.onopen = () => {
-        setIsConnected(true);
         reconnectAttemptsRef.current = 0;
-        // Send dynamic auth message as well for maximum compatibility
         ws.send(JSON.stringify({ type: 'auth', token }));
       };
 
@@ -55,19 +62,52 @@ export function useWebSocket() {
         try {
           const payload = JSON.parse(event.data);
 
-          // Handle incoming events
           switch (payload.type) {
             case 'connected':
-            case 'auth_success':
+            case 'pong':
+            case 'subscribed':
+              break;
+
+            case 'auth_success': {
+              setWsConnected(true);
+              const roles = payload.user?.roles || user?.roles || [];
+              if (roles.includes('super_admin') || roles.includes('department_admin')) {
+                ws.send(JSON.stringify({ type: 'subscribe', channel: 'system:metrics' }));
+                ws.send(JSON.stringify({ type: 'subscribe', channel: 'system:jobs' }));
+                ws.send(JSON.stringify({ type: 'subscribe', channel: 'proctoring' }));
+              } else if (roles.includes('teacher')) {
+                ws.send(JSON.stringify({ type: 'subscribe', channel: 'proctoring' }));
+              }
+
+              // Reconnect catch-up sync for any updates missed while offline
+              if (hasAuthenticatedOnceRef.current) {
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_USER });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_PAGE });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_LIST });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TIMETABLE_STUDIO });
+              }
+              hasAuthenticatedOnceRef.current = true;
+              break;
+            }
+
+            case 'auth_error':
+              setWsConnected(false);
               break;
 
             case 'notification': {
               const notif = payload.data || {};
-              queryClient.invalidateQueries({ queryKey: ['notifications'] });
-              queryClient.invalidateQueries({ queryKey: ['notifications-all'] });
-              queryClient.invalidateQueries({ queryKey: ['unread-notifications-count'] });
+              touchEvent();
 
-              // Route styled toast alert
+              // Optimistically prepend to notification popover cache if present
+              queryClient.setQueryData(QUERY_KEYS.NOTIFICATIONS_USER, (old) => {
+                if (!Array.isArray(old)) return old;
+                if (old.some((item) => item.id === notif.id)) return old;
+                return [notif, ...old].slice(0, 30);
+              });
+
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_USER });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_PAGE });
+
               if (notif.type === 'attendance_warning') {
                 toast.error(notif.title || 'Attendance Alert', {
                   description: notif.message,
@@ -78,19 +118,19 @@ export function useWebSocket() {
                   description: notif.message,
                   duration: 6000,
                 });
-                queryClient.invalidateQueries({ queryKey: ['student-results'] });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.STUDENT_RESULTS });
               } else if (notif.type === 'assignment_due') {
                 toast.info(notif.title || 'New Assessment', {
                   description: notif.message,
                   duration: 6000,
                 });
-                queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.STUDENT_ASSESSMENTS });
               } else if (notif.type === 'complaint_update') {
                 toast.info(notif.title || 'Grievance Update', {
                   description: notif.message,
                   duration: 6000,
                 });
-                queryClient.invalidateQueries({ queryKey: ['student-complaints'] });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.STUDENT_COMPLAINTS });
               } else {
                 toast(notif.title || 'New Notification', {
                   description: notif.message,
@@ -102,27 +142,86 @@ export function useWebSocket() {
 
             case 'announcement': {
               const ann = payload.data || {};
-              queryClient.invalidateQueries({ queryKey: ['announcements'] });
-              queryClient.invalidateQueries({ queryKey: ['announcements-all'] });
-              toast.info(`📢 ${ann.title || 'Announcement'}`, {
+              touchEvent();
+              queryClient.setQueryData(QUERY_KEYS.ANNOUNCEMENTS_LIST, (old) => {
+                if (!Array.isArray(old)) return old;
+                if (old.some((item) => item.id === ann.id)) return old;
+                return [ann, ...old];
+              });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_LIST });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_TEACHER });
+
+              toast.info(`${ann.title || 'Announcement'}`, {
                 description: ann.content?.length > 120 ? `${ann.content.slice(0, 120)}...` : ann.content,
                 duration: 7000,
               });
               break;
             }
 
-            case 'complaint_new': {
+            case 'complaint_new':
+            case 'complaint_updated': {
               const comp = payload.data || {};
-              queryClient.invalidateQueries({ queryKey: ['dept-complaints'] });
-              queryClient.invalidateQueries({ queryKey: ['admin-complaints'] });
-              toast.warning(`New Grievance Registered (#${comp.id})`, {
-                description: `${comp.title || ''} [Priority: ${comp.priority || 'medium'}]`,
-                duration: 6000,
-              });
+              touchEvent();
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.DEPT_COMPLAINTS_LIST });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.DEPT_COMPLAINTS_SUMMARY });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.STUDENT_COMPLAINTS });
+
+              if (payload.type === 'complaint_new') {
+                toast.warning(`New Grievance Registered (#${comp.id})`, {
+                  description: `${comp.title || ''} [Priority: ${comp.priority || 'medium'}]`,
+                  duration: 6000,
+                });
+              }
               break;
             }
 
-            case 'pong':
+            case 'timetable_updated':
+              touchEvent();
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TIMETABLE_STUDIO });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TIMETABLE_SLOTS });
+              break;
+
+            case 'attendance_updated':
+              touchEvent();
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ATTENDANCE_SESSIONS });
+              break;
+
+            case 'proctoring_alert': {
+              const alert = payload.data || {};
+              pushProctoringAlert(alert);
+              window.dispatchEvent(new CustomEvent('unismart:proctoring-alert', { detail: alert }));
+              if (alert.risk_level === 'high_risk' || alert.risk_level === 'disqualified') {
+                toast.error(`Live Proctoring Alert: Exam #${alert.exam_id} / Student #${alert.student_id}`, {
+                  description: `${alert.audit_verdict || 'Integrity violation detected'} (Score: ${alert.integrity_score}/100)`,
+                  duration: 8000,
+                });
+              }
+              break;
+            }
+
+            case 'feature_flag_updated':
+              touchEvent();
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.FEATURE_FLAGS });
+              break;
+
+            case 'settings_updated':
+              touchEvent();
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_SETTINGS });
+              break;
+
+            case 'job_update':
+              touchEvent();
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_JOBS });
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_BACKUPS });
+              if (payload.data?.status === 'completed') {
+                toast.success(`Background Job Completed: ${payload.data.type}`);
+              } else if (payload.data?.status === 'failed') {
+                toast.error(`Background Job Failed: ${payload.data.type}`);
+              }
+              break;
+
+            case 'system_metrics':
+              setLiveSystemMetrics(payload.data);
               break;
 
             default:
@@ -134,8 +233,7 @@ export function useWebSocket() {
       };
 
       ws.onclose = () => {
-        setIsConnected(false);
-        // Exponential backoff reconnect
+        setWsConnected(false);
         if (isAuthenticated && reconnectAttemptsRef.current < 10) {
           const timeout = Math.min(1000 * Math.pow(1.5, reconnectAttemptsRef.current), 15000);
           reconnectAttemptsRef.current += 1;
@@ -146,18 +244,25 @@ export function useWebSocket() {
       };
 
       ws.onerror = () => {
-        setIsConnected(false);
+        setWsConnected(false);
       };
     } catch (err) {
       console.debug('WebSocket connection initialization error:', err);
     }
-  }, [isAuthenticated, user, queryClient]);
+  }, [
+    isAuthenticated,
+    user,
+    queryClient,
+    setWsConnected,
+    touchEvent,
+    pushProctoringAlert,
+    setLiveSystemMetrics,
+  ]);
 
   useEffect(() => {
     connectRef.current = connect;
     connect();
 
-    // Heartbeat ping interval every 25 seconds
     const pingInterval = setInterval(() => {
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
         socketRef.current.send(JSON.stringify({ type: 'ping' }));

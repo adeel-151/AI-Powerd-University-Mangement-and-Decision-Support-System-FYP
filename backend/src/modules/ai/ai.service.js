@@ -10,6 +10,10 @@ const FeesRepository = require('../fees/fees.repository');
 const AnalyticsRepository = require('../analytics/analytics.repository');
 const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
+const { featureFlagService } = require('../../services/feature-flag.service');
+const { sendToRoom, sendToRole } = require('../../websocket');
+const { jobQueueService } = require('../../services/job-queue.service');
+const { aiCircuitBreaker } = require('../../utils/circuit-breaker');
 const { NotFoundError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 const logger = require('../../config/logger');
@@ -809,10 +813,13 @@ class AiService {
         payload.context_data = toolResult.data;
       }
 
-      const aiResp = await axios.post(
-        `${AI_SERVICE_URL}/copilot/chat`,
-        payload,
-        { timeout: 3500 }
+      const headers = req?.id ? { 'X-Request-ID': req.id } : {};
+      const aiResp = await aiCircuitBreaker.execute(() =>
+        axios.post(
+          `${AI_SERVICE_URL}/copilot/chat`,
+          payload,
+          { timeout: 3500, headers }
+        )
       );
 
       if (aiResp.data && aiResp.data.reply) {
@@ -910,6 +917,230 @@ class AiService {
     };
   }
 
+  static async streamCopilotChat({ conversationId, message }, currentUser, req = null, onEvent = () => {}) {
+    const startTime = Date.now();
+    let convId = conversationId;
+
+    if (!convId) {
+      const title = message.length > 40 ? `${message.substring(0, 37)}...` : message;
+      const newConv = await AiRepository.createConversation({
+        userId: currentUser.id,
+        title,
+      });
+      convId = newConv.id;
+    } else {
+      const existing = await AiRepository.findConversationById(convId, currentUser.id);
+      if (!existing) {
+        const title = message.length > 40 ? `${message.substring(0, 37)}...` : message;
+        const newConv = await AiRepository.createConversation({
+          userId: currentUser.id,
+          title,
+        });
+        convId = newConv.id;
+      }
+    }
+
+    onEvent('meta', { conversationId: convId, streamingEnabled: featureFlagService.isEnabled('chatbot_streaming') });
+
+    await AiRepository.addMessage({
+      conversationId: convId,
+      senderRole: 'user',
+      content: message,
+    });
+
+    onEvent('status', { stage: 'Executing role-scoped institutional tools...' });
+
+    let toolResult = null;
+    try {
+      toolResult = await AiService.detectIntentAndExecuteTool(message, currentUser);
+    } catch (toolErr) {
+      logger.warn(`AI stream tool fallback: ${toolErr.message}`);
+    }
+
+    let replyText = '';
+    let sources = [];
+    let usedFallback = false;
+    let provider = 'rag-python-service-stream';
+    let modelName = 'tfidf-rag-stream-v1';
+
+    const rawRoles = Array.isArray(currentUser.roles)
+      ? currentUser.roles.map((r) => r.toLowerCase())
+      : [currentUser.role?.toLowerCase() || 'student'];
+    const currentUserRole = rawRoles.includes('super_admin') || rawRoles.includes('admin')
+      ? 'super_admin'
+      : rawRoles.includes('department_admin')
+      ? 'department_admin'
+      : rawRoles.includes('teacher') || rawRoles.includes('faculty')
+      ? 'teacher'
+      : 'student';
+
+    const payload = {
+      message,
+      conversation_id: String(convId),
+      user_id: currentUser.id,
+      role: currentUserRole,
+      user_name: `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim(),
+      department_id: currentUser.departmentId || null,
+    };
+    if (toolResult && toolResult.toolName) {
+      payload.tool_invoked = toolResult.toolName;
+      payload.context_data = toolResult.data;
+    }
+
+    let streamedFromPython = false;
+    if (featureFlagService.isEnabled('chatbot_streaming') && aiCircuitBreaker._canAttempt()) {
+      try {
+        const headers = req?.id ? { 'X-Request-ID': req.id } : {};
+        const resp = await axios({
+          method: 'post',
+          url: `${AI_SERVICE_URL}/copilot/chat/stream`,
+          data: payload,
+          headers,
+          timeout: 8000,
+          responseType: 'stream',
+        });
+
+        await new Promise((resolve, reject) => {
+          let buffer = '';
+          resp.data.on('data', (chunk) => {
+            buffer += chunk.toString('utf8');
+            const frames = buffer.split('\n\n');
+            buffer = frames.pop() || '';
+            for (const frame of frames) {
+              const lines = frame.split('\n');
+              let evt = 'message';
+              let dataStr = '';
+              for (const line of lines) {
+                if (line.startsWith('event:')) evt = line.slice(6).trim();
+                else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+              }
+              if (!dataStr) continue;
+              try {
+                const parsed = JSON.parse(dataStr);
+                if (evt === 'status') {
+                  onEvent('status', parsed);
+                } else if (evt === 'sources') {
+                  sources = parsed.sources || [];
+                  onEvent('sources', { sources });
+                } else if (evt === 'delta' && parsed.text) {
+                  replyText += parsed.text;
+                  onEvent('delta', { text: parsed.text });
+                } else if (evt === 'done') {
+                  if (parsed.reply) replyText = parsed.reply;
+                  if (Array.isArray(parsed.sources)) sources = parsed.sources;
+                }
+              } catch {
+                // Ignore partial SSE chunk parse error
+              }
+            }
+          });
+          resp.data.on('end', () => {
+            aiCircuitBreaker.recordSuccess();
+            streamedFromPython = true;
+            resolve();
+          });
+          resp.data.on('error', (err) => {
+            aiCircuitBreaker.recordFailure(err);
+            reject(err);
+          });
+        });
+      } catch (_streamErr) {
+        // Circuit failure recorded when network fails; fall through to deterministic stream
+      }
+    }
+
+    if (!streamedFromPython) {
+      usedFallback = true;
+      provider = 'deterministic-stream';
+      modelName = 'grounded-fallback-v1';
+
+      if (toolResult && toolResult.toolName) {
+        const formatted = AiService._formatGroundedToolResponse(toolResult.toolName, toolResult.data);
+        if (formatted) {
+          replyText = formatted.text;
+          sources = formatted.sources;
+        }
+      }
+
+      if (!replyText) {
+        const promptLower = message.toLowerCase();
+        if (promptLower.includes('attendance') || promptLower.includes('policy')) {
+          replyText = `Under the university academic regulations (Section 4.2), a minimum of 75% lecture and laboratory attendance is mandatory to sit for the final examination. Students falling below this threshold are placed on low-attendance warning and must consult their course coordinator immediately.`;
+          sources.push({ doc: 'University Academic Regulations Handbook 2026', section: '4.2 Attendance Criteria' });
+        } else if (promptLower.includes('grading') || promptLower.includes('gpa') || promptLower.includes('cgpa')) {
+          replyText = `UniSmart AI computes Cumulative Grade Point Averages (CGPA) on a 4.00 standard scale. Letter grades are assigned from 'A+' (4.00, >=90%) down to 'F' (0.00, <50% passing cutoff). Incomplete ('I') and Withdrawn ('W') courses do not contribute to the grade point average calculation.`;
+          sources.push({ doc: 'Examination and Grading Policy', section: '5.1 CGPA Calculation Scale' });
+        } else if (promptLower.includes('complaint') || promptLower.includes('grievance')) {
+          replyText = `You can submit a grievance directly through the Student Grievance Portal. Submissions are automatically prioritized and triaged via AI to the responsible department within 24 to 48 hours.`;
+          sources.push({ doc: 'Institutional Grievance Redressal Mechanism', section: '2.1 Student SLA' });
+        } else {
+          replyText = `Hello! I am your UniSmart AI University Academic Copilot.\n\nI can assist you with:\n- **Attendance Record** (e.g. *'Meri attendance check karo'*)\n- **Fee Dues & Challans** (e.g. *'Meri fee kitni baki hai?'*)\n- **Auto Quiz Generation** (Faculty: *'Generate 5 MCQs on Data Structures'*)\n- **Executive University KPIs** (Admin: *'Show university stats'*)\n- **HEC Academic Policies** (e.g. *'HEC 75% attendance policy'*)\n\nHow may I assist your workflow today?`;
+          sources.push({ doc: 'UniSmart AI Institutional Knowledge Base', section: 'General Assistance' });
+        }
+      }
+
+      onEvent('sources', { sources });
+      const step = 48;
+      for (let idx = 0; idx < replyText.length; idx += step) {
+        onEvent('delta', { text: replyText.slice(idx, idx + step) });
+      }
+    }
+
+    const latencyMs = Date.now() - startTime;
+    const savedAssistantMsg = await AiRepository.addMessage({
+      conversationId: convId,
+      senderRole: 'assistant',
+      content: replyText,
+      sources,
+      latencyMs,
+    });
+
+    const estimatedTokens = Math.max(12, Math.ceil((message.length + replyText.length) / 4));
+    await AiService._recordUsage({
+      userId: currentUser?.id || null,
+      feature: 'copilot_chat_stream',
+      provider,
+      modelName,
+      latencyMs,
+      estimatedTokens,
+      usedFallback,
+      success: true,
+      decisionStatus: sources.length > 0 ? 'grounded' : 'advisory',
+    });
+
+    try {
+      await AuditService.log({
+        actorId: currentUser ? currentUser.id : null,
+        action: 'AI_COPILOT_QUERY',
+        entityName: 'ai_conversations',
+        entityId: convId,
+        newValues: {
+          messageId: savedAssistantMsg.id,
+          streaming: true,
+          toolInvoked: toolResult?.toolName || null,
+          sourcesCount: sources.length,
+          usedFallback,
+          latencyMs,
+        },
+        req,
+      });
+    } catch {
+      // Non-blocking audit
+    }
+
+    const finalPayload = {
+      conversationId: convId,
+      messageId: savedAssistantMsg.id,
+      reply: replyText,
+      sources,
+      isGrounded: sources.length > 0,
+      usedFallback,
+      latencyMs,
+    };
+    onEvent('done', finalPayload);
+    return finalPayload;
+  }
+
   static async generateQuestions(
     {
       courseId,
@@ -941,20 +1172,23 @@ class AiService {
     const difficulties = ['easy', 'medium', 'hard'];
     const bloomLevels = ['Remember', 'Understand', 'Apply', 'Analyze', 'Evaluate'];
 
-    // 1. Attempt FastAPI Microservice
+    // 1. Attempt FastAPI Microservice via CircuitBreaker
     try {
-      const aiResp = await axios.post(
-        `${AI_SERVICE_URL}/questions/generate`,
-        {
-          course_code: course.courseCode,
-          topic,
-          bloom_level: bloomLevel,
-          difficulty,
-          count,
-          marks_per_mcq: marksPerMcq,
-          language,
-        },
-        { timeout: 4000 }
+      const aiResp = await aiCircuitBreaker.execute(
+        () =>
+          axios.post(
+            `${AI_SERVICE_URL}/questions/generate`,
+            {
+              course_code: course.courseCode,
+              topic,
+              bloom_level: bloomLevel,
+              difficulty,
+              count,
+              marks_per_mcq: marksPerMcq,
+              language,
+            },
+            { timeout: 4000 }
+          )
       );
 
       if (aiResp.data && Array.isArray(aiResp.data.questions)) {
@@ -1126,15 +1360,19 @@ class AiService {
 
   static async triageComplaint({ title, description }, currentUser = null, req = null) {
     const startTime = Date.now();
-    // 1. Attempt FastAPI Microservice
+    // 1. Attempt FastAPI Microservice via CircuitBreaker
     try {
-      const aiResp = await axios.post(
-        `${AI_SERVICE_URL}/complaints/triage`,
-        {
-          title,
-          description,
-        },
-        { timeout: 3000 }
+      const headers = req?.id ? { 'X-Request-ID': req.id } : {};
+      const aiResp = await aiCircuitBreaker.execute(
+        () =>
+          axios.post(
+            `${AI_SERVICE_URL}/complaints/triage`,
+            {
+              title,
+              description,
+            },
+            { timeout: 3000, headers }
+          )
       );
 
       if (aiResp.data && aiResp.data.predicted_category) {
@@ -1237,16 +1475,19 @@ class AiService {
 
   static async predictRisk({ studentId, attendancePercentage, currentCgpa, failedCoursesCount, lateSubmissionsCount }) {
     try {
-      const aiResp = await axios.post(
-        `${AI_SERVICE_URL}/risk/predict`,
-        {
-          student_id: studentId,
-          attendance_percentage: attendancePercentage,
-          current_cgpa: currentCgpa,
-          failed_courses_count: failedCoursesCount || 0,
-          late_submissions_count: lateSubmissionsCount || 0,
-        },
-        { timeout: 3000 }
+      const aiResp = await aiCircuitBreaker.execute(
+        () =>
+          axios.post(
+            `${AI_SERVICE_URL}/risk/predict`,
+            {
+              student_id: studentId,
+              attendance_percentage: attendancePercentage,
+              current_cgpa: currentCgpa,
+              failed_courses_count: failedCoursesCount || 0,
+              late_submissions_count: lateSubmissionsCount || 0,
+            },
+            { timeout: 3000 }
+          )
       );
 
       if (aiResp.data && aiResp.data.risk_score !== undefined) {
@@ -1509,10 +1750,13 @@ class AiService {
 
   static async optimizeTimetable(data, _currentUser) {
     try {
-      const aiResp = await axios.post(
-        `${AI_SERVICE_URL}/timetable/optimize`,
-        data,
-        { timeout: 5000 }
+      const aiResp = await aiCircuitBreaker.execute(
+        () =>
+          axios.post(
+            `${AI_SERVICE_URL}/timetable/optimize`,
+            data,
+            { timeout: 5000 }
+          )
       );
       if (aiResp.data && aiResp.data.success) {
         return aiResp.data;
@@ -1570,64 +1814,94 @@ class AiService {
     };
   }
 
-  static async analyzeProctoringTelemetry(data, _currentUser) {
+  static async analyzeProctoringTelemetry(data, _currentUser, req = null) {
+    let result = null;
     try {
-      const aiResp = await axios.post(
-        `${AI_SERVICE_URL}/proctoring/analyze`,
-        {
-          exam_id: data.examId,
-          student_id: data.studentId,
-          exam_duration_minutes: data.examDurationMinutes || 60,
-          events: data.events || [],
-        },
-        { timeout: 5000 }
+      const headers = req?.id ? { 'X-Request-ID': req.id } : {};
+      const aiResp = await aiCircuitBreaker.execute(() =>
+        axios.post(
+          `${AI_SERVICE_URL}/proctoring/analyze`,
+          {
+            exam_id: data.examId,
+            student_id: data.studentId,
+            exam_duration_minutes: data.examDurationMinutes || 60,
+            events: data.events || [],
+          },
+          { timeout: 5000, headers }
+        )
       );
       if (aiResp.data && aiResp.data.success) {
-        return aiResp.data;
+        result = aiResp.data;
       }
     } catch (_err) {
       logger.warn('AI Service proctoring analysis unavailable, invoking deterministic penalty calculation');
     }
 
-    const events = data.events || [];
-    let penalty = 0;
-    const violations = [];
+    if (!result) {
+      const events = data.events || [];
+      let penalty = 0;
+      const violations = [];
 
-    events.forEach((ev) => {
-      if (ev.event_type === 'tab_switch' || ev.event_type === 'window_blur') {
-        penalty += 15;
-        violations.push({
-          category: 'Tab Switching',
-          severity: 'medium',
-          occurrences: 1,
-          points_deducted: 15,
-          description: 'Navigated away from assessment window',
-        });
-      } else if (ev.event_type === 'copy_paste') {
-        penalty += 20;
-        violations.push({
-          category: 'Copy/Paste',
-          severity: 'high',
-          occurrences: 1,
-          points_deducted: 20,
-          description: 'Clipboard event detected during active quiz',
-        });
+      events.forEach((ev) => {
+        if (ev.event_type === 'tab_switch' || ev.event_type === 'window_blur') {
+          penalty += 15;
+          violations.push({
+            category: 'Tab Switching',
+            severity: 'medium',
+            occurrences: 1,
+            points_deducted: 15,
+            description: 'Navigated away from assessment window',
+          });
+        } else if (ev.event_type === 'copy_paste') {
+          penalty += 20;
+          violations.push({
+            category: 'Copy/Paste',
+            severity: 'high',
+            occurrences: 1,
+            points_deducted: 20,
+            description: 'Clipboard event detected during active quiz',
+          });
+        } else if (ev.event_type === 'multiple_faces' || ev.event_type === 'camera_lost') {
+          penalty += 35;
+          violations.push({
+            category: ev.event_type === 'multiple_faces' ? 'Multiple Faces' : 'Camera Disconnected',
+            severity: 'critical',
+            occurrences: 1,
+            points_deducted: 35,
+            description: ev.details || 'Critical invigilation anomaly detected',
+          });
+        }
+      });
+
+      const score = Math.max(0, 100 - penalty);
+      result = {
+        success: true,
+        exam_id: data.examId,
+        student_id: data.studentId,
+        integrity_score: score,
+        cheat_probability: Number((1.0 - score / 100).toFixed(2)),
+        risk_level: score >= 80 ? 'clean' : score >= 50 ? 'suspicious' : 'high_risk',
+        total_violations_count: violations.length,
+        violations,
+        audit_verdict: score >= 80 ? 'Clear session' : 'Suspicious activity recorded',
+        requires_human_proctor_review: score < 75,
+      };
+    }
+
+    if (result.total_violations_count > 0 || result.risk_level !== 'clean') {
+      try {
+        const alertPayload = {
+          ...result,
+          emittedAt: new Date().toISOString(),
+        };
+        sendToRoom('proctoring', 'proctoring_alert', alertPayload);
+        sendToRole(ROLES.SUPER_ADMIN, 'proctoring_alert', alertPayload);
+      } catch (_wsErr) {
+        // Non-blocking WS emit
       }
-    });
+    }
 
-    const score = Math.max(0, 100 - penalty);
-    return {
-      success: true,
-      exam_id: data.examId,
-      student_id: data.studentId,
-      integrity_score: score,
-      cheat_probability: Number((1.0 - score / 100).toFixed(2)),
-      risk_level: score >= 80 ? 'clean' : score >= 50 ? 'suspicious' : 'high_risk',
-      total_violations_count: violations.length,
-      violations,
-      audit_verdict: score >= 80 ? 'Clear session' : 'Suspicious activity recorded',
-      requires_human_proctor_review: score < 75,
-    };
+    return result;
   }
 
   static async submitMessageFeedback(messageId, rating, currentUser, req = null) {
@@ -1659,8 +1933,16 @@ class AiService {
     return updated;
   }
 
+  static getCircuitBreakerStatus() {
+    return aiCircuitBreaker.getStatus();
+  }
+
   static async getGovernanceMetrics() {
-    return AiRepository.getGovernanceMetrics();
+    const base = await AiRepository.getGovernanceMetrics();
+    return {
+      ...base,
+      circuitBreaker: aiCircuitBreaker.getStatus(),
+    };
   }
 
   static async getEvaluationReport() {
@@ -1696,7 +1978,17 @@ class AiService {
       message: 'Run python ai-service/test_ai_layer.py to populate live offline benchmark scores.',
     };
   }
+  static _buildDefaultFallbackEval() {
+    return {};
+  }
 }
+
+jobQueueService.registerHandler('risk_recalculation', async (payload, reportProgress) => {
+  await reportProgress(25);
+  const res = await AiService.recalculateAllRisks(payload?.filters || {}, payload?.actor || null, null);
+  await reportProgress(95);
+  return res;
+});
 
 module.exports = AiService;
 

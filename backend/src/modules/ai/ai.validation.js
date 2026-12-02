@@ -39,6 +39,7 @@ const recalculateRisksSchema = Joi.object({
   sessionId: Joi.number().integer().positive().optional().allow(null),
   sectionId: Joi.number().integer().positive().optional().allow(null),
   limit: Joi.number().integer().min(1).max(500).default(100),
+  async: Joi.boolean().optional(),
 });
 
 const toggleRiskFlagSchema = Joi.object({

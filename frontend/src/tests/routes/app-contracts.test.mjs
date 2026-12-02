@@ -32,4 +32,18 @@ assert.match(studio, /start: '12:00', end: '13:30'/, 'Third slot must be 12:00 -
 // 4. Verify API client refresh endpoint consistency
 assert.match(apiClient, /\/auth\/refresh/, 'API client must reference valid auth refresh path');
 
+// 5. Verify WebSocket hardening, canonical Query Keys, and AI SSE streaming wiring
+const useWs = readRel('hooks/use-websocket.js');
+const queryKeys = readRel('lib/query-keys.js');
+const copilot = readRel('components/ai/AiCopilotWidget.jsx');
+const systemPage = readRel('pages/super-admin/system-page.jsx');
+
+assert.doesNotMatch(useWs, /\?token=/, 'WebSocket URL must not expose JWT in query params');
+assert.match(useWs, /type:\s*'auth'/, 'WebSocket client must send first-frame auth message');
+assert.match(queryKeys, /NOTIFICATIONS_USER:\s*\['notifications-user'\]/, 'Canonical notification key must match popover');
+assert.match(queryKeys, /ANNOUNCEMENTS_LIST:\s*\['announcements-list'\]/, 'Canonical announcement key must match modal');
+assert.match(queryKeys, /DEPT_COMPLAINTS_LIST:\s*\['dept-complaints-list'\]/, 'Canonical dept complaints key must match table');
+assert.match(copilot, /\/ai\/chat\/stream/, 'AI Copilot widget must consume SSE streaming endpoint');
+assert.match(systemPage, /\/system\/jobs/, 'System Control page must integrate durable background jobs queue');
+
 console.log('Frontend contract & parity checks passed cleanly.');

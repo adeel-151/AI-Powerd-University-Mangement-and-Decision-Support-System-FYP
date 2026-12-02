@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useRealtimeStore } from '../../store/realtime.store';
 import { toast } from 'sonner';
 import {
   Bell,
@@ -116,6 +117,7 @@ export default function NotificationsPopover() {
   const popoverRef = useRef(null);
   const previousUnreadRef = useRef(null);
   const queryClient = useQueryClient();
+  const isWsConnected = useRealtimeStore((s) => s.isWsConnected);
 
   const toggleSound = () => {
     const next = !isSoundEnabled;
@@ -124,7 +126,7 @@ export default function NotificationsPopover() {
     if (next) playNotificationChime();
   };
 
-  // 1. Fetch Real-time Notifications from Database
+  // 1. Fetch Notifications (instant push via WebSocket when connected; 60s fallback poll otherwise)
   const {
     data: notificationsResponse,
     isLoading,
@@ -134,7 +136,6 @@ export default function NotificationsPopover() {
     queryKey: ['notifications-user'],
     queryFn: async () => {
       const res = await api.get('/notifications?limit=30');
-      // Axios interceptor returns response.data
       const list = Array.isArray(res?.data)
         ? res.data
         : Array.isArray(res)
@@ -142,7 +143,7 @@ export default function NotificationsPopover() {
         : res?.data?.data || [];
       return list;
     },
-    refetchInterval: 12000, // Real-time poll every 12 seconds
+    refetchInterval: isWsConnected ? false : 60000,
     refetchOnWindowFocus: true,
   });
 

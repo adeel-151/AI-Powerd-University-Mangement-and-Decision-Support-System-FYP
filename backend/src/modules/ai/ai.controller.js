@@ -1,4 +1,5 @@
 const AiService = require('./ai.service');
+const { jobQueueService } = require('../../services/job-queue.service');
 const ApiResponse = require('../../utils/api-response');
 const asyncHandler = require('../../utils/async-handler');
 
@@ -16,6 +17,34 @@ class AiController {
   static chatWithCopilot = asyncHandler(async (req, res) => {
     const result = await AiService.chatWithCopilot(req.body, req.user, req);
     return ApiResponse.success(res, result, 'AI Copilot response generated');
+  });
+
+  static streamChatWithCopilot = asyncHandler(async (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (res.flushHeaders) res.flushHeaders();
+
+    let closed = false;
+    req.on('close', () => {
+      closed = true;
+    });
+
+    const emit = (eventName, payload) => {
+      if (closed || res.writableEnded) return;
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    try {
+      await AiService.streamCopilotChat(req.body, req.user, req, emit);
+    } catch (err) {
+      emit('error', { message: err.message || 'AI streaming failed' });
+    } finally {
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
   });
 
   static generateQuestions = asyncHandler(async (req, res) => {
@@ -59,6 +88,14 @@ class AiController {
   });
 
   static recalculateRisks = asyncHandler(async (req, res) => {
+    if (req.query?.async === 'true' || req.body?.async === true) {
+      const job = await jobQueueService.enqueue(
+        'risk_recalculation',
+        { filters: req.body || {}, actor: req.user },
+        req.user?.id || null
+      );
+      return ApiResponse.success(res, { job }, 'Risk recalculation queued as background job', 202);
+    }
     const result = await AiService.recalculateAllRisks(req.body, req.user, req);
     return ApiResponse.success(res, result, 'Student dropout risks successfully recomputed');
   });
@@ -79,7 +116,7 @@ class AiController {
   });
 
   static analyzeProctoringTelemetry = asyncHandler(async (req, res) => {
-    const result = await AiService.analyzeProctoringTelemetry(req.body, req.user);
+    const result = await AiService.analyzeProctoringTelemetry(req.body, req.user, req);
     return ApiResponse.success(res, result, 'Proctoring integrity telemetry evaluated');
   });
 }

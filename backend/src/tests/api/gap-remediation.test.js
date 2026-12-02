@@ -92,6 +92,7 @@ jest.mock('../../modules/ai/ai.service', () => ({
   listConversations: jest.fn(),
   getConversationMessages: jest.fn(),
   chatWithCopilot: jest.fn(),
+  streamCopilotChat: jest.fn(),
   generateQuestions: jest.fn(),
   triageComplaint: jest.fn(),
   submitMessageFeedback: jest.fn(),
@@ -99,11 +100,21 @@ jest.mock('../../modules/ai/ai.service', () => ({
   getEvaluationReport: jest.fn(),
 }));
 
+jest.mock('../../services/job-queue.service', () => ({
+  jobQueueService: {
+    registerHandler: jest.fn(),
+    enqueue: jest.fn(),
+    listRecentJobs: jest.fn(),
+    getJobById: jest.fn(),
+  },
+}));
+
 const app = require('../../app');
 const QuestionsService = require('../../modules/assessments/questions/questions.service');
 const ComplaintsService = require('../../modules/complaints/complaints.service');
 const TimetableService = require('../../modules/timetable/timetable.service');
 const AiService = require('../../modules/ai/ai.service');
+const { jobQueueService } = require('../../services/job-queue.service');
 const { generateAccessToken } = require('../../utils/token');
 
 describe('Core Academic Workflows & AI Governance API Contracts (Supertest)', () => {
@@ -246,5 +257,63 @@ describe('Core Academic Workflows & AI Governance API Contracts (Supertest)', ()
       .set('Authorization', `Bearer ${deptAdminToken}`);
     expect(evalRes.statusCode).toBe(200);
     expect(evalRes.body.data.groundednessPct).toBe(100);
+  });
+
+  it('exposes OpenMetrics text exposition at GET /metrics/prometheus', async () => {
+    const res = await request(app).get('/metrics/prometheus');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.text).toContain('# TYPE unismart_http_requests_total counter');
+    expect(res.text).toContain('unismart_ai_circuit_state');
+  });
+
+  it('streams AI Copilot SSE events via POST /api/v1/ai/chat/stream', async () => {
+    AiService.streamCopilotChat.mockImplementation(async (_body, _user, _req, emit) => {
+      emit('status', { stage: 'Retrieving policies...' });
+      emit('delta', { text: 'Minimum HEC attendance is 75%.' });
+      emit('done', { reply: 'Minimum HEC attendance is 75%.' });
+    });
+
+    const res = await request(app)
+      .post('/api/v1/ai/chat/stream')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ message: 'What is minimum attendance?' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/event-stream');
+    expect(res.text).toContain('event: status');
+    expect(res.text).toContain('event: delta');
+    expect(res.text).toContain('event: done');
+  });
+
+  it('queues async AI risk recalculation (202) and enforces admin RBAC on /api/v1/system/jobs', async () => {
+    jobQueueService.enqueue.mockResolvedValue({
+      id: 404,
+      type: 'risk_recalculation',
+      status: 'queued',
+      progress: 0,
+    });
+    jobQueueService.listRecentJobs.mockResolvedValue([
+      { id: 404, type: 'risk_recalculation', status: 'completed', progress: 100 },
+    ]);
+
+    const qRes = await request(app)
+      .post('/api/v1/ai/risk/recalculate')
+      .set('Authorization', `Bearer ${deptAdminToken}`)
+      .send({ async: true });
+
+    expect(qRes.statusCode).toBe(202);
+    expect(qRes.body.data.job.status).toBe('queued');
+
+    const deniedRes = await request(app)
+      .get('/api/v1/system/jobs')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(deniedRes.statusCode).toBe(403);
+
+    const jobsRes = await request(app)
+      .get('/api/v1/system/jobs')
+      .set('Authorization', `Bearer ${deptAdminToken}`);
+    expect(jobsRes.statusCode).toBe(200);
+    expect(jobsRes.body.data[0].id).toBe(404);
   });
 });

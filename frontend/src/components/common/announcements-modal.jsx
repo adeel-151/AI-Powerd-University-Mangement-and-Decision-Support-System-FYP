@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
+import { useRealtimeStore } from '../../store/realtime.store';
 import { toast } from 'sonner';
 import {
   Megaphone,
@@ -43,6 +44,7 @@ function formatRelativeTime(dateString) {
 export default function AnnouncementsModal({ isOpen, onClose }) {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const isWsConnected = useRealtimeStore((s) => s.isWsConnected);
 
   const userRoles = user?.roles || [];
   const canPublish =
@@ -84,7 +86,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
       return list;
     },
     enabled: isOpen,
-    refetchInterval: isOpen ? 12000 : false, // Poll every 12 seconds when open
+    refetchInterval: isOpen && !isWsConnected ? 60000 : false,
   });
 
   const announcements = useMemo(() => announcementsResponse || [], [announcementsResponse]);

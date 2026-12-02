@@ -5,6 +5,7 @@ const StudentsRepository = require('../students/students.repository');
 const NotificationsService = require('../notifications/notifications.service');
 const AuditService = require('../../services/audit.service');
 const { SettingsService } = require('../system/settings.service');
+const { sendToRole, sendToUsers } = require('../../websocket');
 const { query } = require('../../database/pool');
 const { withTransaction } = require('../../database/transaction');
 const { NotFoundError, ConflictError, AuthorizationError, ValidationError } = require('../../errors/app-error');
@@ -280,6 +281,21 @@ class AttendanceService {
           }
         }
       }
+
+      // Notify enrolled students and admin dashboards in real time
+      const userIds = summaryList.map((i) => i.userId).filter(Boolean);
+      if (userIds.length > 0) {
+        sendToUsers(userIds, 'attendance_updated', {
+          sessionId,
+          sectionId: session.sectionId,
+          status: newStatus,
+        });
+      }
+      sendToRole(ROLES.SUPER_ADMIN, 'attendance_updated', {
+        sessionId,
+        sectionId: session.sectionId,
+        status: newStatus,
+      });
     } catch (_notifErr) {
       // Safe fallback: threshold alert evaluation should not block attendance records return
     }

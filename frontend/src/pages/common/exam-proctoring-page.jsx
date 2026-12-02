@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
+import { api } from '../../lib/api';
+import { useRealtimeStore } from '../../store/realtime.store';
 import { openAiCopilot } from '../../lib/copilot';
 import { printElementById } from '../../lib/print-document';
 import {
@@ -223,6 +225,78 @@ export default function ExamProctoringPage() {
   const [warningMessage, setWarningMessage] = useState('');
   const [, setIsWarningSent] = useState(false);
 
+  // Live WebSocket Proctoring Telemetry integration
+  const isWsConnected = useRealtimeStore((s) => s.isWsConnected);
+  const liveProctoringAlerts = useRealtimeStore((s) => s.liveProctoringAlerts);
+  const [isSimulatingEvent, setIsSimulatingEvent] = useState(false);
+
+  // Update candidate cards instantaneously whenever real-time proctoring_alert WS events arrive
+  useEffect(() => {
+    const handleLiveAlert = (ev) => {
+      const alert = ev?.detail;
+      if (!alert) return;
+      const candidateId = Number(alert.student_id);
+      const firstViolation = alert.violations?.[0];
+      setCandidates((prev) =>
+        prev.map((c) => {
+          if (Number(c.id) !== candidateId) return c;
+          const nextScore = Number(alert.integrity_score ?? c.integrityScore);
+          const nextStatus =
+            nextScore < 50 ? 'critical' : nextScore < 80 ? 'warning' : 'clean';
+          return {
+            ...c,
+            integrityScore: nextScore,
+            status: nextStatus,
+            lastEvent: firstViolation?.description || alert.audit_verdict || 'Live violation recorded',
+            lastEventTime: 'Just now (Live WS)',
+            violations: [
+              {
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                type: firstViolation?.category || 'telemetry_alert',
+                text: firstViolation?.description || alert.audit_verdict,
+                severity: nextStatus === 'critical' ? 'critical' : 'warning',
+              },
+              ...(c.violations || []),
+            ],
+          };
+        })
+      );
+    };
+
+    window.addEventListener('unismart:proctoring-alert', handleLiveAlert);
+    return () => window.removeEventListener('unismart:proctoring-alert', handleLiveAlert);
+  }, []);
+
+  const handleTriggerLiveTelemetryTest = async () => {
+    setIsSimulatingEvent(true);
+    try {
+      await api.post('/ai/exams/proctoring-score', {
+        examId: Number(selectedExamId),
+        studentId: 3,
+        examDurationMinutes: 60,
+        events: [
+          {
+            timestamp_offset_seconds: 120,
+            event_type: 'tab_switch',
+            duration_seconds: 12,
+            details: 'Live telemetry test: tab switch detected',
+          },
+          {
+            timestamp_offset_seconds: 240,
+            event_type: 'copy_paste',
+            duration_seconds: 1,
+            details: 'Clipboard copy intercepted on question body',
+          },
+        ],
+      });
+      toast.success('Proctoring telemetry scored and pushed via WebSocket.');
+    } catch (err) {
+      toast.error(err.message || 'Unable to dispatch live proctoring telemetry.');
+    } finally {
+      setIsSimulatingEvent(false);
+    }
+  };
+
   // Live Countdown simulation (e.g. 44m remaining)
   const [secondsRemaining, setSecondsRemaining] = useState(2654);
 
@@ -414,11 +488,21 @@ export default function ExamProctoringPage() {
           </select>
 
           <button
-            onClick={() => toast.success('Proctoring telemetry synchronized with examination servers.')}
+            onClick={handleTriggerLiveTelemetryTest}
+            disabled={isSimulatingEvent}
+            className="btn-secondary btn-sm"
+            title="Dispatch live proctoring event through backend AI engine & WebSocket push"
+          >
+            <Activity className="w-3.5 h-3.5 text-rose-500" />
+            <span>{isSimulatingEvent ? 'Streaming...' : 'Emit Telemetry'}</span>
+          </button>
+
+          <button
+            onClick={() => toast.success(isWsConnected ? 'Live WebSocket proctoring channel active.' : 'WebSocket reconnecting...')}
             className="btn-secondary btn-sm"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Sync</span>
+            <span>{isWsConnected ? 'WS Live' : 'Sync'}</span>
           </button>
 
           <button
@@ -654,6 +738,24 @@ export default function ExamProctoringPage() {
 
             {/* Incident Chronological Ticker */}
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1 dashboard-scrollbar">
+              {liveProctoringAlerts.map((alert, idx) => (
+                <div key={`ws-${idx}`} className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-start gap-2.5 text-xs">
+                  <Activity className="w-4 h-4 text-rose-500 shrink-0 mt-0.5 animate-pulse" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-rose-500">
+                        LIVE WS — Student #{alert.student_id} (Exam #{alert.exam_id})
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        Score: {alert.integrity_score}/100
+                      </span>
+                    </div>
+                    <p className="text-foreground/90 text-[11px] mt-0.5">
+                      {alert.audit_verdict} ({alert.total_violations_count} violation(s))
+                    </p>
+                  </div>
+                </div>
+              ))}
               <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-2.5 text-xs">
                 <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">

@@ -36,6 +36,7 @@ const featureFlagsRoutes = require('../../modules/system/feature-flags.routes');
 const settingsRoutes = require('../../modules/system/settings.routes');
 const metricsRoutes = require('../../modules/system/metrics.routes');
 const backupRoutes = require('../../modules/system/backup.routes');
+const jobsRoutes = require('../../modules/system/jobs.routes');
 const webhooksRoutes = require('../../modules/webhooks/webhooks.routes');
 
 const router = express.Router();
@@ -86,6 +87,7 @@ router.use('/uploads', uploadsRoutes);
 router.use('/system/feature-flags', featureFlagsRoutes);
 router.use('/system/settings', settingsRoutes);
 router.use('/system/backup', backupRoutes);
+router.use('/system/jobs', jobsRoutes);
 router.use('/metrics', metricsRoutes);
 router.use('/webhooks', webhooksRoutes);
 

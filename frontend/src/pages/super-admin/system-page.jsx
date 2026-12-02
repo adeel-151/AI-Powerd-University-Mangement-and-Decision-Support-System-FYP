@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
+import { QUERY_KEYS } from '../../lib/query-keys';
+import { useRealtimeStore } from '../../store/realtime.store';
 import {
   Database,
   Sliders,
@@ -13,12 +15,21 @@ import {
   Save,
   X,
   AlertTriangle,
+  Radio,
+  Cpu,
+  Layers,
+  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function SystemPage() {
   const queryClient = useQueryClient();
+  const isWsConnected = useRealtimeStore((s) => s.isWsConnected);
   const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isQueueingBackup, setIsQueueingBackup] = useState(false);
 
   // Institutional configuration local form state
   const [minAttendancePct, setMinAttendancePct] = useState(75);
@@ -35,7 +46,7 @@ export default function SystemPage() {
     data: flagsData,
     refetch: refetchFlags,
   } = useQuery({
-    queryKey: ['system-feature-flags'],
+    queryKey: QUERY_KEYS.FEATURE_FLAGS,
     queryFn: async () => {
       const res = await api.get('/system/feature-flags');
       return res.data || [];
@@ -47,7 +58,7 @@ export default function SystemPage() {
     data: settingsData,
     refetch: refetchSettings,
   } = useQuery({
-    queryKey: ['system-settings'],
+    queryKey: QUERY_KEYS.SYSTEM_SETTINGS,
     queryFn: async () => {
       const res = await api.get('/system/settings');
       return res.data || {};
@@ -70,24 +81,37 @@ export default function SystemPage() {
     data: backupsData,
     refetch: refetchBackups,
   } = useQuery({
-    queryKey: ['system-backups'],
+    queryKey: QUERY_KEYS.SYSTEM_BACKUPS,
     queryFn: async () => {
       const res = await api.get('/system/backup');
       return Array.isArray(res?.data) ? res.data : [];
     },
   });
 
-  // 4. Fetch Live System Metrics
+  // 4. Fetch Live System Metrics (reduced poll cadence when WebSocket link is active)
   const {
     data: metricsData,
     refetch: refetchMetrics,
   } = useQuery({
-    queryKey: ['system-live-metrics'],
+    queryKey: QUERY_KEYS.SYSTEM_METRICS,
     queryFn: async () => {
       const res = await api.get('/metrics');
       return res.data;
     },
-    refetchInterval: 15000,
+    refetchInterval: isWsConnected ? 30000 : 15000,
+  });
+
+  // 5. Fetch Durable Background Jobs Queue (synced via WebSocket job_update)
+  const {
+    data: jobsData,
+    refetch: refetchJobs,
+  } = useQuery({
+    queryKey: QUERY_KEYS.SYSTEM_JOBS,
+    queryFn: async () => {
+      const res = await api.get('/system/jobs?limit=8');
+      return Array.isArray(res?.data) ? res.data : [];
+    },
+    refetchInterval: isWsConnected ? 20000 : 6000,
   });
 
   // Toggle Feature Flag Mutation
@@ -97,7 +121,7 @@ export default function SystemPage() {
     },
     onSuccess: (_data, variables) => {
       toast.success(`Feature '${variables.key}' is now ${variables.enabled ? 'ENABLED' : 'DISABLED'}`);
-      queryClient.invalidateQueries({ queryKey: ['system-feature-flags'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.FEATURE_FLAGS });
     },
     onError: (err) => {
       toast.error(err.message || 'Failed to update feature flag.');
@@ -116,7 +140,7 @@ export default function SystemPage() {
       }),
     onSuccess: () => {
       toast.success('Attendance threshold rules updated and persisted.');
-      queryClient.invalidateQueries({ queryKey: ['system-settings'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_SETTINGS });
     },
     onError: (err) => toast.error(err.message || 'Failed to save attendance rules.'),
   });
@@ -137,7 +161,7 @@ export default function SystemPage() {
     },
     onSuccess: () => {
       toast.success('Institutional grading passing threshold updated.');
-      queryClient.invalidateQueries({ queryKey: ['system-settings'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_SETTINGS });
     },
     onError: (err) => toast.error(err.message || 'Failed to update grading scale.'),
   });
@@ -177,6 +201,20 @@ export default function SystemPage() {
     }
   };
 
+  const handleQueueAsyncBackup = async () => {
+    setIsQueueingBackup(true);
+    try {
+      const res = await api.post('/system/backup?async=true');
+      const job = res?.data?.job;
+      toast.success(`Async backup job ${job?.id ? `#${String(job.id).slice(0, 8)}` : ''} queued cleanly.`);
+      refetchJobs();
+    } catch (err) {
+      toast.error(err.message || 'Unable to queue background backup job.');
+    } finally {
+      setIsQueueingBackup(false);
+    }
+  };
+
   const handleDownloadBackup = async (filename) => {
     try {
       const response = await api.get(`/system/backup/download/${encodeURIComponent(filename)}`, {
@@ -199,6 +237,9 @@ export default function SystemPage() {
   const flags = flagsData || [];
   const metrics = metricsData || {};
   const backups = backupsData || [];
+  const jobs = jobsData || [];
+  const circuit = metrics.aiCircuitBreaker || {};
+  const wsStats = metrics.websocket || {};
 
   return (
     <div className="space-y-6">
@@ -209,11 +250,22 @@ export default function SystemPage() {
             System Control &amp; <span className="text-gradient-primary">Observability</span>
           </h1>
           <p className="text-sm text-muted-foreground">
-            DB-persisted feature flags, institutional policy rules, cluster telemetry, and full backup/restore.
+            DB-persisted feature flags, institutional policy rules, cluster telemetry, and gzip backup/restore.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${
+              isWsConnected
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+            }`}
+          >
+            <Radio className="w-3.5 h-3.5" />
+            <span>{isWsConnected ? 'Live WS Sync' : 'Polling Fallback'}</span>
+          </span>
+
           <button
             type="button"
             onClick={() => {
@@ -221,11 +273,22 @@ export default function SystemPage() {
               refetchSettings();
               refetchBackups();
               refetchMetrics();
+              refetchJobs();
             }}
             className="btn-icon"
             title="Refresh System Status"
           >
             <RefreshCw className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleQueueAsyncBackup}
+            disabled={isQueueingBackup || isBackingUp}
+            className="btn-secondary btn-md"
+          >
+            <Layers className="w-4 h-4" />
+            <span>{isQueueingBackup ? 'Queueing...' : 'Queue Async Backup'}</span>
           </button>
 
           <button
@@ -455,7 +518,14 @@ export default function SystemPage() {
             {backups.map((b) => (
               <div key={b.filename} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div>
-                  <p className="font-mono font-semibold text-foreground">{b.filename}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-mono font-semibold text-foreground">{b.filename}</p>
+                    {b.compressed && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">
+                        GZIP
+                      </span>
+                    )}
+                  </div>
                   <p className="text-muted-foreground">
                     Size: {b.sizeKb} KB · Created {new Date(b.createdAt).toLocaleString()}
                   </p>
@@ -540,6 +610,106 @@ export default function SystemPage() {
               </p>
             </div>
           </div>
+        </div>
+
+        {/* WebSocket Hub & AI Circuit Breaker */}
+        <div className="lg:col-span-6 bento-card p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-primary" />
+              <h3 className="font-bold text-base">WebSocket Hub &amp; AI Circuit Breaker</h3>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                circuit.state === 'OPEN'
+                  ? 'bg-rose-500/15 text-rose-400'
+                  : circuit.state === 'HALF_OPEN'
+                    ? 'bg-amber-500/15 text-amber-400'
+                    : 'bg-emerald-500/15 text-emerald-400'
+              }`}
+            >
+              <ShieldCheck className="w-3 h-3" />
+              <span>AI Circuit: {circuit.state || 'CLOSED'}</span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="p-3.5 rounded-xl bg-muted/30">
+              <span className="text-[10px] text-muted-foreground uppercase font-semibold">Auth WS Sockets</span>
+              <p className="text-2xl font-extrabold text-emerald-400 mt-0.5 font-mono">
+                {wsStats.authenticatedConnections ?? 0}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-muted/30">
+              <span className="text-[10px] text-muted-foreground uppercase font-semibold">Topic Channels</span>
+              <p className="text-2xl font-extrabold text-primary mt-0.5 font-mono">
+                {wsStats.subscribedChannelsCount ?? 0}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-muted/30">
+              <span className="text-[10px] text-muted-foreground uppercase font-semibold">Breaker Trips</span>
+              <p className="text-2xl font-extrabold text-foreground mt-0.5 font-mono">
+                {circuit.totalTrips ?? 0}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Durable Background Jobs Queue */}
+        <div className="lg:col-span-6 bento-card p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-primary" />
+              <h3 className="font-bold text-base">Durable Background Jobs Queue</h3>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">{jobs.length} Recent</span>
+          </div>
+
+          {jobs.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-6 text-center">
+              No asynchronous jobs recorded yet. Click &ldquo;Queue Async Backup&rdquo; to enqueue a durable job.
+            </p>
+          ) : (
+            <div className="divide-y divide-border/50 max-h-48 overflow-y-auto pr-1">
+              {jobs.map((job) => {
+                const isDone = job.status === 'completed';
+                const isFailed = job.status === 'failed';
+                return (
+                  <div key={job.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-foreground truncate">{job.type}</span>
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          #{String(job.id).slice(0, 8)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {job.errorMessage ? job.errorMessage : `Progress: ${job.progress ?? 0}%`}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase shrink-0 ${
+                        isDone
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : isFailed
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : 'bg-blue-500/15 text-blue-400'
+                      }`}
+                    >
+                      {isDone ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : isFailed ? (
+                        <XCircle className="w-3 h-3" />
+                      ) : (
+                        <Clock className="w-3 h-3" />
+                      )}
+                      <span>{job.status}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

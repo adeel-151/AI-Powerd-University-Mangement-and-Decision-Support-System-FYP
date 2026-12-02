@@ -2,10 +2,11 @@
 UniSmart AI - FastAPI AI Service
 Main application entry point
 """
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
+import uuid
 
 from app.api.router import api_router
 from app.core.config import settings
@@ -45,6 +46,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def propagate_request_id(request: Request, call_next):
+    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = req_id
+    return response
+
 
 # Mount API routes
 app.include_router(api_router, prefix="/api/v1")

@@ -5,6 +5,7 @@ const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const { ROLES } = require('../../constants/roles');
 const AuditService = require('../../services/audit.service');
+const { broadcast } = require('../../websocket');
 const ApiResponse = require('../../utils/api-response');
 const asyncHandler = require('../../utils/async-handler');
 
@@ -70,6 +71,12 @@ router.patch(
       newValues: updated,
       req,
     });
+
+    try {
+      broadcast('feature_flag_updated', updated);
+    } catch (_wsErr) {
+      // Non-blocking WS emit
+    }
 
     return ApiResponse.success(
       res,

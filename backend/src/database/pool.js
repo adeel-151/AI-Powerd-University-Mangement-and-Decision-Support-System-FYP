@@ -13,8 +13,10 @@ pool.on('connect', () => {
 });
 
 pool.on('error', (err) => {
-  logger.error('Unexpected database pool error:', err);
-  process.exit(-1);
+  logger.error('Unexpected idle database client error (pool will recover cleanly):', {
+    message: err.message,
+    code: err.code,
+  });
 });
 
 /**
@@ -60,4 +62,8 @@ const withTransaction = async (callback) => {
   }
 };
 
-module.exports = { pool, query, getClient, withTransaction };
+const closePool = async () => {
+  await pool.end();
+};
+
+module.exports = { pool, query, getClient, withTransaction, closePool };

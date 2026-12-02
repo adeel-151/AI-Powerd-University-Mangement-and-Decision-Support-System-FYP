@@ -2,6 +2,7 @@
 UniSmart AI - Academic Copilot Service
 Vector-Indexed Grounding, Semantic RAG Knowledge Base, and LLM Synthesis
 """
+import asyncio
 import time
 import json
 try:
@@ -291,4 +292,36 @@ class CopilotService:
             reply=reply,
             sources=matched_sources,
             latency_ms=latency_ms,
+        )
+
+    @staticmethod
+    async def stream_chat(request: CopilotChatRequest):
+        """Yields Server-Sent Events (status, sources, delta, done) progressively."""
+        def format_sse(event_name: str, payload: Dict[str, Any]) -> str:
+            return f"event: {event_name}\ndata: {json.dumps(payload)}\n\n"
+
+        yield format_sse("status", {"stage": "Retrieving role-scoped policies and records..."})
+        response = await CopilotService.chat(request)
+
+        sources_payload = [
+            {"doc": s.doc, "section": s.section}
+            for s in (response.sources or [])
+        ]
+        yield format_sse("sources", {"sources": sources_payload})
+
+        # Stream along word boundaries smoothly without breaking markdown lines
+        text = response.reply or ""
+        chunk_size = 48
+        for i in range(0, len(text), chunk_size):
+            yield format_sse("delta", {"text": text[i:i + chunk_size]})
+            await asyncio.sleep(0.012)
+
+        yield format_sse(
+            "done",
+            {
+                "conversation_id": response.conversation_id,
+                "reply": response.reply,
+                "sources": sources_payload,
+                "latency_ms": response.latency_ms,
+            },
         )

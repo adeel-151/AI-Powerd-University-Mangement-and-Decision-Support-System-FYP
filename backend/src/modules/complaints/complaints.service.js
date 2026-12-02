@@ -3,7 +3,7 @@ const StudentsRepository = require('../students/students.repository');
 const NotificationsService = require('../notifications/notifications.service');
 const AiService = require('../ai/ai.service');
 const AuditService = require('../../services/audit.service');
-const { sendToRole, sendToDepartment } = require('../../websocket');
+const { sendToUser, sendToRole, sendToDepartment } = require('../../websocket');
 const { NotFoundError, AuthorizationError, ValidationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
@@ -241,7 +241,21 @@ class ComplaintsService {
       // Safe fallback
     }
 
-    return ComplaintsRepository.findById(id);
+    const updatedTicket = await ComplaintsRepository.findById(id);
+
+    try {
+      if (existing.studentUserId) {
+        sendToUser(existing.studentUserId, 'complaint_updated', updatedTicket);
+      }
+      sendToRole(ROLES.SUPER_ADMIN, 'complaint_updated', updatedTicket);
+      if (existing.departmentId) {
+        sendToDepartment(existing.departmentId, 'complaint_updated', updatedTicket);
+      }
+    } catch (_wsErr) {
+      // Non-blocking WS emit
+    }
+
+    return updatedTicket;
   }
 
   static async submitFeedback(id, { rating, comment }, currentUser, req) {
@@ -271,7 +285,21 @@ class ComplaintsService {
       userAgent: req ? req.headers['user-agent'] : null,
     });
 
-    return ComplaintsRepository.findById(id);
+    const updatedTicket = await ComplaintsRepository.findById(id);
+
+    try {
+      if (existing.studentUserId) {
+        sendToUser(existing.studentUserId, 'complaint_updated', updatedTicket);
+      }
+      sendToRole(ROLES.SUPER_ADMIN, 'complaint_updated', updatedTicket);
+      if (existing.departmentId) {
+        sendToDepartment(existing.departmentId, 'complaint_updated', updatedTicket);
+      }
+    } catch (_wsErr) {
+      // Non-blocking WS emit
+    }
+
+    return updatedTicket;
   }
 
   static async getSummaryStats(currentUser) {

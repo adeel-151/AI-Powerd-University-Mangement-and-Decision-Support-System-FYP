@@ -380,6 +380,7 @@ export default function AiCopilotWidget() {
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [streamStage, setStreamStage] = useState('Retrieving grounded records...');
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -500,43 +501,139 @@ export default function AiCopilotWidget() {
       content: text,
     };
 
+    const tempBotId = `stream-${Date.now()}`;
     setMessages((prev) => [...prev, userMsg]);
     setInputValue('');
     setIsLoading(true);
+    setStreamStage('Retrieving grounded records...');
 
     try {
-      const response = await api.post('/ai/chat', {
-        conversationId: conversationId || undefined,
-        message: text,
+      const token = localStorage.getItem('unismart_access_token');
+      const baseURL = api.defaults.baseURL || '/api/v1';
+      const streamRes = await fetch(`${baseURL}/ai/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          conversationId: conversationId || undefined,
+          message: text,
+        }),
       });
 
-      const data = response?.data || response;
-      if (data?.conversationId) {
-        setConversationId(data.conversationId);
+      if (!streamRes.ok || !streamRes.body) {
+        throw new Error('SSE stream unavailable');
       }
 
-      const botMsg = {
-        id: data?.messageId || `bot-${Date.now()}`,
-        senderRole: 'assistant',
-        content: data?.reply || 'I processed your inquiry but received an empty response. Please try rephrasing.',
-        sources: data?.sources || [],
-        feedbackRating: null,
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
-    } catch (err) {
-      console.error('Chatbot error:', err);
-      setConversationId(null);
+      // Insert placeholder streaming assistant bubble
       setMessages((prev) => [
         ...prev,
         {
-          id: `err-${Date.now()}`,
+          id: tempBotId,
           senderRole: 'assistant',
-          isError: true,
-          content: 'Sorry, I couldn\'t process that right now. Please check your connection or ask again.',
+          content: '',
           sources: [],
+          feedbackRating: null,
         },
       ]);
+
+      const reader = streamRes.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() || '';
+
+        for (const frame of frames) {
+          const lines = frame.split('\n');
+          let evt = 'message';
+          let dataStr = '';
+          for (const line of lines) {
+            if (line.startsWith('event:')) evt = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+          }
+          if (!dataStr) continue;
+          try {
+            const parsed = JSON.parse(dataStr);
+            if (evt === 'meta' && parsed.conversationId) {
+              setConversationId(parsed.conversationId);
+            } else if (evt === 'status' && parsed.stage) {
+              setStreamStage(parsed.stage);
+            } else if (evt === 'sources') {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === tempBotId ? { ...m, sources: parsed.sources || [] } : m))
+              );
+            } else if (evt === 'delta' && parsed.text) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === tempBotId ? { ...m, content: `${m.content || ''}${parsed.text}` } : m
+                )
+              );
+            } else if (evt === 'done') {
+              if (parsed.conversationId) setConversationId(parsed.conversationId);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === tempBotId
+                    ? {
+                        ...m,
+                        id: parsed.messageId || tempBotId,
+                        content: parsed.reply || m.content,
+                        sources: parsed.sources || m.sources,
+                      }
+                    : m
+                )
+              );
+            } else if (evt === 'error') {
+              throw new Error(parsed.message || 'Streaming error');
+            }
+          } catch (parseErr) {
+            if (evt === 'error') throw parseErr;
+          }
+        }
+      }
+    } catch {
+      // Automatic fallback to standard JSON chat endpoint
+      setMessages((prev) => prev.filter((m) => m.id !== tempBotId));
+      try {
+        const response = await api.post('/ai/chat', {
+          conversationId: conversationId || undefined,
+          message: text,
+        });
+
+        const data = response?.data || response;
+        if (data?.conversationId) {
+          setConversationId(data.conversationId);
+        }
+
+        const botMsg = {
+          id: data?.messageId || `bot-${Date.now()}`,
+          senderRole: 'assistant',
+          content: data?.reply || 'I processed your inquiry but received an empty response. Please try rephrasing.',
+          sources: data?.sources || [],
+          feedbackRating: null,
+        };
+
+        setMessages((prev) => [...prev, botMsg]);
+      } catch (err) {
+        console.error('Chatbot error:', err);
+        setConversationId(null);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            senderRole: 'assistant',
+            isError: true,
+            content: 'Sorry, I couldn\'t process that right now. Please check your connection or ask again.',
+            sources: [],
+          },
+        ]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -684,7 +781,7 @@ export default function AiCopilotWidget() {
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
                   <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
-                  <span className="text-xs text-muted-foreground font-medium ml-1.5">Retrieving grounded records...</span>
+                  <span className="text-xs text-muted-foreground font-medium ml-1.5">{streamStage}</span>
                 </div>
               </div>
             )}

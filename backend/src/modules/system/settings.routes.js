@@ -7,6 +7,7 @@ const { ROLES } = require('../../constants/roles');
 const ApiResponse = require('../../utils/api-response');
 const asyncHandler = require('../../utils/async-handler');
 const { SettingsService } = require('./settings.service');
+const { broadcast } = require('../../websocket');
 
 const router = express.Router();
 
@@ -50,6 +51,13 @@ router.patch(
       req.user,
       req
     );
+
+    try {
+      broadcast('settings_updated', { key: req.params.key, value: updated?.value });
+    } catch (_wsErr) {
+      // Non-blocking WS emit
+    }
+
     return ApiResponse.success(
       res,
       updated,

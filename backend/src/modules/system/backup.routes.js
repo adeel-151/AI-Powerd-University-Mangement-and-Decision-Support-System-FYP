@@ -7,6 +7,7 @@ const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
 const { ROLES } = require('../../constants/roles');
 const AuditService = require('../../services/audit.service');
+const { jobQueueService } = require('../../services/job-queue.service');
 const asyncHandler = require('../../utils/async-handler');
 const ApiResponse = require('../../utils/api-response');
 
@@ -15,10 +16,31 @@ const router = express.Router();
 router.use(authenticate);
 router.use(authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN));
 
-// POST /api/v1/system/backup - Trigger manual DB snapshot
+// POST /api/v1/system/backup - Trigger manual DB snapshot (supports ?async=true)
 router.post(
   '/',
   asyncHandler(async (req, res) => {
+    if (req.query?.async === 'true' || req.body?.async === true) {
+      const job = await jobQueueService.enqueue(
+        'database_backup',
+        { requestedBy: req.user.email },
+        req.user.id
+      );
+
+      await AuditService.log({
+        action: 'SYSTEM_BACKUP_QUEUED',
+        entityName: 'database_backups',
+        entityId: job.id,
+        actorId: req.user.id,
+        actorEmail: req.user.email,
+        actorRole: req.user.roles?.[0] || 'super_admin',
+        req,
+        newValues: { jobId: job.id, type: job.type },
+      });
+
+      return ApiResponse.success(res, { job, async: true }, 'Database backup queued as background job', StatusCodes.ACCEPTED);
+    }
+
     const backupResult = await BackupService.createBackup();
 
     // Audit log this administrative snapshot
@@ -66,7 +88,7 @@ router.get(
     }
 
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
-    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Type', safeFilename.endsWith('.gz') ? 'application/gzip' : 'application/json');
     return res.sendFile(filePath);
   })
 );

@@ -4,6 +4,7 @@ const RoomsRepository = require('../university/rooms/rooms.repository');
 const StudentsRepository = require('../students/students.repository');
 const TeachersRepository = require('../teachers/teachers.repository');
 const AuditService = require('../../services/audit.service');
+const { broadcast, sendToRole } = require('../../websocket');
 const { NotFoundError, ConflictError, ValidationError, AuthorizationError } = require('../../errors/app-error');
 const { ROLES } = require('../../constants/roles');
 
@@ -518,6 +519,24 @@ class TimetableService {
       ipAddress: req ? req.ip : null,
       userAgent: req ? req.headers['user-agent'] : null,
     });
+
+    try {
+      if (approvalStatus === 'approved') {
+        broadcast('timetable_updated', {
+          action: 'approved',
+          updatedCount: updated.length,
+          departmentId: targetDeptId,
+        });
+      } else {
+        sendToRole(ROLES.SUPER_ADMIN, 'timetable_updated', {
+          action: approvalStatus,
+          updatedCount: updated.length,
+          departmentId: targetDeptId,
+        });
+      }
+    } catch (_wsErr) {
+      // Non-blocking WS emit
+    }
 
     return {
       updatedCount: updated.length,
