@@ -34,7 +34,8 @@
 
 ---
 
-## 3. Password Storage & Hashing
-- **Algorithm**: `bcrypt`
-- **Cost Factor / Salt Rounds**: `10` (approx. 100ms calculation time per hash).
-- **Enforcement**: Passwords are never logged in Winston error traces, never serialized in API responses, and never stored in plain text.
+## 3. Password Storage, Session Revocation & WebSocket Auth
+- **Password Hashing**: `bcryptjs` (`cost: 10`), zero password logging or serialization.
+- **Persistent Device Sessions (`user_sessions`)**: Refresh tokens are hashed and stored in `user_sessions` supporting single-session logout and remote revocation (`POST /api/v1/profile/sessions/revoke-others`).
+- **Two-Factor OTP Challenges (`two_factor_challenges`) & Password Reset (`password_reset_tokens`)**: Time-limited hashed verification codes for 2FA sign-in and password resets.
+- **WebSocket Authentication Hardening**: Clients connect to `/ws` with zero JWT tokens in URL query parameters (`?token=` removed) and send `{ type: 'auth', token }` in the initial WebSocket message frame; unauthenticated sockets close cleanly after 8 seconds (`4001`).

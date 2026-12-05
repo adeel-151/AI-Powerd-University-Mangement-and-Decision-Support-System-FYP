@@ -1,60 +1,45 @@
 # Database Backup & Disaster Recovery Guide
 
-This document defines standard operational procedures for taking logical backups, point-in-time snapshots, and restoring the PostgreSQL database for **UniSmart AI**.
+This document defines both **Application-Layer Streaming Gzip Snapshots** (`BackupService`) and **Native PostgreSQL CLI (`pg_dump` / `pg_restore`)** procedures for **UniSmart AI**.
 
 ---
 
-## 1. Backup Strategies
+## 1. Automated & On-Demand Streaming `.json.gz` Snapshots (Implemented Engine)
 
-### 1.1 Logical Dump (`pg_dump`)
-Logical backups export SQL commands and table definitions, offering cross-version portability:
+The Express backend exposes an administrative backup & recovery engine (`backend/src/modules/system/backup.service.js` and `backup.routes.js`) accessible from **System Control & Observability (`/admin/system`)**:
 
-```bash
-# 1. Custom Compressed Format (Recommended for fast selective restoration)
-pg_dump -U postgres -h localhost -p 5433 -F c -b -v -f "database/backups/unismart_backup_$(date +%Y%m%d_%H%M%S).dump" unismart_ai
+### 1.1 Streaming Compression Architecture
+- Instead of buffering the full database in V8 memory (`81 MB+` uncompressed JSON across 49 tables / ~319,000 rows), `BackupService.createBackup(onProgress)` queries one table at a time and streams chunked JSON records directly through Node's `zlib.createGzip()` into `database/backups/unismart_backup_<timestamp>.json.gz.tmp`, atomically renaming on completion (achieving ~95% disk compression, e.g., `~3.48 MB` compressed).
+- Supports **Asynchronous Job Queue Execution** via `POST /api/v1/system/backup?async=true` (returns `HTTP 202 Accepted`, enqueues `'database_backup'` in `background_jobs`, and emits WebSocket `job_update` progress events).
 
-# 2. Plain-text SQL Format (Human-readable schema and data)
-pg_dump -U postgres -h localhost -p 5433 -F p -v -f "database/backups/unismart_plain_$(date +%Y%m%d).sql" unismart_ai
-
-# 3. Schema-Only Dump (Zero data, only structure for development)
-pg_dump -U postgres -h localhost -p 5433 --schema-only -f "database/backups/unismart_schema_only.sql" unismart_ai
-```
-
-### 1.2 Automated Daily Backup Script (PowerShell)
-A recurring backup task runs daily via Windows Task Scheduler or cron:
-```powershell
-# scripts/backup-db.ps1
-$DateStr = Get-Date -Format "yyyyMMdd_HHmmss"
-$BackupDir = "database/backups"
-$BackupFile = "$BackupDir/unismart_auto_$DateStr.dump"
-
-if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force }
-
-& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -U postgres -h localhost -p 5433 -F c -f $BackupFile unismart_ai
-Write-Output "Database successfully backed up to $BackupFile"
-```
+### 1.2 Backup & Transactional Restore Endpoints
+- `POST /api/v1/system/backup` (`?async=true` optional) — Generate synchronous or queued `.json.gz` snapshot (Super Admin / Dept Admin).
+- `GET /api/v1/system/backup` — List `.json.gz` and legacy `.json` snapshots with size and compression metadata.
+- `GET /api/v1/system/backup/download/:filename` — Sanitized attachment download (`application/gzip` or `application/json`).
+- `POST /api/v1/system/backup/restore` (`{ filename, replace }`, Super Admin only) — Automatically gunzips `.json.gz` (or parses `.json`), computes topological foreign-key table order inside `withTransaction()`, supports safe `merge` mode (skips existing PKs) or full `replace` mode (`TRUNCATE ... RESTART IDENTITY CASCADE`), and re-synchronizes serial sequences.
 
 ---
 
-## 2. Restoration Procedures
+## 2. Logical CLI Backups (`pg_dump` / `pg_restore`)
 
-### 2.1 Restoring from a Custom Dump (`pg_restore`)
+### 2.1 Logical Dump (`pg_dump`)
 ```bash
-# 1. Drop existing database if rebuilding from scratch (CAUTION: Destructive)
-dropdb -U postgres -h localhost -p 5433 unismart_ai
-createdb -U postgres -h localhost -p 5433 unismart_ai
+# Custom Compressed Format (Recommended for CLI operations)
+pg_dump -U postgres -h localhost -p 5432 -F c -b -v -f "database/backups/unismart_backup_$(date +%Y%m%d_%H%M%S).dump" unismart_ai
 
-# 2. Execute pg_restore with parallelism and verbose output
-pg_restore -U postgres -h localhost -p 5433 -d unismart_ai -v "database/backups/unismart_backup_20261013.dump"
+# Plain-text SQL Format
+pg_dump -U postgres -h localhost -p 5432 -F p -v -f "database/backups/unismart_plain_$(date +%Y%m%d).sql" unismart_ai
 ```
 
-### 2.2 Restoring from Plain-Text SQL
+### 2.2 Restoring from a Custom CLI Dump (`pg_restore`)
 ```bash
-psql -U postgres -h localhost -p 5433 -d unismart_ai -f "database/backups/unismart_plain_20261013.sql"
+dropdb -U postgres -h localhost -p 5432 unismart_ai
+createdb -U postgres -h localhost -p 5432 unismart_ai
+pg_restore -U postgres -h localhost -p 5432 -d unismart_ai -v "database/backups/unismart_backup.dump"
 ```
 
 ---
 
 ## 3. Disaster Recovery Protocol
-1. **Verification of Dump Integrity**: Every backup file is tested on a staging environment weekly to verify restore integrity.
-2. **Exclusion from Version Control**: Backup files (`.dump`, `.sql.bak`) are strictly added to `.gitignore` to prevent committing sensitive student transcripts to Git repositories.
+1. **Verification of Snapshot Integrity**: Snapshots are smoke-tested via decompress + transactional `merge` restore verification.
+2. **Exclusion from Version Control**: All `.dump`, `.sql`, `.json`, and `.json.gz` backup artifacts under `database/backups/` are excluded by `.gitignore` so student transcripts and credentials are never committed to Git.

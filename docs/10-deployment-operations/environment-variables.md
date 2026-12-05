@@ -1,47 +1,60 @@
-# Environment Variables Master Reference
+# Environment Variables
 
-This document provides an exhaustive reference of all environment variables used across **UniSmart AI**.
-
----
-
-## 1. Backend Service (`backend/.env`)
-
-| Variable Name | Required | Default / Example | Purpose / Description |
-|---|:---:|---|---|
-| `PORT` | Yes | `5000` | Port on which the Express HTTP & WebSocket server listens. |
-| `NODE_ENV` | Yes | `development` | Runtime environment (`development`, `test`, `production`). |
-| `DATABASE_URL` | Yes | `postgresql://postgres:postgres@localhost:5433/unismart_ai` | PostgreSQL connection string including user, pass, host, port, db. |
-| `DB_POOL_MAX` | No | `20` | Maximum number of concurrent connections in the `pg` pool. |
-| `JWT_ACCESS_SECRET`| Yes | `your-secure-access-secret-min-32-chars` | HMAC key used to sign short-lived access tokens. |
-| `JWT_REFRESH_SECRET`| Yes | `your-secure-refresh-secret-min-32-chars`| HMAC key used to sign long-lived refresh tokens. |
-| `ACCESS_TOKEN_TTL` | No | `15m` | Lifetime of access tokens. |
-| `REFRESH_TOKEN_TTL`| No | `7d` | Lifetime of refresh token cookies. |
-| `FRONTEND_ORIGIN` | Yes | `http://localhost:5173` | Allowed CORS origin for credentials and cookies. |
-| `AI_SERVICE_URL` | Yes | `http://localhost:8000` | Base URL of the internal Python FastAPI AI microservice. |
-| `AI_SERVICE_SECRET`| Yes | `internal-ai-microservice-shared-secret` | Shared secret header (`X-AI-Service-Secret`) for internal auth. |
-| `LOG_LEVEL` | No | `debug` | Winston log severity threshold (`debug`, `info`, `warn`, `error`). |
+Every runtime setting verified from `backend/src/config/env.js`, `ai-service/app/core/config.py`, and `frontend/vite.config.js` is documented below. Never commit `.env` files containing secrets to version control.
 
 ---
 
-## 2. AI Microservice (`ai-service/.env`)
+## 1. Backend API (`backend/.env`)
 
-| Variable Name | Required | Default / Example | Purpose / Description |
-|---|:---:|---|---|
-| `APP_ENV` | Yes | `development` | AI service runtime mode. |
-| `PORT` | No | `8000` | FastAPI server listening port. |
-| `AI_SERVICE_SECRET`| Yes | `internal-ai-microservice-shared-secret` | Must match `AI_SERVICE_SECRET` configured in the backend. |
-| `LLM_PROVIDER` | Yes | `openai` | LLM backend (`openai`, `azure`, `ollama`). |
-| `LLM_API_KEY` | Yes | `sk-proj-...` | API Key for LLM inference. |
-| `LLM_MODEL` | No | `gpt-4o-mini` | Target foundation model name. |
-| `CHROMA_PERSIST_DIR`| No | `./data/vector_store` | Filesystem location for ChromaDB vector embeddings. |
-| `REQUEST_TIMEOUT` | No | `30` | Inbound and outbound LLM timeout in seconds. |
+Verified in `backend/src/config/env.js`:
+
+### Required
+
+| Variable | Description | Example / Notes |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | PostgreSQL connection URI | `postgresql://postgres:password@localhost:5432/unismart_ai` |
+| `JWT_ACCESS_SECRET` | Secret key used to sign short-lived access JWTs | High-entropy random string (min 32 chars) |
+| `JWT_REFRESH_SECRET` | Secret key used to sign persistent refresh tokens (`user_sessions`) | Distinct high-entropy random string |
+
+### Optional (with Implemented Defaults)
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `5000` | HTTP & WebSocket (`/ws`) listening port |
+| `NODE_ENV` | `development` | Runtime mode (`development`, `test`, `production`) |
+| `FRONTEND_ORIGIN` | `http://localhost:5173` | Allowed CORS origin for the Vite React client |
+| `AI_SERVICE_URL` | `http://localhost:8000` | Base URL for the Python FastAPI AI microservice |
+| `AI_SERVICE_SECRET` | *(empty)* | Shared header secret (`X-AI-Service-Secret`) authenticating Express -> FastAPI requests |
+| `LOG_LEVEL` | `info` (runtime logger config) | Structured Winston log verbosity (`error`, `warn`, `info`, `debug`) |
+| `ACCESS_TOKEN_TTL` | `15m` | Access JWT lifetime |
+| `REFRESH_TOKEN_TTL` | `7d` | Refresh JWT session lifetime |
+| `STORAGE_PROVIDER` | *(optional)* | External object storage adapter identifier for complaint/evidence uploads |
+| `STORAGE_BUCKET` | *(optional)* | Bucket/container name when external storage is enabled |
+| `STORAGE_REGION` | *(optional)* | Cloud storage region |
+| `STORAGE_ACCESS_KEY` | *(optional)* | Object storage access key |
+| `STORAGE_SECRET_KEY` | *(optional)* | Object storage secret key |
 
 ---
 
-## 3. Frontend Client (`frontend/.env`)
+## 2. FastAPI AI Service (`ai-service/.env`)
 
-| Variable Name | Required | Default / Example | Purpose / Description |
-|---|:---:|---|---|
-| `VITE_API_BASE_URL`| Yes | `http://localhost:5000/api/v1` | URL of the backend REST API gateway. |
-| `VITE_WS_URL` | Yes | `ws://localhost:5000` | URL of the backend real-time WebSocket server. |
-| `VITE_APP_TITLE` | No | `UniSmart AI` | Browser window title prefix. |
+Verified in `ai-service/app/core/config.py`:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `APP_ENV` | `development` | Application runtime environment |
+| `AI_SERVICE_SECRET` | `""` | Must match backend `AI_SERVICE_SECRET` for authenticated gateway calls |
+| `LLM_PROVIDER` | `openai` | Active LLM provider adapter |
+| `LLM_API_KEY` | `""` | Provider API key (when blank, grounded deterministic fallbacks handle local eval/resilience) |
+| `LLM_MODEL` | `gpt-4` | Model identifier used by provider completions |
+| `REQUEST_TIMEOUT_SECONDS` | `30` | Upstream model request timeout enforced alongside backend `aiCircuitBreaker` |
+| `LOG_LEVEL` | `info` | AI service logging level |
+
+---
+
+## 3. Frontend Vite Configuration (`frontend/vite.config.js`)
+
+In local development, `frontend/vite.config.js` binds port `5173` and proxies API, media, and WebSocket paths directly to the Express backend (`http://localhost:5000` / `ws://localhost:5000`):
+- `/api` -> `http://localhost:5000`
+- `/uploads` -> `http://localhost:5000`
+- `/ws` -> `ws://localhost:5000` (`ws: true`)

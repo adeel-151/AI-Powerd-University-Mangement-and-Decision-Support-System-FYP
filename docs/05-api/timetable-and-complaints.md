@@ -4,60 +4,18 @@
 
 ## 1. Timetable Endpoints (`/api/v1/timetable`)
 
-### 1.1 GET `/api/v1/timetable/my-schedule`
-Fetches personalized weekly lecture timetable for the logged-in student or teacher.
-- **Access Level**: All authenticated users.
-
-### 1.2 POST `/api/v1/timetable/slots`
-Creates a scheduled lecture slot with automatic conflict verification.
-- **Access Level**: `department_admin`
-
-#### Request Body:
-```json
-{
-  "sectionId": "101",
-  "roomId": "12",
-  "dayOfWeek": "monday",
-  "startTime": "09:00:00",
-  "endTime": "10:30:00"
-}
-```
-
-#### Collision Error Response (HTTP 422 Unprocessable Entity):
-```json
-{
-  "success": false,
-  "requestId": "req_401",
-  "error": {
-    "code": "TIMETABLE_ROOM_CONFLICT",
-    "message": "Room 'Lab 301' is already booked on Monday 09:00 - 10:30 for Section 'CS-201 Section B'.",
-    "details": {
-      "conflictingSectionId": "105",
-      "roomId": "12",
-      "slot": "09:00:00 - 10:30:00"
-    }
-  }
-}
-```
+- **`GET /api/v1/timetable`** & **`GET /api/v1/timetable/weekly`**: Retrieve scoped lecture schedules for students, teachers, and admins (`scopeDepartment`).
+- **`POST /api/v1/timetable/check-collision`**: Pre-flight collision check verifying room, faculty, and section availability prior to booking.
+- **`POST /api/v1/timetable`** (`PUT /:id`, `DELETE /:id`): Create, update, or remove lecture slots (`super_admin`, `department_admin`) backed by PostgreSQL interval overlap enforcement.
+- **`POST /api/v1/timetable/auto-generate`** (alias **`/generate`**): CSP/heuristic solver supporting `dry-run` simulation, `draft` persistence, or immediate `commit` publication.
+- **`POST /api/v1/timetable/approve`**: Approves drafted timetable slots (`approval_status = 'approved'`) and broadcasts real-time **`timetable_updated`** events over WebSockets.
 
 ---
 
-## 2. Complaints Endpoints (`/api/v1/complaints`)
+## 2. Complaints & Service Desk Endpoints (`/api/v1/complaints`)
 
-### 2.1 POST `/api/v1/complaints`
-Student submits an institutional grievance.
-- **Access Level**: `student`
-
-#### Request Body:
-```json
-{
-  "title": "Broken projector in Lab 204",
-  "category": "infrastructure",
-  "severity": "medium",
-  "description": "The overhead HDMI projector flickers continuously and turns off during Computer Networks lab sessions."
-}
-```
-
-### 2.2 PATCH `/api/v1/complaints/:id/status`
-Department administrator updates grievance state and adds resolution notes.
-- **Access Level**: `department_admin`
+- **`GET /api/v1/complaints`** & **`GET /api/v1/complaints/:id`**: List role-scoped complaints (`student` sees own; `department_admin`/`super_admin` see scoped queue) and full `complaint_status_history`.
+- **`POST /api/v1/complaints`**: Submit grievance with `category`, `severity`, optional `location`, and uploaded `evidenceUrl` (`/uploads/*`).
+- **`PATCH /api/v1/complaints/:id/status`**: Admin updates workflow state, overrides AI category/priority recommendations, records resolution notes, and emits **`complaint_updated`** WebSocket events to the requester and department admins.
+- **`POST /api/v1/complaints/:id/feedback`**: Submitter student (or Super Admin) submits post-resolution star rating (`feedbackRating` 1–5) and `feedbackComment` on resolved tickets.
+- **`GET /api/v1/complaints/analytics/summary`**: Departmental grievance backlog summary for Admin/Dept Admin cockpits.

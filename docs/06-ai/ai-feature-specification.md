@@ -8,12 +8,12 @@ This document details the artificial intelligence features, evaluation framework
 
 | Capability | Input | Output | Human Control | Priority |
 |---|---|---|---|---|
-| **University Copilot** | Authorized university data + user question | Grounded natural-language answer + sources/context | User verifies; backend controls retrieval permissions | **P0** |
-| **Question Generator** | Course / topic / difficulty / type | Draft questions + answers/explanations | Teacher must approve before publication | **P0** |
-| **Complaint Classifier** | Complaint text + metadata | Category, priority, routing suggestion | Admin can edit/override | **P1** |
-| **Attendance Risk** | Attendance + authorized academic features | Risk band + contributing factors | Advisory only; no automatic punitive action | **P1** |
-| **Performance Insight** | Course results + trends | Summary and early-warning insight | Teacher/admin review required | **P1** |
-| **Timetable Assistant** | Sections + rooms + availability + constraints | Candidate schedules + conflict report | Admin approves final schedule | **P1** |
+| **University Copilot (Sync + SSE Stream)** | Authorized university records + RAG corpus + user prompt | Progressive SSE events (`status`, `sources`, `delta`, `done`) or grounded JSON reply | User verifies; Node.js backend controls DB retrieval permissions | **P0** |
+| **Question Generator** | Course / topic / difficulty / Bloom level | Draft questions + options + explanations (`draft` status) | Teacher reviews & approves (`PATCH /questions/:id/approve`) before exam use | **P0** |
+| **Complaint Triage** | Complaint title + description | Predicted category, urgency score, priority, routing advice | Admin can override category/priority on resolution | **P1** |
+| **Attendance & Attrition Risk** | Attendance %, CGPA, failed courses, late submissions | Risk band + score + contributing factors (sync or async `202` job) | Advisory only; teacher/admin manually dispatches warnings | **P1** |
+| **Timetable Assistant (CSP)** | Unscheduled sections + rooms + days + constraints | Conflict-free candidate slots + dry-run/draft/commit modes | Admin approves drafted slots before student publish | **P1** |
+| **Exam Proctoring Telemetry** | Exam session behavioral telemetry events | Integrity score, cheat probability, flagged risk band | Real-time `proctoring_alert` WebSocket push + mandatory human review | **P1** |
 
 ---
 

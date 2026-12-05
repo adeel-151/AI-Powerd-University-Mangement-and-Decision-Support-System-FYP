@@ -5,8 +5,8 @@ Welcome to the official documentation repository for **UniSmart AI: AI-Powered U
 This documentation serves as the single source of truth for software engineers, academic supervisors, project evaluators, and system administrators.
 
 > [!IMPORTANT]
-> **Complete Master Specification**:  
-> For the comprehensive 31-page master FYP document covering Chapters 1–20 and Appendices A–C, refer directly to [UNISMART_AI_MASTER_PROJECT_DOCUMENT.md](./UNISMART_AI_MASTER_PROJECT_DOCUMENT.md).
+> **Master Specification & Implementation Addendum**:  
+> For the comprehensive FYP document covering Chapters 1–20 and Appendices A–D (Implementation & Verification Addendum), refer directly to [UNISMART_AI_MASTER_PROJECT_DOCUMENT.md](./UNISMART_AI_MASTER_PROJECT_DOCUMENT.md).
 
 ---
 

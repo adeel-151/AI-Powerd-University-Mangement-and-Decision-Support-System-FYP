@@ -271,7 +271,7 @@ export default function AdminDashboard() {
           rollNumber: s.roll_number || s.rollNumber,
           detail: `CGPA of ${s.cgpa} is approaching academic probation boundary (< 2.00).`,
           badge: `CGPA ${s.cgpa}`,
-          badgeColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+          badgeClass: 'badge-warning',
           targetUrl: `/admin/students`,
         });
       });
@@ -288,7 +288,7 @@ export default function AdminDashboard() {
           rollNumber: r.rollNumber,
           detail: `Attendance at ${r.attendancePercentage}% in ${r.courseCode} (${r.sectionName}) violates statutory 75% rule.`,
           badge: `${r.attendancePercentage}% Attnd`,
-          badgeColor: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+          badgeClass: 'badge-danger',
           targetUrl: `/admin/students`,
         });
       });
@@ -305,7 +305,7 @@ export default function AdminDashboard() {
           rollNumber: h.roll_number || h.rollNumber,
           detail: `Exemplary performance with CGPA ${h.cgpa} across all coursework.`,
           badge: `CGPA ${h.cgpa}`,
-          badgeColor: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+          badgeClass: 'badge-honor',
           targetUrl: '/admin/students',
         });
       });
@@ -442,43 +442,45 @@ export default function AdminDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
+            <span className="badge-ai">
               Super Admin Executive Cockpit
             </span>
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
+            <span className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               PostgreSQL Live Connection
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Institutional Executive & Decision Support System
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            Institutional Executive &amp; <span className="text-gradient-primary">Decision Support System</span>
           </h1>
           <p className="text-sm text-muted-foreground">
             University governance, predictive attrition telemetry, and statutory decision support
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={handleSyncAll}
             className="btn-secondary"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
+            <RefreshCw className="w-3.5 h-3.5 text-primary" />
             <span>Sync</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setIsSimulatorOpen(true)}
             className="btn-ai"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-            <span>⚡ Decision Simulator</span>
+            <Sparkles className="w-3.5 h-3.5 text-champagne" />
+            <span>Decision Simulator</span>
           </button>
         </div>
       </div>
 
       {/* Quick Navigation Deck */}
-      <div className="bento-card p-4">
+      <div className="bento-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-primary" />
@@ -491,30 +493,34 @@ export default function AdminDashboard() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
+            type="button"
             onClick={() => navigate('/admin/students')}
             className="btn-secondary"
           >
-            <Users className="w-3.5 h-3.5 text-blue-500" />
+            <Users className="w-3.5 h-3.5 text-primary" />
             <span>Students Directory</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/admin/teachers')}
             className="btn-secondary"
           >
-            <GraduationCap className="w-3.5 h-3.5 text-purple-500" />
+            <GraduationCap className="w-3.5 h-3.5 text-[#1e4986] dark:text-[#7ab0f7]" />
             <span>Faculty Roster</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/admin/academics')}
             className="btn-secondary"
           >
-            <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Academics & Courses</span>
+            <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Academics &amp; Courses</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/admin/ai-analytics')}
             className="btn-soft-primary"
           >
@@ -523,21 +529,23 @@ export default function AdminDashboard() {
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/admin/audit-logs')}
             className="btn-secondary"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#8a6814] dark:text-champagne" />
             <span>System Audit Stream</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/admin/students')}
             className={openGrievances > 0 ? 'btn-soft-danger' : 'btn-secondary'}
           >
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Unresolved Grievances</span>
             {openGrievances > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px]">
+              <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-mono font-bold text-[10px]">
                 {openGrievances} Open
               </span>
             )}
@@ -556,15 +564,15 @@ export default function AdminDashboard() {
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Enrolled Students
             </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
               <Users className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-extrabold tracking-tight">
+            <div className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
               {activeStudents.toLocaleString()}
             </div>
-            <div className="flex items-center gap-1 text-xs text-emerald-500 font-medium mt-1">
+            <div className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
               <TrendingUp className="w-3.5 h-3.5" />
               <span>Active in Current Semester</span>
             </div>
@@ -580,13 +588,15 @@ export default function AdminDashboard() {
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Faculty Pool
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-[#2B5B9E]/12 text-[#1e4986] dark:text-[#7ab0f7] flex items-center justify-center group-hover:scale-110 transition-transform">
               <GraduationCap className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-extrabold tracking-tight">{activeFaculty} Faculty</div>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+            <div className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
+              {activeFaculty} Faculty
+            </div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground font-medium mt-1">
               <span>Ratio: 1:{(activeStudents / (activeFaculty || 1)).toFixed(1)}</span>
             </div>
           </div>
@@ -601,13 +611,15 @@ export default function AdminDashboard() {
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Academic Offerings
             </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-extrabold tracking-tight">{totalCourses} Courses</div>
-            <div className="flex items-center gap-1 text-xs text-emerald-500 font-medium mt-1">
+            <div className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
+              {totalCourses} Courses
+            </div>
+            <div className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
               <ClipboardCheck className="w-3.5 h-3.5" />
               <span>Across {totalPrograms} Degree Programs</span>
             </div>
@@ -620,13 +632,15 @@ export default function AdminDashboard() {
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Institutional CGPA
             </span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-champagne/15 text-[#8a6814] dark:text-champagne flex items-center justify-center">
               <Award className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-extrabold tracking-tight">{avgCgpa} / 4.00</div>
-            <div className="flex items-center gap-1 text-xs text-amber-500 font-medium mt-1">
+            <div className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
+              {avgCgpa} / 4.00
+            </div>
+            <div className="flex items-center gap-1 text-xs text-[#8a6814] dark:text-champagne font-semibold mt-1">
               <span>Overall University Standing</span>
             </div>
           </div>
@@ -641,7 +655,7 @@ export default function AdminDashboard() {
               <Calendar className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm">
+              <h3 className="font-bold text-sm text-foreground">
                 Active Academic Term: {sessionsData?.name || 'Fall 2026'}{' '}
                 <span className="font-mono text-xs text-muted-foreground">({sessionsData?.code || '2026-FALL'})</span>
               </h3>
@@ -653,10 +667,10 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 font-semibold text-[11px] font-mono">
+            <span className="badge-success font-mono">
               Week {semesterProgress.currentWeek} of {semesterProgress.totalWeeks} ({semesterProgress.percentage}%)
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-primary/10 text-primary font-semibold text-[11px]">
+            <span className="badge-ai">
               Active Term
             </span>
           </div>
@@ -664,16 +678,16 @@ export default function AdminDashboard() {
 
         {/* Progress Bar */}
         <div className="space-y-1.5 pt-1">
-          <div className="w-full bg-muted/60 rounded-full h-2.5 overflow-hidden">
+          <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
             <div
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 h-2.5 rounded-full transition-all duration-500"
+              className="bg-gradient-to-r from-[#16345C] via-primary to-[#10A6A6] h-2.5 rounded-full transition-all duration-500"
               style={{ width: `${semesterProgress.percentage}%` }}
             />
           </div>
           <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
-            <span>Orientation & Add/Drop</span>
+            <span>Orientation &amp; Add/Drop</span>
             <span>Midterm Evaluations</span>
-            <span>Final Exams & Grading</span>
+            <span>Final Exams &amp; Grading</span>
           </div>
         </div>
       </div>
@@ -683,17 +697,17 @@ export default function AdminDashboard() {
       {/* ================================================================= */}
       <div className="space-y-4">
         {/* Institutional Health Scorecard Banner */}
-        <div className="bento-card p-5 bg-gradient-to-r from-card via-card to-teal-500/10 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bento-card p-5 border-primary/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/20 text-teal-600 dark:text-teal-400 border border-teal-500/30 flex items-center justify-center shrink-0 shadow-xs">
-              <Activity className="w-6 h-6 animate-pulse" />
+            <div className="w-12 h-12 rounded-2xl bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+              <Activity className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground">
                   Institutional Health Scorecard
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 uppercase font-mono">
+                <span className="badge-success uppercase font-mono">
                   HEC Tier-1 Exemplary
                 </span>
               </div>
@@ -703,15 +717,18 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="text-right">
-              <span className="text-2xl font-black text-teal-600 dark:text-teal-400 font-mono">88.5</span>
+              <span className="text-2xl font-black text-primary font-mono tabular-nums">88.5</span>
               <span className="text-xs text-muted-foreground font-mono"> / 100</span>
-              <p className="text-[10px] text-emerald-500 font-semibold">Healthy University Baseline</p>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                Healthy University Baseline
+              </p>
             </div>
             <button
+              type="button"
               onClick={() => setIsSimulatorOpen(true)}
-              className="btn-ai !px-4 !py-2"
+              className="btn-ai"
             >
               <Zap className="w-3.5 h-3.5 text-champagne" />
               <span>Simulate Policy Scenario</span>
@@ -742,7 +759,7 @@ export default function AdminDashboard() {
               {/* Bar Chart Container */}
               <div className="h-64 w-full pt-4">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={deptPerformanceData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
+                  <BarChart data={deptPerformanceData} margin={{ top: 10, right: 12, left: -12, bottom: 8 }}>
                     <CartesianGrid {...EXECUTIVE_GRID_PROPS} />
                     <XAxis
                       dataKey="code"
@@ -834,7 +851,7 @@ export default function AdminDashboard() {
                     <h3 className="font-bold text-sm">Predictive Student Attrition Risk</h3>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Grounded AI risk telemetry across 1,354 enrolled scholars
+                    Grounded AI risk telemetry across {activeStudents.toLocaleString()} enrolled scholars
                   </p>
                 </div>
                 <span className="badge-success font-mono">
@@ -900,8 +917,8 @@ export default function AdminDashboard() {
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-emerald-500" />
-                    <h3 className="font-bold text-sm">Tuition Fee Recovery & Fiscal Runway</h3>
+                    <CreditCard className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                    <h3 className="font-bold text-sm">Tuition Fee Recovery &amp; Fiscal Runway</h3>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Invoiced PKR 102.5M • Collected PKR 84.5M (82.4%) • Due PKR 18.0M
@@ -915,7 +932,7 @@ export default function AdminDashboard() {
               {/* Progress trajectory */}
               <div className="h-44 w-full pt-3">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={fiscalRunwayData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <AreaChart data={fiscalRunwayData} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
                     <defs>
                       <linearGradient id="fiscalGradient" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.emerald} stopOpacity={0.26} />
@@ -949,13 +966,13 @@ export default function AdminDashboard() {
                 <p className="text-[10px] text-muted-foreground uppercase">Total Invoiced</p>
                 <p className="font-bold text-foreground tabular-nums">PKR 102.5M</p>
               </div>
-              <div className="p-2 rounded-xl bg-muted/40 border border-border">
+              <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
                 <p className="text-[10px] text-muted-foreground uppercase">Collected</p>
-                <p className="font-bold text-emerald-500 tabular-nums">PKR 84.5M</p>
+                <p className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">PKR 84.5M</p>
               </div>
-              <div className="p-2 rounded-xl bg-muted/40 border border-border">
+              <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
                 <p className="text-[10px] text-muted-foreground uppercase">Receivables</p>
-                <p className="font-bold text-amber-500 tabular-nums">PKR 18.0M</p>
+                <p className="font-bold text-amber-700 dark:text-amber-400 tabular-nums">PKR 18.0M</p>
               </div>
             </div>
           </div>
@@ -965,8 +982,8 @@ export default function AdminDashboard() {
             <div>
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-champagne" />
-                  <h3 className="font-bold text-sm text-foreground">Strategic Policy Simulator & Dean's Brief</h3>
+                  <Sparkles className="w-4 h-4 text-[#8a6814] dark:text-champagne" />
+                  <h3 className="font-bold text-sm text-foreground">Strategic Policy Simulator &amp; Dean&apos;s Brief</h3>
                 </div>
                 <span className="badge-honor">
                   Scenario Engine
@@ -984,7 +1001,7 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-primary/8 border border-primary/20 text-foreground flex items-start gap-2.5">
+                <div className="p-3 rounded-xl bg-primary/10 border border-primary/25 text-foreground flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold text-primary">Decision Support Readiness:</p>
@@ -997,18 +1014,20 @@ export default function AdminDashboard() {
             </div>
 
             {/* AI Action Deck */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
               <button
+                type="button"
                 onClick={() => setIsSimulatorOpen(true)}
-                className="w-full btn-ai !py-2.5"
+                className="w-full btn-ai"
               >
                 <Zap className="w-3.5 h-3.5 text-champagne" />
                 <span>Run Policy Simulation</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => openAiCopilot("What is the university grading scale and dismissal policy?")}
-                className="w-full btn-secondary !py-2.5"
+                className="w-full btn-secondary"
               >
                 <Sparkles className="w-3.5 h-3.5 text-primary" />
                 <span>Ask Copilot for Policy Memo</span>
@@ -1019,13 +1038,13 @@ export default function AdminDashboard() {
       </div>
 
       {/* Balanced Middle Grid: Attendance Telemetry & Organized AI Decision Sentinel (Equalized Heights) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left (7 cols): Attendance & Lecture Telemetry */}
-        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between h-[440px]">
+        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[440px] h-full">
           <div>
             <div className="flex items-center justify-between mb-2">
               <div>
-                <h3 className="font-bold text-base">Weekly Attendance & Lecture Telemetry</h3>
+                <h3 className="font-bold text-base">Weekly Attendance &amp; Lecture Telemetry</h3>
                 <p className="text-xs text-muted-foreground">
                   Aggregated classroom attendance telemetry against HEC benchmark
                 </p>
@@ -1036,25 +1055,25 @@ export default function AdminDashboard() {
             </div>
 
             {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-3 gap-2 my-3">
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+            <div className="grid grid-cols-3 gap-2.5 my-3">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">Average Attnd</span>
                 <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">90.2%</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">HEC Minimum</span>
-                <p className="text-sm font-extrabold text-amber-500 mt-0.5 tabular-nums">75.0%</p>
+                <p className="text-sm font-extrabold text-amber-700 dark:text-amber-400 mt-0.5 tabular-nums">75.0%</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">Target</span>
-                <p className="text-sm font-extrabold text-emerald-500 mt-0.5 tabular-nums">85.0%</p>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">85.0%</p>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 w-full min-h-0">
+          <div className="flex-1 w-full min-h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={attendanceTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={attendanceTrendData} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="attendanceGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.sapphire} stopOpacity={0.26} />
@@ -1082,9 +1101,9 @@ export default function AdminDashboard() {
             </ResponsiveContainer>
           </div>
 
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
             <span>Compiled across 864 course sections</span>
-            <span className="text-emerald-500 font-semibold flex items-center gap-1">
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Compliance Healthy
             </span>
@@ -1092,7 +1111,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Right (5 cols): AI Early Warning Sentinel */}
-        <div className="lg:col-span-5 bento-card p-5 flex flex-col h-[440px]">
+        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col min-h-[440px] h-full">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-border/60">
             <div className="flex items-center gap-2">
@@ -1106,6 +1125,7 @@ export default function AdminDashboard() {
             </div>
 
             <button
+              type="button"
               onClick={() => navigate('/admin/ai-analytics')}
               className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
             >
@@ -1115,62 +1135,50 @@ export default function AdminDashboard() {
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1 py-2 overflow-x-auto scrollbar-none border-b border-border/40">
+          <div className="flex items-center gap-1 p-1 my-2 rounded-xl bg-muted/60 border border-border overflow-x-auto scrollbar-none">
             <button
+              type="button"
               onClick={() => setAiWarningTab('all')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                aiWarningTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-              }`}
+              className={`btn-tab flex-1 ${aiWarningTab === 'all' ? 'btn-tab-active' : ''}`}
             >
               All Alerts ({probationStudents.length + attendanceRisk.length})
             </button>
             <button
+              type="button"
               onClick={() => setAiWarningTab('probation')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                aiWarningTab === 'probation'
-                  ? 'bg-amber-500 text-white shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-              }`}
+              className={`btn-tab flex-1 ${aiWarningTab === 'probation' ? 'btn-tab-active' : ''}`}
             >
               Buffer &lt; 2.75 ({probationStudents.length})
             </button>
             <button
+              type="button"
               onClick={() => setAiWarningTab('attendance')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                aiWarningTab === 'attendance'
-                  ? 'bg-rose-500 text-white shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-              }`}
+              className={`btn-tab flex-1 ${aiWarningTab === 'attendance' ? 'btn-tab-active' : ''}`}
             >
               Attnd &lt; 75% ({attendanceRisk.length})
             </button>
             <button
+              type="button"
               onClick={() => setAiWarningTab('honor')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                aiWarningTab === 'honor'
-                  ? 'bg-champagne text-champagne-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-              }`}
+              className={`btn-tab flex-1 ${aiWarningTab === 'honor' ? 'btn-tab-active' : ''}`}
             >
               Honors ({honorStudents.length})
             </button>
           </div>
 
           {/* Scrollable Compact Alerts List */}
-          <div className="flex-1 overflow-y-auto pr-1 my-2 space-y-2 scrollbar-thin">
+          <div className="flex-1 max-h-[260px] overflow-y-auto pr-1 my-1 space-y-2 dashboard-scrollbar">
             {filteredAiWarnings.length > 0 ? (
               filteredAiWarnings.map((item) => (
                 <div
                   key={item.id}
-                  className="p-2.5 rounded-xl bg-card border border-border/80 hover:border-primary/40 transition-colors flex items-start justify-between gap-2 text-xs"
+                  className="p-2.5 rounded-xl bg-muted/30 border border-border/80 hover:border-primary/40 transition-colors flex items-start justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold text-foreground truncate">{item.name}</span>
                       <span className="text-[10px] font-mono text-muted-foreground">({item.rollNumber})</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full border font-mono font-semibold ${item.badgeColor}`}>
+                      <span className={`${item.badgeClass} font-mono`}>
                         {item.badge}
                       </span>
                     </div>
@@ -1178,8 +1186,9 @@ export default function AdminDashboard() {
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => navigate(item.targetUrl)}
-                    className="p-1 rounded-lg hover:bg-muted text-primary cursor-pointer shrink-0 mt-0.5"
+                    className="btn-icon-sm text-primary"
                     title="Inspect Student Record"
                   >
                     <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1188,18 +1197,19 @@ export default function AdminDashboard() {
               ))
             ) : (
               <div className="py-12 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
-                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
                 <span>No active alerts under this filter. All parameters healthy.</span>
               </div>
             )}
           </div>
 
           {/* Footer Sentinel Overview */}
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
+          <div className="pt-2.5 mt-auto border-t border-border/60 flex items-center justify-between text-xs">
             <span className="text-[11px] text-muted-foreground font-mono">
               {gpaStats.probation.count} Total institutional warnings
             </span>
             <button
+              type="button"
               onClick={() => navigate('/admin/ai-analytics')}
               className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
             >
@@ -1211,35 +1221,35 @@ export default function AdminDashboard() {
       </div>
 
       {/* Academic Distribution & Departmental Footprint Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left (6 cols): University-Wide GPA Distribution (100% Live) */}
-        <div className="lg:col-span-6 bento-card p-5 space-y-4">
+        <div className="lg:col-span-6 bento-card p-5 sm:p-6 flex flex-col justify-between space-y-4 h-full">
           <div className="flex items-center justify-between border-b border-border/60 pb-3">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-primary" />
-              <h4 className="font-bold text-sm">Academic Standing & GPA Distribution</h4>
+              <h4 className="font-bold text-sm">Academic Standing &amp; GPA Distribution</h4>
             </div>
             <span className="text-xs text-muted-foreground font-mono">
               {gpaStats.total.toLocaleString()} Graded Students
             </span>
           </div>
 
-          {/* Tier Bars */}
-          <div className="space-y-2.5 text-xs">
+          {/* Tier Bars (Aligned to Sovereign Executive Palette) */}
+          <div className="space-y-3 text-xs flex-1">
             {/* Distinction */}
             <div>
               <div className="flex justify-between items-center mb-1">
                 <span className="font-medium text-foreground flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-purple-500" />
+                  <span className="w-2 h-2 rounded-full bg-[#C59B27]" />
                   First Class Distinction (CGPA &ge; 3.50)
                 </span>
-                <span className="font-mono text-muted-foreground">
+                <span className="font-mono text-muted-foreground tabular-nums">
                   {gpaStats.distinction.count} ({gpaStats.distinction.pct}%)
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
                 <div
-                  className="h-full bg-purple-500 rounded-full"
+                  className="h-full bg-[#C59B27] rounded-full transition-all duration-500"
                   style={{ width: `${gpaStats.distinction.pct}%` }}
                 />
               </div>
@@ -1249,16 +1259,16 @@ export default function AdminDashboard() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <span className="font-medium text-foreground flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span className="w-2 h-2 rounded-full bg-[#10A6A6]" />
                   Upper Second Class (CGPA 3.00 – 3.49)
                 </span>
-                <span className="font-mono text-muted-foreground">
+                <span className="font-mono text-muted-foreground tabular-nums">
                   {gpaStats.upper.count} ({gpaStats.upper.pct}%)
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
                 <div
-                  className="h-full bg-blue-500 rounded-full"
+                  className="h-full bg-[#10A6A6] rounded-full transition-all duration-500"
                   style={{ width: `${gpaStats.upper.pct}%` }}
                 />
               </div>
@@ -1268,16 +1278,16 @@ export default function AdminDashboard() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <span className="font-medium text-foreground flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="w-2 h-2 rounded-full bg-[#2B5B9E]" />
                   Lower Second Class (CGPA 2.50 – 2.99)
                 </span>
-                <span className="font-mono text-muted-foreground">
+                <span className="font-mono text-muted-foreground tabular-nums">
                   {gpaStats.lower.count} ({gpaStats.lower.pct}%)
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
                 <div
-                  className="h-full bg-emerald-500 rounded-full"
+                  className="h-full bg-[#2B5B9E] rounded-full transition-all duration-500"
                   style={{ width: `${gpaStats.lower.pct}%` }}
                 />
               </div>
@@ -1287,16 +1297,16 @@ export default function AdminDashboard() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <span className="font-medium text-foreground flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <span className="w-2 h-2 rounded-full bg-[#D4882A]" />
                   Pass Standing (CGPA 2.00 – 2.49)
                 </span>
-                <span className="font-mono text-muted-foreground">
+                <span className="font-mono text-muted-foreground tabular-nums">
                   {gpaStats.pass.count} ({gpaStats.pass.pct}%)
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
                 <div
-                  className="h-full bg-amber-500 rounded-full"
+                  className="h-full bg-[#D4882A] rounded-full transition-all duration-500"
                   style={{ width: `${gpaStats.pass.pct}%` }}
                 />
               </div>
@@ -1305,76 +1315,76 @@ export default function AdminDashboard() {
             {/* Probation */}
             <div>
               <div className="flex justify-between items-center mb-1">
-                <span className="font-medium text-rose-500 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                <span className="font-medium text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#C94A5A]" />
                   Academic Probation Risk (CGPA &lt; 2.00)
                 </span>
-                <span className="font-mono text-rose-500 font-bold">
+                <span className="font-mono text-rose-700 dark:text-rose-400 font-bold tabular-nums">
                   {gpaStats.probation.count} ({gpaStats.probation.pct}%)
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
                 <div
-                  className="h-full bg-rose-500 rounded-full"
+                  className="h-full bg-[#C94A5A] rounded-full transition-all duration-500"
                   style={{ width: `${gpaStats.probation.pct}%` }}
                 />
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
             <span>Minimum HEC Degree Threshold: 2.00 CGPA</span>
             <span className="text-primary font-semibold">HEC Standard Scale</span>
           </div>
         </div>
 
         {/* Right (6 cols): Departmental Footprint & Performance */}
-        <div className="lg:col-span-6 bento-card p-5 space-y-4">
+        <div className="lg:col-span-6 bento-card p-5 sm:p-6 flex flex-col justify-between space-y-4 h-full">
           <div className="flex items-center justify-between border-b border-border/60 pb-3">
             <div className="flex items-center gap-2">
               <Building2 className="w-4 h-4 text-primary" />
-              <h4 className="font-bold text-sm">Departmental Footprint & Standing</h4>
+              <h4 className="font-bold text-sm">Departmental Footprint &amp; Standing</h4>
             </div>
             <span className="text-xs text-muted-foreground font-mono">
               {departments.length} Academic Departments
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto flex-1">
             <table className="w-full text-xs text-left">
-              <thead className="border-b border-border/60 bg-muted/30 text-muted-foreground">
+              <thead className="border-b border-border/60 bg-muted/40 text-muted-foreground">
                 <tr>
-                  <th className="py-2 px-2.5">Code</th>
-                  <th className="py-2 px-2.5">Department</th>
-                  <th className="py-2 px-2.5 text-center">Faculty</th>
-                  <th className="py-2 px-2.5 text-center">Students</th>
-                  <th className="py-2 px-2.5 text-right">Avg CGPA</th>
+                  <th className="py-2.5 px-2.5">Code</th>
+                  <th className="py-2.5 px-2.5">Department</th>
+                  <th className="py-2.5 px-2.5 text-center">Faculty</th>
+                  <th className="py-2.5 px-2.5 text-center">Students</th>
+                  <th className="py-2.5 px-2.5 text-right">Avg CGPA</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {departments.length > 0 ? (
                   departments.map((dept) => (
                     <tr key={dept.departmentId} className="hover:bg-muted/30 transition-colors">
-                      <td className="py-2 px-2.5 font-mono font-bold text-primary">
+                      <td className="py-2.5 px-2.5 font-mono font-bold text-primary">
                         {dept.departmentCode}
                       </td>
-                      <td className="py-2 px-2.5 font-medium text-foreground truncate max-w-[140px]">
+                      <td className="py-2.5 px-2.5 font-medium text-foreground truncate max-w-[160px]">
                         {dept.departmentName}
                       </td>
-                      <td className="py-2 px-2.5 text-center font-mono text-muted-foreground">
+                      <td className="py-2.5 px-2.5 text-center font-mono text-muted-foreground tabular-nums">
                         {dept.facultyCount}
                       </td>
-                      <td className="py-2 px-2.5 text-center font-mono text-muted-foreground">
+                      <td className="py-2.5 px-2.5 text-center font-mono text-muted-foreground tabular-nums">
                         {dept.studentCount}
                       </td>
-                      <td className="py-2 px-2.5 text-right font-mono font-bold text-foreground">
+                      <td className="py-2.5 px-2.5 text-right font-mono font-bold text-foreground tabular-nums">
                         {dept.averageCgpa || '2.50'}
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                    <td colSpan={5} className="py-8 text-center text-muted-foreground">
                       Loading departmental intelligence...
                     </td>
                   </tr>
@@ -1382,19 +1392,25 @@ export default function AdminDashboard() {
               </tbody>
             </table>
           </div>
+
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+            <span>Institutional Registry Telemetry</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Synchronized</span>
+          </div>
         </div>
       </div>
 
       {/* Bottom Grid: Live Audit Feed & Server Cluster Telemetry */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left (6 cols): Live University Administrative Audit Stream */}
-        <div className="lg:col-span-6 bento-card p-5 flex flex-col h-[340px]">
+        <div className="lg:col-span-6 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[340px] h-full">
           <div className="flex items-center justify-between border-b border-border/60 pb-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <h4 className="font-bold text-sm">Live System Audit Stream</h4>
             </div>
             <button
+              type="button"
               onClick={() => navigate('/admin/audit-logs')}
               className="text-xs text-primary hover:underline flex items-center gap-1 cursor-pointer font-semibold"
             >
@@ -1403,7 +1419,7 @@ export default function AdminDashboard() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto pr-1 my-2 space-y-2 scrollbar-thin">
+          <div className="flex-1 max-h-[220px] overflow-y-auto pr-1 my-2 space-y-2 dashboard-scrollbar">
             {recentAudit.length > 0 ? (
               recentAudit.map((log) => (
                 <div
@@ -1433,22 +1449,22 @@ export default function AdminDashboard() {
             )}
           </div>
 
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
             <span>Immutable Append-Only Audit Trail</span>
-            <span className="font-mono text-emerald-500 font-semibold">Active</span>
+            <span className="font-mono text-emerald-700 dark:text-emerald-400 font-semibold">Active</span>
           </div>
         </div>
 
         {/* Right (6 cols): Backend Engine & Database Telemetry */}
-        <div className="lg:col-span-6 bento-card p-5 flex flex-col justify-between h-[340px]">
+        <div className="lg:col-span-6 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[340px] h-full space-y-4">
           <div>
             <div className="flex items-center justify-between border-b border-border/60 pb-3 mb-3">
               <div className="flex items-center gap-2">
                 <Server className="w-4 h-4 text-primary" />
-                <h4 className="font-bold text-sm">Cluster & Database Engine Telemetry</h4>
+                <h4 className="font-bold text-sm">Cluster &amp; Database Engine Telemetry</h4>
               </div>
               <span className="text-xs text-muted-foreground font-mono">
-                Node.js {metricsData?.system?.nodeVersion || 'v25.6.1'} • PostgreSQL 18
+                Node.js {metricsData?.system?.nodeVersion || 'v22'} • PostgreSQL 18
               </span>
             </div>
 
@@ -1476,27 +1492,28 @@ export default function AdminDashboard() {
 
               <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
                 <span className="text-[10px] text-muted-foreground uppercase font-bold">Requests</span>
-                <p className="text-sm font-bold text-emerald-500 mt-0.5 font-mono">
+                <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono">
                   {totalRequests}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-primary" />
+          <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <Database className="w-4 h-4 text-primary shrink-0" />
               <div>
                 <span className="font-semibold text-foreground">PostgreSQL Enterprise Storage</span>
-                <p className="text-[11px] text-muted-foreground">Automated Daily Snapshot Protocol Healthy</p>
+                <p className="text-[11px] text-muted-foreground">Streaming Gzip Snapshot Protocol Healthy</p>
               </div>
             </div>
             <button
+              type="button"
               onClick={handleManualBackup}
               disabled={isBackingUp}
-              className="px-2.5 py-1 rounded-lg bg-card border border-border hover:bg-muted text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+              className="btn-secondary btn-sm shrink-0"
             >
-              Trigger Snapshot
+              {isBackingUp ? 'Snapshotting...' : 'Trigger Snapshot'}
             </button>
           </div>
         </div>
@@ -1506,47 +1523,52 @@ export default function AdminDashboard() {
       {/* IN-DASHBOARD EXECUTIVE POLICY BRIEFING SIMULATOR MODAL           */}
       {/* ================================================================= */}
       {isSimulatorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
+          onClick={() => setIsSimulatorOpen(false)}
+        >
           <div
-            className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
+            className="modal-surface rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#162742] shrink-0">
+            <div className="modal-header flex items-center justify-between px-5 py-4 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-600/20">
-                  <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+                <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary border border-primary/25 flex items-center justify-center">
+                  <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                  <h3 className="font-bold text-base text-foreground">
                     Institutional Executive Decision Support Simulator
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Grounded AI policy forecasting & statutory intervention roadmap for university governance
+                  <p className="text-xs text-muted-foreground">
+                    Grounded AI policy forecasting &amp; statutory intervention roadmap for university governance
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsSimulatorOpen(false)}
                 className="btn-icon-sm"
+                aria-label="Close Decision Simulator"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-[#0a121e] dashboard-scrollbar">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-background/60 dashboard-scrollbar">
               {/* Simulation Controls */}
-              <div className="p-4 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-3.5">
+              <div className="bento-card p-4 space-y-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
                       Departmental Scope
                     </label>
                     <select
                       value={simDept}
                       onChange={(e) => setSimDept(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0a121e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
+                      className="input-pro font-medium"
                     >
                       <option value="all">Institutional University-Wide (All 5 Departments)</option>
                       {departments.map((d) => (
@@ -1558,21 +1580,21 @@ export default function AdminDashboard() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
                       Academic Term
                     </label>
                     <input
                       type="text"
                       disabled
                       value={`${sessionsData?.name || 'Fall 2026 Term'} (Week ${semesterProgress.currentWeek})`}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-mono text-xs"
+                      className="input-pro font-mono"
                     />
                   </div>
                 </div>
 
                 {/* Dimension Selector Chips */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[11px] font-semibold text-muted-foreground mb-1.5">
                     Strategic Simulation Dimension:
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1581,8 +1603,8 @@ export default function AdminDashboard() {
                       onClick={() => setSimDimension('retention')}
                       className={`p-2.5 rounded-xl text-left border text-xs font-semibold transition-all cursor-pointer ${
                         simDimension === 'retention'
-                          ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                          : 'bg-slate-100 dark:bg-[#0a121e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-500'
+                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                          : 'modal-well hover:border-primary/50'
                       }`}
                     >
                       <p className="font-bold">1. Retention</p>
@@ -1594,8 +1616,8 @@ export default function AdminDashboard() {
                       onClick={() => setSimDimension('attendance')}
                       className={`p-2.5 rounded-xl text-left border text-xs font-semibold transition-all cursor-pointer ${
                         simDimension === 'attendance'
-                          ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                          : 'bg-slate-100 dark:bg-[#0a121e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-500'
+                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                          : 'modal-well hover:border-primary/50'
                       }`}
                     >
                       <p className="font-bold">2. HEC 75% Rule</p>
@@ -1607,8 +1629,8 @@ export default function AdminDashboard() {
                       onClick={() => setSimDimension('fiscal')}
                       className={`p-2.5 rounded-xl text-left border text-xs font-semibold transition-all cursor-pointer ${
                         simDimension === 'fiscal'
-                          ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                          : 'bg-slate-100 dark:bg-[#0a121e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-500'
+                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                          : 'modal-well hover:border-primary/50'
                       }`}
                     >
                       <p className="font-bold">3. Fiscal Health</p>
@@ -1620,8 +1642,8 @@ export default function AdminDashboard() {
                       onClick={() => setSimDimension('faculty')}
                       className={`p-2.5 rounded-xl text-left border text-xs font-semibold transition-all cursor-pointer ${
                         simDimension === 'faculty'
-                          ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                          : 'bg-slate-100 dark:bg-[#0a121e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-500'
+                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                          : 'modal-well hover:border-primary/50'
                       }`}
                     >
                       <p className="font-bold">4. Faculty Load</p>
@@ -1640,7 +1662,7 @@ export default function AdminDashboard() {
                     {isSimulating ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <Zap className="w-4 h-4 text-amber-300" />
+                      <Zap className="w-4 h-4 text-champagne" />
                     )}
                     <span>{isSimulating ? 'Processing Policy Engine...' : 'Run Institutional Policy Simulation'}</span>
                   </button>
@@ -1649,22 +1671,22 @@ export default function AdminDashboard() {
 
               {/* Simulation Result Output Sheet */}
               {simReport && (
-                <div id="executive-briefing-sheet" className="p-5 rounded-2xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700/80 shadow-md space-y-4">
+                <div id="executive-briefing-sheet" className="bento-card p-5 space-y-4">
                   {/* Briefing Top Bar */}
-                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-3">
+                  <div className="flex items-center justify-between border-b border-border pb-3 gap-3">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 font-mono">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-primary font-mono">
                         Official Decision Support Executive Briefing
                       </span>
-                      <h4 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                      <h4 className="text-base font-extrabold text-foreground mt-0.5">
                         {simReport.title}
                       </h4>
                     </div>
-                    <div className="text-right">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <div className="text-right shrink-0">
+                      <span className="badge-success font-mono">
                         Confidence: {simReport.confidenceScore}
                       </span>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-[10px] text-muted-foreground mt-1">
                         Scope: {simDept === 'all' ? 'Institutional (All Departments)' : 'Departmental Focus'}
                       </p>
                     </div>
@@ -1672,39 +1694,39 @@ export default function AdminDashboard() {
 
                   {/* 1. Diagnostic */}
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-teal-600" />
+                    <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <Activity className="w-3.5 h-3.5 text-primary" />
                       1. Executive Telemetry Diagnostic
                     </p>
-                    <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-[#0a121e] p-3 rounded-xl border border-slate-200 dark:border-slate-700/70">
+                    <p className="text-xs text-muted-foreground leading-relaxed modal-well p-3 rounded-xl">
                       {simReport.diagnostic}
                     </p>
                   </div>
 
                   {/* 2. Unmitigated Forecast */}
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                    <p className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                       2. Predictive Risk &amp; Inaction Impact (6-Month Horizon)
                     </p>
-                    <p className="text-xs text-rose-700 dark:text-rose-300 leading-relaxed bg-rose-50/70 dark:bg-rose-950/30 p-3 rounded-xl border border-rose-200 dark:border-rose-900">
+                    <p className="text-xs text-rose-800 dark:text-rose-300 leading-relaxed bg-rose-500/10 p-3 rounded-xl border border-rose-500/25">
                       {simReport.unmitigatedForecast}
                     </p>
                   </div>
 
                   {/* 3. Actionable Strategic Interventions */}
                   <div className="space-y-1.5">
-                    <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <Target className="w-3.5 h-3.5 text-emerald-500" />
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Target className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       3. Actionable Strategic Roadmap (HEC &amp; Senate Compliant)
                     </p>
                     <div className="space-y-1.5">
                       {simReport.interventions.map((action, aIdx) => (
                         <div
                           key={aIdx}
-                          className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0a121e] border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200"
+                          className="flex items-start gap-2.5 p-2.5 rounded-xl modal-well text-xs text-foreground"
                         >
-                          <span className="w-5 h-5 rounded-md bg-teal-600 text-white font-bold flex items-center justify-center shrink-0 font-mono text-[10px]">
+                          <span className="w-5 h-5 rounded-md bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 font-mono text-[10px]">
                             {aIdx + 1}
                           </span>
                           <span className="leading-relaxed font-medium">{action}</span>
@@ -1714,9 +1736,9 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Authority Footnote */}
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>
-                      Execution Authority: <strong className="text-slate-800 dark:text-slate-200">{simReport.responsibleBody}</strong>
+                      Execution Authority: <strong className="text-foreground">{simReport.responsibleBody}</strong>
                     </span>
                     <button
                       type="button"
@@ -1732,14 +1754,14 @@ export default function AdminDashboard() {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1c30] shrink-0 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">
+            <div className="modal-footer flex items-center justify-between px-5 py-3.5 shrink-0 text-xs">
+              <span className="text-muted-foreground">
                 Institutional decision simulations follow university statutory governance rules.
               </span>
               <button
                 type="button"
                 onClick={() => setIsSimulatorOpen(false)}
-                className="btn-secondary"
+                className="btn-secondary btn-sm"
               >
                 Close Deck
               </button>

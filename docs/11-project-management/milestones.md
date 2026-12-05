@@ -1,37 +1,26 @@
-# Project Milestones & Recommended Build Order
+# Milestones and Build Progress
 
-This document defines the build order and milestone checkpoints for **UniSmart AI**, adhering to **Appendix B and Chapter 15 of the Master FYP Specification Document**.
-
----
-
-## Recommended First Build Order (Appendix B)
-
-1. **Create repositories and branch strategy.**
-2. **Set up React, Node.js, Express.js, and PostgreSQL, migrations, and local environment.**
-3. **Implement auth + RBAC before business modules.**
-4. **Create university structure tables and seed data.**
-5. **Build student/teacher dashboards with real API data.**
-6. **Implement attendance + notifications.**
-7. **Implement assessments/results.**
-8. **Implement complaints + real-time updates.**
-9. **Add analytics.**
-10. **Add AI Copilot behind a feature flag.**
-11. **Add teacher-reviewed question generation.**
-12. **Add classifier/prediction/timetable assistance.**
-13. **Complete security tests, deployment, documentation, and defense rehearsal.**
+All core engineering phases from requirements baseline through production hardening, real-time synchronization, and UI/UX polish have been implemented in the repository.
 
 ---
 
-## Suggested Evaluation Categories (Master Chapter 17.1)
+## 1. Completed Engineering Phases
 
-| Category | Suggested Weight |
-|---|---|
-| Requirements coverage | 15% |
-| Software architecture and code quality | 15% |
-| Functionality and correctness | 20% |
-| AI usefulness and safety | 15% |
-| Security and privacy | 10% |
-| Usability/UI | 10% |
-| Testing and evidence | 5% |
-| Documentation and presentation | 10% |
-| **Total** | **100%** |
+| Phase | Milestone Scope | Status |
+| :--- | :--- | :--- |
+| **Phase 1: Schema & Migrations** | Sequential PostgreSQL DDL architecture (`database/00_extensions.sql` through `22_background_jobs.sql`, 49 base tables live in `unismart_ai`) plus workspace `db:migrate` & `db:seed`. | Completed |
+| **Phase 2: Identity & Session Security** | JWT access + `user_sessions` refresh rotation, `two_factor_challenges` OTP 2FA, `password_reset_tokens`, session revocation, and strict 4-role RBAC (`student`, `teacher`, `dept_admin`, `super_admin`). | Completed |
+| **Phase 3: Academic Core** | Faculties, departments, programs, semesters, courses, cohorts/sections, enrollments, fee structures/payments, and departmental administration. | Completed |
+| **Phase 4: Teaching & Assessment Engine** | Lecture attendance tracking, assessment publishing, gradebook & GPA/CGPA workflows, and question bank management. | Completed |
+| **Phase 5: Timetable & Exam Orchestration** | Conflict-aware weekly scheduler (`TimetableCollisionStudio`), auto-generation, approval locking, exam scheduling, and proctoring telemetry. | Completed |
+| **Phase 6: Complaints, Comms & Governance** | Complaint submission (`location`, `evidenceUrl`, `feedback`), SLA triage, announcements, notifications, feature flags, system settings, and immutable audit logs. | Completed |
+| **Phase 7: AI Microservice & Resilience** | FastAPI RAG Copilot with SSE streaming (`/ai/chat/stream`), complaint triage, question generation, risk modeling, timetable optimization, proctoring scoring, `CircuitBreaker`, and `9`-case evaluation (`eval_report_latest.json`). | Completed |
+| **Phase 8: Real-Time & Scalable Jobs** | `O(1)` WebSocket room dispatch (`ws` first-frame JWT auth, timeout `4001`), PostgreSQL-backed `JobQueueService` (`202` async execution), streaming `.json.gz` `BackupService`, and OpenMetrics `/metrics/prometheus`. | Completed |
+| **Phase 9: Unified React 19 UI/UX** | 38 implemented React pages across 44 routes in `app-routes.jsx`, **Sovereign Oxford & Burnished Teal** Light/Dark token system, Recharts palette (`chart-theme.js`), Super/Dept Admin dashboard & Timetable Collision Studio contrast polish, and PWA manifest/shell. | Completed |
+
+---
+
+## 2. Final Handoff Focus
+
+- Run full workspace regression verification (`npm run lint`, `app-contracts.test.mjs`, `npm run build:frontend`, `npm run test:backend`, `npm run test:ai`).
+- Prepare final FYP defense presentation slides aligned with this verified documentation set.

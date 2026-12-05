@@ -346,12 +346,22 @@ export default function DashboardLayout({ portalType = 'admin' }) {
                   <span className="truncate flex-1">{item.label}</span>
                 )}
                 {isSidebarOpen && item.badge && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-accent/20 text-accent border border-accent/30 shrink-0">
+                  <span
+                    className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md border shrink-0 ${
+                      isActive
+                        ? 'bg-white/20 text-white border-white/30'
+                        : 'bg-primary/12 text-primary border-primary/25'
+                    }`}
+                  >
                     {item.badge}
                   </span>
                 )}
                 {!isSidebarOpen && item.badge && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-accent border-2 border-card" />
+                  <span
+                    className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full border-2 border-card ${
+                      isActive ? 'bg-white' : 'bg-primary'
+                    }`}
+                  />
                 )}
               </NavLink>
             );
@@ -397,7 +407,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             <button
               onClick={handleLogout}
-              className={`rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer shrink-0 ${
+              className={`rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer shrink-0 ${
                 isSidebarOpen ? 'w-1/2 p-2 gap-2 text-xs' : 'w-10 h-10 mx-auto'
               }`}
               title="Sign Out"
@@ -465,7 +475,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
             {isWsConnected ? (
               <div
-                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-500 font-mono transition-all"
+                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 font-mono transition-all"
                 title="Real-time WebSocket event bus connected"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -473,7 +483,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
               </div>
             ) : (
               <div
-                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-[11px] font-semibold text-amber-500 font-mono transition-all"
+                className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-[11px] font-semibold text-amber-700 dark:text-amber-400 font-mono transition-all"
                 title="Connecting to WebSocket event bus..."
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />

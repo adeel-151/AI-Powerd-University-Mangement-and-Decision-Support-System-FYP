@@ -1,88 +1,68 @@
 # Backend Architecture
 
 ## 1. Overview
-The **UniSmart AI** backend is built on **Node.js (v18+)** and **Express.js (v5)**. It acts as the mission-critical core of the platform, orchestrating relational database transactions, enforcing security boundaries, emitting real-time events, and acting as an authorized gateway to the AI service.
+The **UniSmart AI** backend is built on **Node.js (>=18)** and **Express.js (`^4.21.2`)**. It orchestrates relational PostgreSQL transactions, enforces JWT + RBAC + object-level authorization boundaries, delivers targeted WebSocket events via O(1) room maps, manages durable asynchronous background jobs, and proxies permission-scoped AI calls through a circuit breaker.
 
 ---
 
-## 2. Layered Architecture Pattern
-
-The backend strictly adheres to a clean layered design pattern to ensure separation of concerns:
+## 2. Layered & Modular Architecture
 
 ```
 +-------------------------------------------------------------------------------+
-|                               ROUTING LAYER                                   |
-|           src/routes/v1/*.routes.js (Resource routes, URL mounting)           |
+|                          HTTP / SSE / WEBSOCKET INGRESS                       |
+|      Helmet -> HPP -> CORS -> Rate Limit -> Idempotency -> X-Request-ID       |
 +-------------------------------------------------------------------------------+
                                        |
-                                       v
+         +-----------------------------+-----------------------------+
+         |                                                           |
+         v (REST / SSE /api/v1/*)                                    v (WS /ws)
++-----------------------------------+            +------------------------------+
+|        MIDDLEWARE & ROUTERS       |            |        WEBSOCKET HUB         |
+|  authenticate -> authorizeRole -> |            |  8s First-Frame JWT Auth ->  |
+|  scopeDepartment -> validate      |            |  O(1) User/Role/Dept/Room Maps|
++-----------------------------------+            +------------------------------+
+         |
+         v
 +-------------------------------------------------------------------------------+
-|                             MIDDLEWARE LAYER                                  |
-|     authenticate -> authorizeRole -> authorizeObjectOwnership -> validate    |
+|                        CONTROLLER & SERVICE LAYER                             |
+|   Thin Controllers -> Domain Services (withTransaction) -> JobQueueService    |
 +-------------------------------------------------------------------------------+
-                                       |
-                                       v
-+-------------------------------------------------------------------------------+
-|                            CONTROLLER LAYER                                   |
-|     Thin controllers: unwrap req, invoke service, send standardized envelope  |
-+-------------------------------------------------------------------------------+
-                                       |
-                                       v
-+-------------------------------------------------------------------------------+
-|                             SERVICE LAYER                                     |
-|    Business rules, validation logic, transaction coordination, event triggers |
-+-------------------------------------------------------------------------------+
-                                       |
-                   +-------------------+-------------------+
-                   |                                       |
-                   v                                       v
-+------------------------------------+   +--------------------------------------+
-|          REPOSITORY LAYER          |   |          INTEGRATION CLIENTS         |
-|  Direct SQL queries via pg pool,   |   |   AI Service Client, WebSocket Hub,  |
-|  parameterized statements, joins   |   |   Audit Service, Mailer Service      |
-+------------------------------------+   +--------------------------------------+
-                   |
-                   v
-+------------------------------------+
-|           POSTGRESQL 15+           |
-+------------------------------------+
+         |                                       |
+         v                                       v
++-----------------------------------+   +---------------------------------------+
+|         REPOSITORY LAYER          |   |      RESILIENT EXTERNAL CLIENTS       |
+|  Parameterized SQL via pg Pool    |   |  aiCircuitBreaker -> FastAPI (:8000)  |
+|  (Non-fatal error recovery)       |   |  Winston Logger + Prometheus /metrics |
++-----------------------------------+   +---------------------------------------+
+         |
+         v
++-----------------------------------+
+|      POSTGRESQL 18 (49 Tables)    |
++-----------------------------------+
 ```
 
 ---
 
-## 3. Layer Responsibilities & Rules
-
-### 3.1 Controllers (Thin Controllers)
-- **Role**: Extract request parameters, query strings, and body payloads; invoke corresponding service methods; return HTTP response using the unified standard response envelope (`src/utils/api-response.js`).
-- **Rule**: Controllers must **never** contain raw SQL queries or complex business logic calculations.
-
-### 3.2 Services (Business Domain Core)
-- **Role**: Execute domain use cases (e.g. check timetable conflicts, calculate GPA, determine 75% attendance threshold). Orchestrate multi-step operations using database transaction helpers (`src/database/transaction.js`).
-- **Rule**: Services are transport-agnostic; they do not manipulate Express `req` or `res` objects directly.
-
-### 3.3 Repositories (Data Access Layer)
-- **Role**: Encapsulate all direct database communication using the PostgreSQL connection pool (`src/config/database.js`).
-- **Rule**: Every query must use parameterized values (`$1, $2, ...`). SQL string concatenation is strictly banned.
+## 3. Core Services & Reliability Components
+1. **PostgreSQL Connection Pool (`src/database/pool.js`)**: Configured `pg` pool (`max: 20`, idle timeout `30s`) with graceful idle-error logging (no abrupt `process.exit(-1)` crash on transient blips) and clean `closePool()` shutdown.
+2. **Circuit Breaker (`src/utils/circuit-breaker.js`)**: `aiCircuitBreaker` transitions `CLOSED -> OPEN -> HALF_OPEN` after consecutive FastAPI failures, immediately routing requests to deterministic fallbacks during outages while exposing `state` and `totalTrips` to Prometheus and Admin metrics.
+3. **Durable Background Job Queue (`src/services/job-queue.service.js`)**: Persists asynchronous tasks (`risk_recalculation`, `database_backup`) to PostgreSQL `background_jobs` with memory fallback, returns `HTTP 202 Accepted`, tracks progress (`0-100%`), and broadcasts `job_update` WebSocket events.
+4. **Streaming Gzip Backups (`src/modules/system/backup.service.js`)**: Streams JSON row batches per table through `zlib.createGzip()` into atomic `.json.gz` files (`~95%` compression) and supports FK-ordered transactional merge/replace restores.
+5. **Prometheus Observability (`src/middleware/metrics.middleware.js` & `src/modules/system/metrics.routes.js`)**: Exposes JSON cluster metrics (`GET /api/v1/metrics`) and Prometheus/OpenMetrics text exposition (`GET /metrics/prometheus`, `GET /api/v1/metrics/prometheus`).
 
 ---
 
 ## 4. Standard API Response Envelope
-All API endpoints return JSON following a consistent contract:
+All REST JSON endpoints return a standardized structure (`src/utils/api-response.js`):
 
 ### Success Response:
 ```json
 {
   "success": true,
-  "requestId": "req_8f14a89c-7d9a-4d3b",
-  "data": {
-    "sectionId": "sec_101",
-    "courseName": "Data Structures & Algorithms",
-    "attendancePercentage": 82.5
-  },
+  "message": "Operation completed successfully",
+  "data": {},
   "meta": {
-    "page": 1,
-    "limit": 20,
-    "totalCount": 45
+    "requestId": "c1f8a92e-..."
   }
 }
 ```
@@ -91,15 +71,12 @@ All API endpoints return JSON following a consistent contract:
 ```json
 {
   "success": false,
-  "requestId": "req_8f14a89c-7d9a-4d3b",
   "error": {
     "code": "TIMETABLE_ROOM_CONFLICT",
-    "message": "Room 'Lab 301' is already booked for section 'CS-201' during slot 09:00 - 10:30 on Monday.",
-    "details": {
-      "conflictingSection": "CS-201",
-      "slot": "09:00 - 10:30",
-      "room": "Lab 301"
-    }
+    "message": "Room conflict detected for selected time slot."
+  },
+  "meta": {
+    "requestId": "c1f8a92e-..."
   }
 }
 ```

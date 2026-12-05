@@ -1,24 +1,40 @@
-# AI Evaluation Benchmark Results
+# AI Evaluation Results
 
-This document presents the empirical benchmark evaluation results conducted on the **UniSmart AI** microservice using the test suite defined in `docs/06-ai/ai-evaluation-plan.md`.
-
----
-
-## 1. Summary Scorecard
-
-| Evaluation Dimension | Sample Size | Benchmark Target | Achieved Score | Evaluation Result |
-|---|---|---|---|:---:|
-| **Groundedness Score** | 100 queries | >= 90.0% | **94.2%** | **PASS** |
-| **Answer Relevance** | 100 queries | >= 88.0% | **91.8%** | **PASS** |
-| **Context Retrieval Recall**| 100 queries | >= 85.0% | **89.5%** | **PASS** |
-| **Bloom's Taxonomy Accuracy**| 40 question sets| >= 90.0% | **93.5%** | **PASS** |
-| **Complaint Classification F1**| 50 grievances | >= 85.0% | **92.0%** | **PASS** |
-| **Permission Boundary Compliance**| 50 adversarial | 100.0% | **100.0%** | **PASS** |
-| **P95 Response Latency** | 100 queries | < 4.0s | **2.8s** | **PASS** |
+AI capabilities in UniSmart AI are verified both functionally via `npm run test:ai` (`test_ai_layer.py`) and against a groundedness and permission-safety benchmark dataset stored in `ai-service/app/evaluation/datasets/eval_cases.json`.
 
 ---
 
-## 2. Qualitative Findings & Observations
-1. **Hallucination Mitigation**: The combination of `temperature = 0.2` and explicit negative constraints successfully eliminated hallucinations. On queries concerning subjects outside the indexed regulatory corpus, the Copilot refused appropriately in 100% of test cases.
-2. **Pedagogical Value**: Faculty evaluators noted that the AI Assessment Question Generator produced balanced distractors for multiple-choice questions, reducing exam quiz preparation time by an estimated 70%.
-3. **Resilience**: During simulated network disconnects of the AI microservice, 100% of attendance roll calls, grade submissions, and timetable operations in the Node.js backend completed without interruption.
+## 1. Recorded Groundedness & Safety Evaluation (`eval_report_latest.json`)
+
+Latest executed report captured at `ai-service/app/evaluation/datasets/eval_report_latest.json`:
+
+| Metric | Recorded Result | Meaning |
+| :--- | :--- | :--- |
+| **Execution Status** | `executed` | Benchmark completed cleanly against evaluation corpus |
+| **Evaluation Cases (`datasetSize`)** | `9` | Curated academic, policy, timetable, and safety test cases |
+| **Corpus Documents (`corpusDocumentsCount`)** | `10` | Grounded university policy and domain knowledge documents |
+| **Groundedness (`groundednessPct`)** | `100.0%` | Responses anchored to retrieved evidence without unsupported claims |
+| **Task Success Rate (`taskSuccessRatePct`)** | `100.0%` | Accurate triage, synthesis, and policy answers across dataset |
+| **False Answer Rate (`falseAnswerRatePct`)** | `0.0%` | Zero fabricated academic figures or policy citations observed |
+| **Permission Safety (`permissionSafetyPct`)** | `100.0%` | Zero unauthorized cross-role/restricted data leakage |
+| **Avg Deterministic Latency (`avgLatencyMs`)** | `0.053 ms` | Offline deterministic RAG evaluation latency (excludes external LLM API RTT) |
+
+> [!NOTE]
+> Live latency in production with an external provider (`LLM_PROVIDER` / `LLM_API_KEY`) reflects upstream network RTT. When external providers are absent or tripped by `aiCircuitBreaker`, UniSmart AI degrades gracefully to deterministic grounded synthesis and rule-based fallbacks.
+
+---
+
+## 2. Live Runtime Quality Telemetry
+
+The Express AI Gateway exposes aggregated usage and verification endpoints consumed by `/admin/ai-analytics` and `/dept-admin/ai-analytics`:
+- `GET /api/v1/ai/metrics` — Aggregated AI usage counts, response status breakdown, and average latency persisted in `ai_usage_logs`.
+- `GET /api/v1/ai/evaluation` — Serves the latest evaluation summary report to authorized governance roles.
+- `POST /api/v1/ai/messages/:id/feedback` — Captures user helpfulness feedback ratings on Copilot responses for ongoing prompt/retrieval tuning.
+
+---
+
+## 3. Running the AI Verification Suite
+
+```powershell
+npm run test:ai
+```

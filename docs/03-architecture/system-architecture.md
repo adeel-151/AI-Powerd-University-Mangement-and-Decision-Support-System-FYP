@@ -1,104 +1,83 @@
 # System Architecture and Technical Design
 
-This document details the multi-tier system architecture, frontend and backend layout, design rules, real-time mechanisms, AI service boundaries, and request flows in **UniSmart AI**, strictly reflecting **Chapter 8 of the Master FYP Specification Document**.
+This document details the implemented multi-tier system architecture, frontend/backend layout, real-time WebSocket bus, resilient AI service boundaries, and request flows in **UniSmart AI**, reflecting **Chapter 8 of the Master FYP Specification Document** and the production codebase.
 
 ---
 
 ## 1. Logical Architecture (Master Chapter 8.1)
-The architecture separates presentation, business logic, data, and AI services. This allows the Node.js/Express backend to remain the authoritative policy engine while the AI layer handles natural-language or model-based tasks.
+The platform separates presentation, authoritative ERP logic, relational storage, durable background execution, and assistive AI services. The Node.js/Express backend remains the single policy engine while Python FastAPI handles RAG synthesis, risk scoring, constraint optimization, NLP triage, and proctoring evaluation.
 
 ```
-Browser / React Client
+Browser / React 19 Client (Vite 8 + Tailwind v4)
        │
-       │ HTTPS / JSON / WebSocket
+       ├── HTTPS / REST / SSE (/api/v1/*, /api/v1/ai/chat/stream)
+       └── WSS (/ws — First-Frame JWT Auth & RBAC Channels)
        ▼
-Node.js + Express.js API Gateway + Business Services
-       │      │      │      │
-       │      │      │      └─► Notification / WebSocket Hub
-       │      │      └────────► Audit / Logging
-       │      └───────────────► PostgreSQL (Authoritative Relational Store)
-       └──────────────────────► AI Orchestrator
-                                     │
-                                     ├─► LLM Provider / Model
-                                     └─► Retrieval Store / Embeddings
+Node.js + Express.js API Gateway & Services (:5000)
+       │      │      │      │      │
+       │      │      │      │      └─► Prometheus /metrics/prometheus
+       │      │      │      └────────► WebSocket Hub (O(1) User/Role/Dept/Channel Rooms)
+       │      │      └───────────────► Durable Job Queue (PostgreSQL background_jobs)
+       │      └──────────────────────► PostgreSQL 18 (Authoritative Store & Audit Trail)
+       └─► CircuitBreaker (CLOSED/OPEN/HALF_OPEN) + X-Request-ID
+               ▼
+Python FastAPI AI Microservice (:8000)
+       ├─► Role-Scoped Vector RAG Store (institutional_regulations.json / ChromaDB)
+       ├─► Copilot Sync & SSE Streamer (/copilot/chat, /copilot/chat/stream)
+       └─► Risk, Question Gen, NLP Triage, Timetable CSP, Proctoring Analyzers
 ```
 
 ---
 
 ## 2. Frontend Architecture (Master Chapter 8.2)
 
-| Layer | Recommended Responsibility |
+| Layer | Implemented Files & Responsibilities |
 |---|---|
-| **Pages** | Route-level screens such as Student Dashboard, Teacher Course, Admin Analytics. |
-| **Components** | Reusable UI elements, forms, tables, dialogs, cards, charts. |
-| **Hooks** | Data fetching, auth state, WebSocket events, local UI behavior. |
-| **API Client** | Centralized Axios/fetch wrapper, headers, error mapping, token handling. |
-| **State/Data** | TanStack Query for server state; lightweight local state for UI interactions. |
-| **Validation** | Schema validation for form inputs and API payloads. |
-| **Routing** | Role-aware protected routes and route guards. |
+| **Routes & Guards** | `src/routes/app-routes.jsx` (lazy-loaded code splitting + Suspense), `protected-route.jsx` (JWT & role guard). |
+| **Pages** | 38 implemented pages organized under `pages/auth/`, `pages/student/`, `pages/teacher/`, `pages/dept-admin/`, `pages/super-admin/`, and `pages/common/`. |
+| **Feature Studios & Modals** | `features/timetable/timetable-collision-studio.jsx`, `components/ai/AiCopilotWidget.jsx` (SSE streaming), `components/common/data-table-pro.jsx`, `confirm-dialog.jsx`, `command-palette.jsx`. |
+| **Hooks & Telemetry** | `hooks/use-websocket.js` (first-frame JWT auth, RBAC topic subscriptions, reconnect catch-up), `hooks/use-unsaved-changes.js`. |
+| **API & Design Utilities** | `lib/api.js` (Axios + silent refresh interceptor), `lib/query-keys.js` (canonical React Query keys), `lib/chart-theme.js` (Sovereign Oxford Recharts theme). |
+| **State Management** | TanStack Query v5 (`staleTime` + WS cache invalidation/optimistic sync) and Zustand v5 stores (`auth.store.js`, `theme.store.js`, `realtime.store.js`). |
 
 ---
 
 ## 3. Node.js + Express.js Backend Structure (Master Chapter 8.3)
 ```
-src/server.js
-src/config/
-src/middleware/
-src/routes/
-src/controllers/
-src/services/
-src/repositories/
-src/models/
-src/modules/auth/
-src/modules/users/
-src/modules/university/
-src/modules/academics/
-src/modules/attendance/
-src/modules/assessments/
-src/modules/exams/
-src/modules/timetable/
-src/modules/complaints/
-src/modules/notifications/
-src/modules/analytics/
-src/modules/ai/
-src/modules/audit/
+backend/src/
+├── server.js                      # HTTP server + WebSocket Hub initialization
+├── app.js                         # Security middleware, CORS, rate limits, /health, /metrics/prometheus, /api mount
+├── config/                        # Env validation, Winston structured logger
+├── database/                      # pg Pool (non-fatal recovery + closePool), transaction helper
+├── middleware/                    # authenticate, authorize-role, authorize-permission, scope-department, validate-request, idempotency, request-id, cache, metrics.middleware
+├── routes/v1/                     # Health routes & unified /api/v1 module router
+├── services/                      # audit.service.js, feature-flag.service.js, job-queue.service.js, webhook.service.js
+├── utils/                         # api-response.js, circuit-breaker.js, cache.js, optimistic-lock.js, password.js, token.js
+├── websocket/index.js             # O(1) indexed WebSocket Hub + RBAC subscription guards
+└── modules/                       # Domain modules: auth, users, profile, university, academic-sessions, students, teachers, enrollments, attendance, timetable, fees, assessments, exams, results, complaints, announcements, notifications, analytics, ai, audit, uploads, webhooks, system (backup, jobs, feature-flags, settings, metrics)
 ```
 
 ---
 
-## 4. Backend Design Rules (Master Chapter 8.4)
-- **Handlers / Controllers**: Parse requests and return responses; business rules live in services.
-- **Repositories**: Isolate database access from business logic.
-- **DTOs**: Prevent direct exposure of database structures.
-- **Validation**: Validation runs before business operations.
-- **Transactions**: Transactions are used for multi-step writes that must remain consistent.
-- **Authorization**: Every privileged endpoint has explicit authorization checks.
-- **Structured Logs**: Structured logs carry request IDs for tracing.
+## 4. Backend Design & Resilience Rules (Master Chapter 8.4)
+- **Thin Controllers & Layered Modules**: Controllers parse HTTP payloads and delegate to domain services and parameterized `pg` repositories.
+- **Validation & Transactions**: Joi validation middleware executes prior to services; multi-step mutations run inside `withTransaction()`.
+- **Request Tracing**: `request-id.js` assigns `X-Request-ID` on ingress, includes it in Winston logs and error/success envelopes, and forwards `X-Request-ID` to FastAPI (`propagate_request_id` middleware).
+- **Fault Isolation**: Every FastAPI integration (`chat`, `stream`, `questions`, `complaints`, `risk`, `timetable`, `proctoring`) executes through `aiCircuitBreaker.execute(...)` with deterministic fallbacks when the AI service trips OPEN.
+- **Durable Async Execution**: Long-running tasks (`risk_recalculation`, `database_backup`) enqueue into PostgreSQL `background_jobs` (`HTTP 202 Accepted`) via `jobQueueService` and broadcast progress (`0-100%`) over WebSockets.
 
 ---
 
-## 5. Real-Time Architecture (Master Chapter 8.5)
-Use WebSockets for notification and live-status events. The server authenticates the connection, associates it with a user/session, and publishes only events that the recipient is authorized to receive. The database remains the source of truth; WebSocket messages are delivery mechanisms, not authoritative records.
+## 5. Hardened Real-Time Architecture (Master Chapter 8.5)
+- **Zero Token URL Exposure**: Clients upgrade cleanly to `/ws` without `?token=` query strings and authenticate in the first JSON frame (`{ type: 'auth', token }`). Connections failing auth within 8 seconds are terminated with close code `4001`.
+- **O(1) Indexed Delivery Rooms**: Active sockets are indexed into `userRooms`, `roleRooms`, `deptRooms`, and `customRooms` maps, eliminating O(N) full-client scans on targeted events (`new_notification`, `new_announcement`, `proctoring_alert`, `complaint_updated`, `attendance_updated`, `timetable_updated`, `feature_flag_updated`, `settings_updated`, `job_update`).
+- **RBAC Channel Subscriptions**: `canSubscribeChannel(ws, channel)` restricts `system:metrics` & `system:jobs` to Super/Dept Admins, `proctoring` to Admins/Teachers, and standard academic topics (`notifications`, `announcements`, `timetable`, `complaints`) to authenticated members.
 
 ---
 
-## 6. AI Service Boundary (Master Chapter 8.6)
-The AI component is a separate service, implemented as a Python FastAPI application. The service accepts a narrow contract from the Node.js/Express backend, such as:
-- `generate_question`
-- `classify_complaint`
-- `answer_grounded_query`
-- `score_risk`
-
-The Node.js/Express backend remains responsible for authentication, permission checks, persistence, and final action authorization.
-
----
-
-## 7. Recommended Request Flow: AI Assistant (Master Chapter 8.7)
-1. **User submits a question** via the React client.
-2. **React sends an authenticated request** to Node.js + Express.js with the user's JWT.
-3. **Node.js + Express.js validates identity** and evaluates role permissions.
-4. **Node.js + Express.js retrieves permitted records / documents** from PostgreSQL or the local corpus.
-5. **Node.js + Express.js sends only permitted context** to the AI microservice.
-6. **AI service generates a response** under defined system safety instructions and low-temperature constraints.
-7. **Node.js + Express.js validates the response envelope** and logs interaction metadata in `audit_logs`.
-8. **React displays the response** with confidence and institutional source citations.
+## 6. AI Service Boundary & Streaming Flow (Master Chapters 8.6–8.7)
+1. Client sends an authenticated request to `POST /api/v1/ai/chat/stream` (or `/chat`) with Bearer JWT.
+2. Express validates role, object ownership, and `ai_decision_support` / `chatbot_streaming` feature flags, then retrieves only permitted student/faculty/admin records from PostgreSQL.
+3. `AiService` forwards scoped context + `X-Request-ID` to FastAPI (`POST /api/v1/copilot/chat/stream`) wrapped in `aiCircuitBreaker`.
+4. FastAPI streams `event: status`, `event: sources`, `event: delta`, and `event: done` SSE frames; if FastAPI is unreachable or the circuit is OPEN, Node.js streams a deterministic grounded fallback without dropping UX continuity.
+5. Token/latency/fallback telemetry persists in `ai_usage_logs`, and actions remain human-reviewed/advisory-only.

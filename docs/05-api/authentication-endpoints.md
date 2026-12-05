@@ -1,107 +1,26 @@
-# Authentication Endpoints
+# Authentication & Profile Security Endpoints
 
-Base path: `/api/v1/auth`
-
----
-
-## 1. POST `/api/v1/auth/login`
-Authenticates a user and establishes their session.
-
-- **Access Level**: Public (No authentication required)
-- **Rate Limit**: 10 attempts per minute per IP
-
-### Request Body:
-```json
-{
-  "email": "tariq.mehmood@unismart.edu",
-  "password": "SecurePassword123!"
-}
-```
-
-### Success Response (HTTP 200 OK):
-*Header*: `Set-Cookie: refreshToken=ey...; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=604800`
-```json
-{
-  "success": true,
-  "requestId": "req_101",
-  "data": {
-    "accessToken": "eyJhbGciOiJIUzI1NiIsIn...",
-    "expiresIn": 900,
-    "user": {
-      "id": "1",
-      "email": "tariq.mehmood@unismart.edu",
-      "firstName": "Tariq",
-      "lastName": "Mehmood",
-      "role": "teacher",
-      "departmentId": "2"
-    }
-  }
-}
-```
+Base paths: `/api/v1/auth` and `/api/v1/profile`
 
 ---
 
-## 2. POST `/api/v1/auth/refresh`
-Silently rotates and issues a new access token using the HTTP-only refresh cookie.
+## 1. Public & Session Endpoints (`/api/v1/auth`)
 
-- **Access Level**: Public (Valid `refreshToken` cookie required)
-
-### Success Response (HTTP 200 OK):
-```json
-{
-  "success": true,
-  "requestId": "req_102",
-  "data": {
-    "accessToken": "eyJhbGciOiJIUzI1NiIsIn...",
-    "expiresIn": 900
-  }
-}
-```
+- **`POST /api/v1/auth/login`**: Authenticates email/password. Returns `{ accessToken, user }` (and sets `refreshToken` HTTP-only cookie + inserts `user_sessions` record) OR returns `{ requiresTwoFactor: true, challengeToken }` when 2FA is enabled.
+- **`POST /api/v1/auth/verify-2fa`**: Verifies the 6-digit OTP challenge token against `two_factor_challenges` and completes sign-in.
+- **`POST /api/v1/auth/forgot-password`**: Issues a hashed, time-limited one-time token in `password_reset_tokens` for valid active accounts.
+- **`POST /api/v1/auth/reset-password`**: Consumes `{ token, newPassword }`, validates password complexity, updates hashed credentials, and invalidates existing sessions.
+- **`POST /api/v1/auth/refresh`** (alias **`/refresh-token`**): Rotates the HTTP-only refresh cookie cleanly against non-revoked `user_sessions` rows and returns a fresh `accessToken`.
+- **`POST /api/v1/auth/logout`**: Revokes the active session token and clears the refresh cookie.
+- **`GET /api/v1/auth/me`**: Protected route returning current authenticated user identity, roles, and active permissions.
+- **`POST /api/v1/auth/change-password`**: Protected route verifying the current password before hashing and saving a new password.
 
 ---
 
-## 3. POST `/api/v1/auth/logout`
-Terminates the user session and clears the refresh cookie.
+## 2. Profile, 2FA & Device Session Controls (`/api/v1/profile`)
 
-- **Access Level**: Authenticated User
-
-### Success Response (HTTP 200 OK):
-*Header*: `Set-Cookie: refreshToken=; Max-Age=0; Path=/api/v1/auth`
-```json
-{
-  "success": true,
-  "requestId": "req_103",
-  "data": {
-    "message": "User successfully logged out."
-  }
-}
-```
-
----
-
-## 4. GET `/api/v1/auth/me`
-Fetches the current authenticated user profile and active permissions.
-
-- **Access Level**: Authenticated User (`Bearer <JWT>`)
-
-### Success Response (HTTP 200 OK):
-```json
-{
-  "success": true,
-  "requestId": "req_104",
-  "data": {
-    "id": "1",
-    "email": "tariq.mehmood@unismart.edu",
-    "firstName": "Tariq",
-    "lastName": "Mehmood",
-    "role": "teacher",
-    "permissions": [
-      "attendance:create",
-      "attendance:read",
-      "assessments:create",
-      "questions:generate",
-      "grades:edit"
-    ]
-  }
-}
-```
+- **`GET /api/v1/profile/me`** & **`PUT /api/v1/profile/me`**: Fetch and update allowed profile fields.
+- **`POST /api/v1/profile/2fa/toggle`**: Enable or disable OTP-based two-factor sign-in for the user account.
+- **`POST /api/v1/profile/notifications/preferences`**: Persist email/in-app/sound alert preferences.
+- **`POST /api/v1/profile/sessions/revoke-others`**: Marks other active device sessions in `user_sessions` as `is_revoked = TRUE`.
+- **`POST /api/v1/profile/requests`**, **`GET /api/v1/profile/requests`**, **`PATCH /api/v1/profile/requests/:id`**: Submit and admin-review formal student/staff record change requests.

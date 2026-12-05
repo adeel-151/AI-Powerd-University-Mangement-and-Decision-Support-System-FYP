@@ -1,62 +1,58 @@
-# UI / UX Design System Specification
+# UI / UX Design System Specification (Option A: Sovereign Oxford & Burnished Teal)
 
-## 1. Design Principles
-**UniSmart AI** delivers an enterprise-grade academic user experience combining visual polish, clarity, high information density, and responsive fluidity. Built using **Tailwind CSS v4** and **shadcn/ui** (Radix UI primitives).
+## 1. Design Philosophy
+**UniSmart AI** implements an executive, high-contrast academic design system anchored in **Sovereign Oxford & Burnished Teal** (`frontend/src/styles/index.css`, Tailwind CSS v4 + Radix UI primitives + `lucide-react` + `recharts`), supporting seamless **Light Mode (Chancellor Porcelain)** and **Dark Mode (Sovereign Obsidian)**.
 
-- **Clarity Over Clutter**: Academic interfaces require fast scanning of complex tabular data (attendance, timetables, grade curves).
-- **Consistent Hierarchy**: Every page follows a unified layout: Page Header -> KPI Metrics -> Primary Action Area -> Data Table / Detail Cards.
-- **Accessible Contrast**: All text elements meet WCAG 2.1 AA standards (minimum 4.5:1 contrast against backgrounds).
+- **Solid Bento Physical Depth**: Cards (`.bento-card`, `.metric-card`, `.modal-surface`) use solid surface backgrounds paired with subtle hairline borders and crisp elevation—zero washed-out glass overlap.
+- **Role-Consistent Action Hierarchy**: Standardized uniform sizing (`min-height: 2.375rem`, `border-radius: 0.75rem`) across `.btn-primary`, `.btn-ai`, `.btn-secondary`, `.btn-success`, `.btn-gold`, `.btn-danger`, `.btn-soft-*`, `.btn-icon`, and `.btn-tab`.
+- **Accessibility First**: Light and Dark mode text tokens enforce WCAG 2.1 AA contrast (`text-emerald-700 dark:text-emerald-400`, `text-amber-700 dark:text-amber-400`, `text-rose-700 dark:text-rose-400`) alongside icons on every alert/badge.
 
 ---
 
-## 2. Color Palette & Semantic Tokens
+## 2. Canonical Color Palette & CSS Tokens (`styles/index.css`)
 
 ```css
-/* Color Tokens (Tailwind CSS v4 / HSL Variables) */
+/* Light Mode (Chancellor Porcelain) */
 :root {
-  /* Brand Primary: Deep University Sapphire */
-  --primary: 221.2 83.2% 53.3%;          /* #2563EB */
-  --primary-foreground: 210 40% 98%;
+  --background: 220 20% 97%;       /* #F6F7F9 Crisp Porcelain Ice */
+  --foreground: 213 59% 11%;       /* #0B192C Deep Oxford Ink */
+  --card: 0 0% 100%;               /* #FFFFFF Solid Card Surface */
+  --primary: 180 83% 29%;          /* #0C8787 Imperial Precision Teal */
+  --secondary: 214 32% 94%;        /* #EAF0F6 Elevated Porcelain Well */
+  --muted-foreground: 213 20% 41%; /* #54667D Steel Blue-Gray */
+  --destructive: 347 77% 41%;      /* #B81D3E Imperial Burgundy */
+  --oxford: 214 61% 22%;           /* #16345C Official Oxford Navy */
+  --champagne: 43 67% 46%;         /* #C59B27 Burnished Champagne Gold */
+  --border: 216 28% 89%;           /* #DCE2EB Crisp Hairline */
+  --radius: 0.75rem;
+}
 
-  /* Secondary: Slate Indigo */
-  --secondary: 215 27.9% 16.9%;        /* #1E293B */
-  --secondary-foreground: 210 40% 98%;
-
-  /* Backgrounds */
-  --background: 210 40% 98%;           /* #F8FAFC (Clean Off-White) */
-  --foreground: 222.2 84% 4.9%;        /* #020817 (Rich Charcoal) */
-
-  /* Surface Cards */
-  --card: 0 0% 100%;                   /* Pure White */
-  --card-foreground: 222.2 84% 4.9%;
-
-  /* Semantic Alerts */
-  --destructive: 0 84.2% 60.2%;        /* Red for <75% attendance alert & errors */
-  --warning: 38 92% 50%;               /* Amber for pending drafts & warnings */
-  --success: 142.1 76.2% 36.3%;        /* Green for present status & passing grade */
-
-  /* Borders & Dividers */
-  --border: 214.3 31.8% 91.4%;
-  --radius: 0.5rem;                    /* 8px modern rounded corner */
+/* Dark Mode (Sovereign Obsidian) */
+.dark {
+  --background: 223 47% 4.5%;      /* #060A13 Rich Sovereign Obsidian */
+  --foreground: 214 36% 96%;       /* #F1F5FA Crushed Pearl */
+  --card: 221 46% 8.5%;            /* #0C1220 Solid Midnight Bento */
+  --popover: 220 45% 11%;          /* #10192A Elevated Popover */
+  --primary: 180 82% 34%;          /* #0F9E9E Luminous Precision Teal */
+  --secondary: 220 42% 14%;        /* #152035 Elevated Slate-Navy */
+  --muted-foreground: 214 20% 63%; /* #8E9FB5 Muted Pewter */
+  --destructive: 348 72% 48%;      /* #D32245 Editorial Crimson */
+  --champagne: 43 72% 54%;         /* #DFB437 Burnished Champagne Gold */
+  --border: 220 36% 17%;           /* #1B273D Steel Hairline */
 }
 ```
 
----
-
-## 3. Typography
-- **Primary Font Family**: `Inter, system-ui, -apple-system, sans-serif`
-- **Monospace Font**: `JetBrains Mono, Menlo, monospace` (for roll numbers, course codes, timetable slots).
-- **Scale**:
-  - `Display / H1`: 2rem (32px), Font Weight 700.
-  - `H2 (Section Header)`: 1.5rem (24px), Font Weight 600.
-  - `H3 (Card Title)`: 1.125rem (18px), Font Weight 600.
-  - `Body`: 0.875rem (14px), Font Weight 400.
-  - `Caption / Badges`: 0.75rem (12px), Font Weight 500.
+### Executive Chart Palette (`frontend/src/lib/chart-theme.js`)
+- `teal`: `#10A6A6`, `sapphire`: `#2B5B9E`, `gold`: `#C59B27`, `slate`: `#64748B`, `emerald`: `#159E71`, `amber`: `#D4882A`, `crimson`: `#C94A5A`.
 
 ---
 
-## 4. UI Component Library (shadcn/ui Primitives)
-- **Buttons**: Primary, Secondary, Destructive, Outline, Ghost, Link variants.
-- **Data Tables**: Paginated, sortable columns, search filter bar, and status pills.
-- **Dialogs & Drawers**: Focus-trapped accessible modals for roll calls and question drafting.
-- **Badge Pills**: Green (`Present`), Red (`Absent`), Yellow (`Late`), Blue (`Excused`).
+## 3. Typography & Utility Classes
+- **Headings (`--font-heading`)**: `'Plus Jakarta Sans'`, tight tracking (`-0.025em`), `.text-gradient-primary` & `.text-gradient-ai`.
+- **Body (`--font-body`)**: `'Inter'` with `cv02`/`cv03`/`cv04`/`cv11` stylistic alternates.
+- **Monospace (`--font-mono`)**: `'JetBrains Mono'` for course codes, roll numbers, CGPA, and telemetry counters.
+- **Reusable Primitive Classes**:
+  - Surfaces: `.bento-card`, `.metric-card`, `.modal-surface`, `.modal-header`, `.modal-footer`, `.modal-well`, `.skeleton-shimmer`.
+  - Form Controls: `.input-pro` (unified inputs/selects/textareas with `--ring` focus shadow).
+  - Status Badges: `.badge-ai`, `.badge-success`, `.badge-warning`, `.badge-danger`, `.badge-honor`.
+  - Shared Interactive Primitives: `DataTablePro` (`data-table-pro.jsx`), `confirmAction` (`confirm-dialog.jsx`), `CommandPalette` (`Ctrl+K`), `HotkeysModal` (`?`), `Breadcrumbs`.

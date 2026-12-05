@@ -52,3 +52,35 @@ This document records the foundational architectural decisions made for **UniSma
 - **Consequences**:
   - *Positive*: Full compliance with academic integrity guidelines; faculty retain absolute authority over questions and marks.
   - *Trade-off*: Requires user interface workflows for reviewing, editing, and approving AI drafts.
+
+---
+
+## ADR-005: O(1) Indexed WebSocket Rooms & First-Frame Authentication
+- **Status**: Accepted & Implemented
+- **Context**: Query-string JWTs (`?token=...`) risk leaking credentials in HTTP access logs/proxies, and `O(N)` scans across all WebSocket connections degrade targeted push performance.
+- **Decision**: Upgrade cleanly on `/ws` with an 8-second authentication deadline (`4001`), authenticate via the first JSON frame (`{ type: 'auth', token }`), maintain `userRooms`, `roleRooms`, `deptRooms`, and `customRooms` index maps, and enforce RBAC channel guards (`canSubscribeChannel`).
+- **Consequences**: Prevents credential leakage in URLs, yields O(1) room lookup during broadcasts, and isolates `proctoring`, `system:jobs`, and `system:metrics` channels by role.
+
+---
+
+## ADR-006: Circuit Breaker Isolation & SSE Streaming for FastAPI Copilot
+- **Status**: Accepted & Implemented
+- **Context**: Synchronous blocking timeouts on LLM/FastAPI failures slow down Node workers, while buffered-only Copilot replies delay perceived responsiveness.
+- **Decision**: Wrap every FastAPI request in a `CircuitBreaker` (`CLOSED -> OPEN -> HALF_OPEN`) with deterministic fallback synthesis, forward `X-Request-ID` end-to-end, and add `/api/v1/ai/chat/stream` Server-Sent Events (`status`, `sources`, `delta`, `done`) controlled by the `chatbot_streaming` feature flag.
+- **Consequences**: Immediate fail-fast fallback during AI outages and sub-second token streaming in normal operation.
+
+---
+
+## ADR-007: Durable PostgreSQL Job Queue & Streaming Gzip Backups
+- **Status**: Accepted & Implemented
+- **Context**: Building 81 MB+ uncompressed JSON database snapshots inside V8 heap and blocking HTTP requests during multi-student risk scoring introduces memory pressure and gateway timeouts.
+- **Decision**: Add `background_jobs` (`JobQueueService` returning `HTTP 202 Accepted` + WS `job_update` progress) and upgrade `BackupService` to stream table-by-table JSON chunks through `zlib.createGzip()` into atomic `.json.gz` files (`~3.48 MB` for ~319k rows).
+- **Consequences**: ~95% backup compression ratio, bounded heap usage, and resumable UI progress monitoring in `system-page.jsx`.
+
+---
+
+## ADR-008: Sovereign Oxford & Burnished Teal Unified Design System
+- **Status**: Accepted & Implemented
+- **Context**: Generic slate/indigo Tailwind colors caused contrast issues in Light Mode and visual inconsistency across Admin dashboards and Timetable Scheduling modals.
+- **Decision**: Standardize all portals, dashboards, Recharts charts (`lib/chart-theme.js`), modals (`.modal-surface`), inputs (`.input-pro`), badges (`.badge-*`), and buttons (`.btn-*`) around Option A Sovereign Oxford Navy (`#16345C`), Precision Teal (`#0C8787` / `#0F9E9E`), and Champagne Gold (`#C59B27`).
+- **Consequences**: Uniform WCAG-compliant Light & Dark mode contrast across dashboards, timetable matrix views, and overlays.

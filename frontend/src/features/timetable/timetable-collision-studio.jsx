@@ -476,35 +476,35 @@ export default function TimetableCollisionStudio({
       {/* ================================================================= */}
       {/* 1. HEADER & ACTION CONTROLS                                       */}
       {/* ================================================================= */}
-      <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+      <div className="bento-card p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5">
+              <span className="badge-ai">
                 <Sparkles className="w-3.5 h-3.5" />
                 AI Constraint Solver Studio
               </span>
               {departmentName && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-secondary text-secondary-foreground border border-border">
                   {departmentName}
                 </span>
               )}
               {totalConflictsCount === 0 ? (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+                <span className="badge-success">
                   <ShieldCheck className="w-3.5 h-3.5" /> 100% Conflict-Free
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 flex items-center gap-1 animate-pulse">
+                <span className="badge-danger animate-pulse">
                   <ShieldAlert className="w-3.5 h-3.5" /> {totalConflictsCount} Conflicts Detected
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
-              Timetable Collision Matrix & Schedule Studio
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+              Timetable Collision Matrix &amp; <span className="text-gradient-primary">Schedule Studio</span>
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-3xl">
-              Real-time room capacity vs section strength heatmap, automated clash prevention for faculty & facilities, and 1-click AI timetable optimization.
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-3xl">
+              Real-time room capacity vs section strength heatmap, automated clash prevention for faculty &amp; facilities, and 1-click AI timetable optimization.
             </p>
           </div>
 
@@ -574,15 +574,16 @@ export default function TimetableCollisionStudio({
 
         {/* Conflict Alert Banner if any conflicts exist */}
         {totalConflictsCount > 0 && (
-          <div className="mt-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-300">
+          <div className="mt-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-300">
             <div className="flex items-center gap-2.5">
-              <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <ShieldAlert className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0" />
               <div>
                 <span className="font-bold">Active Conflicts Detected: </span>
                 <span>{totalConflictsCount} clash(es) found across room allocations, faculty overlaps, or room capacity deficits.</span>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setShowConflictsOnly(!showConflictsOnly)}
               className="btn-danger btn-sm shrink-0"
             >
@@ -596,40 +597,40 @@ export default function TimetableCollisionStudio({
       {/* 2. TELEMETRY BENTO METRICS                                        */}
       {/* ================================================================= */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm border-l-4 border-l-blue-500">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
+        <div className="bento-card p-4 border-l-4 border-l-primary">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-bold">
             <span>Total Slots</span>
-            <Calendar className="w-4 h-4 text-blue-500" />
+            <Calendar className="w-4 h-4 text-primary" />
           </div>
-          <p className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">{slots.length}</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Scheduled lecture periods</p>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">{slots.length}</p>
+          <p className="text-[11px] text-muted-foreground">Scheduled lecture periods</p>
         </div>
 
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm border-l-4 border-l-purple-500">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
+        <div className="bento-card p-4 border-l-4 border-l-[#2B5B9E]">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-bold">
             <span>Rooms Deployed</span>
-            <Building2 className="w-4 h-4 text-purple-500" />
+            <Building2 className="w-4 h-4 text-[#1e4986] dark:text-[#7ab0f7]" />
           </div>
-          <p className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">{uniqueRoomsCount} / {rooms.length}</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Halls & labs utilized</p>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">{uniqueRoomsCount} / {rooms.length}</p>
+          <p className="text-[11px] text-muted-foreground">Halls &amp; labs utilized</p>
         </div>
 
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm border-l-4 border-l-emerald-500">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
+        <div className="bento-card p-4 border-l-4 border-l-emerald-600">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-bold">
             <span>Faculty Engaged</span>
-            <Users className="w-4 h-4 text-emerald-500" />
+            <Users className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </div>
-          <p className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">{uniqueFacultyCount}</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Assigned instructors</p>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">{uniqueFacultyCount}</p>
+          <p className="text-[11px] text-muted-foreground">Assigned instructors</p>
         </div>
 
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm border-l-4 border-l-rose-500">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
+        <div className="bento-card p-4 border-l-4 border-l-[#C94A5A]">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-bold">
             <span>Active Conflicts</span>
-            <ShieldAlert className="w-4 h-4 text-rose-500" />
+            <ShieldAlert className="w-4 h-4 text-rose-700 dark:text-rose-400" />
           </div>
-          <p className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">{totalConflictsCount}</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">{totalConflictsCount}</p>
+          <p className="text-[11px] text-muted-foreground">
             {totalConflictsCount === 0 ? 'Zero collisions' : 'Requires attention'}
           </p>
         </div>
@@ -638,19 +639,19 @@ export default function TimetableCollisionStudio({
       {/* ================================================================= */}
       {/* 3. STUDIO CONTROLS & FILTER BAR                                   */}
       {/* ================================================================= */}
-      <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4">
+      <div className="bento-card p-4 space-y-4">
         {/* Top Filter Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Department Filter (Only for Super Admin) */}
           {!scopedDepartmentId && (
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Department
               </label>
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                className="input-pro font-semibold"
               >
                 <option value="">All Departments</option>
                 {departments.map((dept) => (
@@ -664,13 +665,13 @@ export default function TimetableCollisionStudio({
 
           {/* Academic Session Filter */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
               Batch / Session
             </label>
             <select
               value={selectedSession}
               onChange={(e) => setSelectedSession(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+              className="input-pro font-semibold"
             >
               <option value="">All Active Sessions</option>
               {sessions.map((ses) => (
@@ -683,15 +684,15 @@ export default function TimetableCollisionStudio({
 
           {/* Room Filter */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
               Room / Facility
             </label>
             <select
               value={selectedRoom}
               onChange={(e) => setSelectedRoom(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+              className="input-pro font-semibold"
             >
-              <option value="">All Lecture Rooms & Labs</option>
+              <option value="">All Lecture Rooms &amp; Labs</option>
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.roomNumber} ({r.building || 'Main Campus'}, Cap: {r.capacity})
@@ -702,24 +703,24 @@ export default function TimetableCollisionStudio({
 
           {/* Search Query */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
               Search Schedule
             </label>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Course, teacher, section..."
-                className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="input-pro !pl-8"
               />
             </div>
           </div>
         </div>
 
         {/* Day Selector Pills & View Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border/60">
           {/* Day of Week Selector */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             {DAYS_OF_WEEK.map((d) => {
@@ -732,13 +733,14 @@ export default function TimetableCollisionStudio({
 
               return (
                 <button
+                  type="button"
                   key={d.id}
                   onClick={() => setActiveDay(d.id)}
                   className={activeDay === d.id ? 'btn-tab-active' : 'btn-tab'}
                 >
                   <span>{d.label}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                       activeDay === d.id ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
                     }`}
                   >
@@ -783,34 +785,34 @@ export default function TimetableCollisionStudio({
       {/* 4. MAIN CONTENT AREA: VIEW MODES                                  */}
       {/* ================================================================= */}
       {isLoadingSlots ? (
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-16 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Loading university schedule collision matrix...</p>
+        <div className="bento-card p-16 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          <p className="text-sm font-semibold text-muted-foreground">Loading university schedule collision matrix...</p>
         </div>
       ) : viewMode === 'matrix' ? (
         /* =============================================================== */
         /* VIEW 1: 2D COLLISION MATRIX & CAPACITY HEATMAP                  */
         /* Rows: Rooms, Columns: Standard Time Slots for activeDay         */
         /* =============================================================== */
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="bento-card p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-                <h3 className="font-extrabold text-base tracking-tight capitalize text-slate-900 dark:text-slate-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+                <h3 className="font-extrabold text-base tracking-tight capitalize text-foreground">
                   {activeDay} Spatial Collision Matrix
                 </h3>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200 dark:border-indigo-800">
+                <span className="badge-ai font-mono">
                   {activeDaySlotsCount} slots active
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Click any open cell to schedule directly into room & time. Cards indicate room capacity utilization and highlight clashes.
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Click any open cell to schedule directly into room &amp; time. Cards indicate room capacity utilization and highlight clashes.
               </p>
             </div>
 
             {/* Legend */}
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-emerald-500" /> Optimal (&le;85%)
               </span>
@@ -824,35 +826,35 @@ export default function TimetableCollisionStudio({
           </div>
 
           {/* Matrix Grid Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full border-collapse text-left text-xs min-w-[900px]">
-              <thead className="bg-slate-100 dark:bg-[#162742] text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
+              <thead className="bg-muted/60 text-muted-foreground font-bold border-b border-border">
                 <tr>
-                  <th className="p-3 w-48 border-r border-slate-200 dark:border-slate-700">Room & Facility</th>
+                  <th className="p-3 w-48 border-r border-border">Room &amp; Facility</th>
                   {STANDARD_TIME_SLOTS.map((ts) => (
-                    <th key={ts.id} className="p-3 text-center border-r border-slate-200 dark:border-slate-700 last:border-r-0">
-                      <div>{ts.label}</div>
-                      <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">90 Min Period</div>
+                    <th key={ts.id} className="p-3 text-center border-r border-border last:border-r-0">
+                      <div className="text-foreground">{ts.label}</div>
+                      <div className="text-[10px] font-normal text-muted-foreground">90 Min Period</div>
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-border/70">
                 {rooms
                   .filter((r) => !selectedRoom || String(r.id) === String(selectedRoom))
                   .map((room) => {
                     return (
-                      <tr key={room.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
+                      <tr key={room.id} className="hover:bg-muted/20 transition-colors">
                         {/* Room Info Cell */}
-                        <td className="p-3 border-r border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#122137]">
-                          <div className="font-extrabold text-slate-900 dark:text-slate-100 text-xs flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                        <td className="p-3 border-r border-border bg-muted/30">
+                          <div className="font-extrabold text-foreground text-xs flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span>{room.roomNumber}</span>
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
                             {room.building || 'Main Campus'}
                           </div>
-                          <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                          <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-secondary text-secondary-foreground border border-border">
                             Cap: {room.capacity} seats
                           </div>
                         </td>
@@ -871,15 +873,16 @@ export default function TimetableCollisionStudio({
                           return (
                             <td
                               key={ts.id}
-                              className={`p-2 border-r border-slate-200 dark:border-slate-800 last:border-r-0 align-top transition-colors ${
-                                hasClash ? 'bg-rose-50/60 dark:bg-rose-950/30' : ''
+                              className={`p-2 border-r border-border last:border-r-0 align-top transition-colors ${
+                                hasClash ? 'bg-rose-500/10' : ''
                               }`}
                             >
                               {cellSlots.length === 0 ? (
                                 /* Empty Cell: Quick Schedule Trigger */
                                 <button
+                                  type="button"
                                   onClick={() => handleCellClick(room, ts)}
-                                  className="w-full h-24 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-all flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer group"
+                                  className="w-full h-24 rounded-xl border border-dashed border-border hover:border-primary hover:bg-primary/5 transition-all flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-primary cursor-pointer group"
                                   title={`Click to schedule into ${room.roomNumber} at ${ts.label}`}
                                 >
                                   <Plus className="w-4 h-4 opacity-40 group-hover:opacity-100 transition-opacity" />
@@ -891,7 +894,7 @@ export default function TimetableCollisionStudio({
                                 /* Occupied Slots in Cell */
                                 <div className="space-y-2">
                                   {hasClash && (
-                                    <div className="p-1 px-2 rounded-md bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs animate-pulse">
+                                    <div className="p-1 px-2 rounded-md bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center gap-1 shadow-xs animate-pulse">
                                       <ShieldAlert className="w-3 h-3" />
                                       <span>ROOM DOUBLE-BOOKED ({cellSlots.length} SECTIONS)</span>
                                     </div>
@@ -910,40 +913,48 @@ export default function TimetableCollisionStudio({
                                         onClick={() => setSelectedSlotForInspect(slot)}
                                         className={`p-2.5 rounded-xl border transition-all cursor-pointer shadow-xs ${
                                           conflict?.hasRoomClash || conflict?.hasTeacherClash || conflict?.hasSectionClash
-                                            ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800'
+                                            ? 'bg-rose-500/10 border-rose-500/40 hover:border-rose-500'
                                             : isDeficit
-                                            ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800'
-                                            : 'bg-white dark:bg-[#162742] border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:shadow-md'
+                                            ? 'bg-amber-500/10 border-amber-500/40 hover:border-amber-500'
+                                            : 'bg-secondary/60 border-border hover:border-primary hover:shadow-md'
                                         }`}
                                       >
                                         {/* Top Badges */}
                                         <div className="flex items-center justify-between gap-1 mb-1">
-                                          <span className="font-extrabold text-xs text-indigo-600 dark:text-indigo-400">
+                                          <span className="font-extrabold text-xs text-primary font-mono">
                                             {slot.courseCode}
                                           </span>
-                                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">
+                                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/12 text-primary border border-primary/20">
                                             Sec {slot.sectionName}
                                           </span>
                                         </div>
 
-                                        <p className="font-semibold text-xs text-slate-900 dark:text-slate-100 line-clamp-1">
+                                        <p className="font-semibold text-xs text-foreground line-clamp-1">
                                           {slot.courseTitle}
                                         </p>
 
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate flex items-center gap-1">
+                                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate flex items-center gap-1">
                                           <User className="w-3 h-3 shrink-0" />
                                           <span className="truncate">{slot.teacherName || 'Faculty Assigned'}</span>
                                         </p>
 
                                         {/* Capacity Gauge */}
-                                        <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                                          <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
+                                        <div className="mt-2 pt-1.5 border-t border-border/60">
+                                          <div className="flex items-center justify-between text-[10px] font-semibold text-muted-foreground mb-0.5">
                                             <span>Cap Fill ({enrolled}/{cap})</span>
-                                            <span className={isDeficit ? 'text-rose-600 dark:text-rose-400 font-bold' : ''}>
+                                            <span
+                                              className={
+                                                isDeficit
+                                                  ? 'text-rose-700 dark:text-rose-400 font-bold'
+                                                  : fillPercent > 85
+                                                  ? 'text-amber-700 dark:text-amber-400 font-bold'
+                                                  : ''
+                                              }
+                                            >
                                               {isDeficit ? `+${enrolled - cap} Deficit!` : `${fillPercent}%`}
                                             </span>
                                           </div>
-                                          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                                          <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
                                             <div
                                               className={`h-full rounded-full transition-all ${
                                                 isDeficit
@@ -959,7 +970,7 @@ export default function TimetableCollisionStudio({
 
                                         {/* Conflict Badges */}
                                         {conflict?.hasTeacherClash && (
-                                          <div className="mt-1.5 text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                          <div className="mt-1.5 text-[10px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
                                             <AlertTriangle className="w-3 h-3" /> Teacher Overlap
                                           </div>
                                         )}
@@ -982,10 +993,10 @@ export default function TimetableCollisionStudio({
         /* =============================================================== */
         /* VIEW 2: DAY SCHEDULE CARDS VIEW                                 */
         /* =============================================================== */
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-            <h3 className="font-extrabold text-base capitalize text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-500" />
+        <div className="bento-card p-5 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-border/60">
+            <h3 className="font-extrabold text-base capitalize text-foreground flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-primary" />
               <span>{activeDay} Class Schedule ({activeDaySlotsCount} sessions)</span>
             </h3>
           </div>
@@ -997,66 +1008,76 @@ export default function TimetableCollisionStudio({
                 const conflict = slotConflictMap.get(slot.id);
                 const enrolled = slot.enrolledCount || slot.sectionMaxCapacity || 35;
                 const cap = slot.roomCapacity || 40;
+                const hasConflict = conflict?.hasRoomClash || conflict?.hasTeacherClash || conflict?.hasSectionClash;
                 const isDeficit = enrolled > cap;
 
                 return (
                   <div
                     key={slot.id}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162742] hover:border-indigo-500 shadow-sm transition-all"
+                    className={`p-4 rounded-xl border shadow-xs transition-all ${
+                      hasConflict
+                        ? 'bg-rose-500/10 border-rose-500/40'
+                        : isDeficit
+                        ? 'bg-amber-500/10 border-amber-500/40'
+                        : 'bg-secondary/50 border-border hover:border-primary'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                      <span className="badge-ai font-mono">
                         <Clock className="w-3.5 h-3.5" />
                         {formatTime12(slot.startTime)} - {formatTime12(slot.endTime)}
                       </span>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-emerald-500" />
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-card text-foreground border border-border flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                         {slot.roomNumber}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/12 text-primary border border-primary/20 font-mono">
                         {slot.courseCode}
                       </span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#2B5B9E]/12 text-[#1e4986] dark:text-[#7ab0f7] border border-[#2B5B9E]/25">
                         Sec {slot.sectionName}
                       </span>
                       {slot.departmentCode && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-secondary text-secondary-foreground border border-border">
                           {slot.departmentCode}
                         </span>
                       )}
                     </div>
 
-                    <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-1">
+                    <h4 className="font-bold text-sm text-foreground line-clamp-1">
                       {slot.courseTitle}
                     </h4>
 
-                    <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
                       <span className="truncate">{slot.teacherName || 'Faculty Assigned'}</span>
-                      <span className="shrink-0 font-medium text-[11px]">
+                      <span className="shrink-0 font-mono font-medium text-[11px]">
                         Cap: {enrolled}/{cap}
                       </span>
                     </div>
 
                     {/* Conflict indicators */}
-                    {(conflict?.hasRoomClash || conflict?.hasTeacherClash || isDeficit) && (
-                      <div className="mt-2 p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5">
+                    {(hasConflict || isDeficit) && (
+                      <div className="mt-2 p-2 rounded-lg bg-rose-500/10 border border-rose-500/25 text-[11px] text-rose-800 dark:text-rose-300 space-y-0.5">
                         {conflict?.hasRoomClash && <p>• Room double-booked</p>}
                         {conflict?.hasTeacherClash && <p>• Instructor overlapping assignment</p>}
+                        {conflict?.hasSectionClash && <p>• Section scheduled twice at this period</p>}
                         {isDeficit && <p>• Overcrowded (+{enrolled - cap} seats deficit)</p>}
                       </div>
                     )}
 
                     <div className="mt-3 flex items-center justify-end gap-2">
                       <button
+                        type="button"
                         onClick={() => setSelectedSlotForInspect(slot)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                        className="btn-secondary btn-sm"
                       >
                         Inspect
                       </button>
                       <button
+                        type="button"
                         onClick={async () => {
                           if (
                             await confirmAction({
@@ -1069,7 +1090,7 @@ export default function TimetableCollisionStudio({
                             deleteSlotMutation.mutate(slot.id);
                           }
                         }}
-                        className="btn-icon-sm hover:!text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-950/40"
+                        className="btn-icon-sm hover:!text-rose-600 hover:!bg-rose-500/10 hover:!border-rose-500/30"
                         title="Delete slot"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1084,20 +1105,20 @@ export default function TimetableCollisionStudio({
         /* =============================================================== */
         /* VIEW 3: TABULAR AUDIT VIEW                                      */
         /* =============================================================== */
-        <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="bento-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 dark:bg-[#162742] text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
+              <thead className="bg-muted/60 text-muted-foreground font-bold border-b border-border">
                 <tr>
-                  <th className="p-3.5">Day & Period</th>
-                  <th className="p-3.5">Course & Section</th>
-                  <th className="p-3.5">Room & Capacity</th>
+                  <th className="p-3.5">Day &amp; Period</th>
+                  <th className="p-3.5">Course &amp; Section</th>
+                  <th className="p-3.5">Room &amp; Capacity</th>
                   <th className="p-3.5">Assigned Instructor</th>
-                  <th className="p-3.5">Integrity & Collision Status</th>
+                  <th className="p-3.5">Integrity &amp; Collision Status</th>
                   <th className="p-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-border/70">
                 {filteredSlots.map((slot) => {
                   const conflict = slotConflictMap.get(slot.id);
                   const enrolled = slot.enrolledCount || slot.sectionMaxCapacity || 35;
@@ -1106,44 +1127,48 @@ export default function TimetableCollisionStudio({
                   const isDeficit = enrolled > cap;
 
                   return (
-                    <tr key={slot.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                    <tr key={slot.id} className="hover:bg-muted/30 transition-colors">
                       <td className="p-3.5">
-                        <span className="font-extrabold capitalize text-slate-900 dark:text-slate-100">{slot.dayOfWeek}</span>
-                        <div className="font-mono text-slate-500 dark:text-slate-400 text-[11px]">
+                        <span className="font-extrabold capitalize text-foreground">{slot.dayOfWeek}</span>
+                        <div className="font-mono text-muted-foreground text-[11px]">
                           {formatTime12(slot.startTime)} - {formatTime12(slot.endTime)}
                         </div>
                       </td>
                       <td className="p-3.5">
-                        <div className="font-bold text-indigo-600 dark:text-indigo-400">{slot.courseCode}</div>
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">{slot.courseTitle}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Section {slot.sectionName}</div>
+                        <div className="font-bold text-primary font-mono">{slot.courseCode}</div>
+                        <div className="font-semibold text-foreground">{slot.courseTitle}</div>
+                        <div className="text-[11px] text-muted-foreground">Section {slot.sectionName}</div>
                       </td>
                       <td className="p-3.5">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-emerald-500" />
+                        <div className="font-bold text-foreground flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>{slot.roomNumber}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-[11px] text-muted-foreground">
                           {slot.building || 'Campus'} (Cap: {cap} seats)
                         </div>
-                        <div className={`text-[10px] font-bold ${isDeficit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                        <div
+                          className={`text-[10px] font-bold font-mono ${
+                            isDeficit ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
+                          }`}
+                        >
                           Enrolled: {enrolled} {isDeficit ? `(+${enrolled - cap} overflow)` : ''}
                         </div>
                       </td>
-                      <td className="p-3.5 font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="p-3.5 font-semibold text-foreground">
                         {slot.teacherName || 'Faculty Assigned'}
                       </td>
                       <td className="p-3.5">
                         {hasConflict ? (
-                          <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 flex items-center gap-1 w-fit">
+                          <span className="badge-danger">
                             <ShieldAlert className="w-3 h-3" /> Collision Detected
                           </span>
                         ) : isDeficit ? (
-                          <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800 flex items-center gap-1 w-fit">
+                          <span className="badge-warning">
                             <AlertTriangle className="w-3 h-3" /> Capacity Warning
                           </span>
                         ) : (
-                          <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1 w-fit">
+                          <span className="badge-success">
                             <CheckCircle2 className="w-3 h-3" /> Conflict-Free
                           </span>
                         )}
@@ -1151,12 +1176,14 @@ export default function TimetableCollisionStudio({
                       <td className="p-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
+                            type="button"
                             onClick={() => setSelectedSlotForInspect(slot)}
-                            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                            className="btn-secondary btn-sm"
                           >
                             Inspect
                           </button>
                           <button
+                            type="button"
                             onClick={async () => {
                               if (
                                 await confirmAction({
@@ -1169,7 +1196,8 @@ export default function TimetableCollisionStudio({
                                 deleteSlotMutation.mutate(slot.id);
                               }
                             }}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                            className="btn-icon-sm hover:!text-rose-600 hover:!bg-rose-500/10 hover:!border-rose-500/30"
+                            title="Delete slot"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1188,27 +1216,36 @@ export default function TimetableCollisionStudio({
       {/* 5. MODAL: MANUAL SCHEDULE WITH LIVE PREFLIGHT COLLISION CHECK    */}
       {/* ================================================================= */}
       {isScheduleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => setIsScheduleModalOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2.5 mb-1">
-              <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-                <Calendar className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setIsScheduleModalOpen(false)}
+        >
+          <div
+            className="modal-surface rounded-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-primary/12 text-primary border border-primary/25">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-foreground">
+                    Schedule Class Lecture Slot
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Live pre-flight collision checker verifies room, teacher, and section availability.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-lg text-slate-900 dark:text-slate-100">
-                  Schedule Class Lecture Slot
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Live pre-flight collision checker verifies room, teacher, and section availability before booking.
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsScheduleModalOpen(false)}
+                className="btn-icon-sm"
+                aria-label="Close Schedule Modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form
@@ -1224,17 +1261,17 @@ export default function TimetableCollisionStudio({
                 }
                 createSlotMutation.mutate(slotForm);
               }}
-              className="space-y-4 mt-5"
+              className="p-6 space-y-4"
             >
               {/* Section Select */}
               <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-bold mb-1 text-muted-foreground">
                   Course Section *
                 </label>
                 <select
                   value={slotForm.sectionId}
                   onChange={(e) => setSlotForm({ ...slotForm, sectionId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                  className="input-pro font-semibold"
                   required
                 >
                   <option value="">Select Course Section</option>
@@ -1248,13 +1285,13 @@ export default function TimetableCollisionStudio({
 
               {/* Room Select */}
               <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-bold mb-1 text-muted-foreground">
                   Lecture Hall / Lab Facility *
                 </label>
                 <select
                   value={slotForm.roomId}
                   onChange={(e) => setSlotForm({ ...slotForm, roomId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                  className="input-pro font-semibold"
                   required
                 >
                   <option value="">Select Room Facility</option>
@@ -1268,13 +1305,13 @@ export default function TimetableCollisionStudio({
 
               {/* Day of Week */}
               <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-bold mb-1 text-muted-foreground">
                   Day of Week *
                 </label>
                 <select
                   value={slotForm.dayOfWeek}
                   onChange={(e) => setSlotForm({ ...slotForm, dayOfWeek: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold capitalize"
+                  className="input-pro font-semibold capitalize"
                   required
                 >
                   {DAYS_OF_WEEK.map((d) => (
@@ -1288,26 +1325,26 @@ export default function TimetableCollisionStudio({
               {/* Times */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold mb-1 text-muted-foreground">
                     Start Time *
                   </label>
                   <input
                     type="time"
                     value={slotForm.startTime}
                     onChange={(e) => setSlotForm({ ...slotForm, startTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="input-pro font-mono"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold mb-1 text-muted-foreground">
                     End Time *
                   </label>
                   <input
                     type="time"
                     value={slotForm.endTime}
                     onChange={(e) => setSlotForm({ ...slotForm, endTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="input-pro font-mono"
                     required
                   />
                 </div>
@@ -1316,21 +1353,21 @@ export default function TimetableCollisionStudio({
               {/* Preflight Collision Status Indicator */}
               {preflightStatus && (
                 preflightStatus === 'checking' ? (
-                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
-                    <span>Verifying pre-flight room & faculty collision invariants...</span>
+                  <div className="p-3 rounded-xl modal-well text-xs text-muted-foreground flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                    <span>Verifying pre-flight room &amp; faculty collision invariants...</span>
                   </div>
                 ) : preflightStatus.hasCollision ? (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-800 dark:text-rose-300 flex items-start gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-700 dark:text-rose-400" />
                     <div>
                       <p className="font-bold">Collision Detected</p>
                       <p className="mt-0.5">{preflightStatus.message}</p>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
-                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700 dark:text-emerald-400" />
                     <div>
                       <p className="font-bold">100% Conflict-Free Slot</p>
                       <p className="mt-0.5">Room, faculty member, and section are fully available for this time.</p>
@@ -1340,7 +1377,7 @@ export default function TimetableCollisionStudio({
               )}
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="modal-footer flex items-center justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setIsScheduleModalOpen(false)}
@@ -1366,44 +1403,56 @@ export default function TimetableCollisionStudio({
       {/* 6. MODAL: "SOLVE WITH AI" (CSP GENETIC OPTIMIZATION SOLVER)      */}
       {/* ================================================================= */}
       {isAiSolverOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 relative text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => {
-                setIsAiSolverOpen(false);
-                setAiSimulationResult(null);
-              }}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2.5 mb-1">
-              <div className="p-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-indigo-500/25">
-                <Sparkles className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => {
+            setIsAiSolverOpen(false);
+            setAiSimulationResult(null);
+          }}
+        >
+          <div
+            className="modal-surface rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header px-6 py-4 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-gradient-to-tr from-[#10A6A6] to-[#16345C] text-white shadow-sm">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-foreground">
+                    AI Timetable Constraint Satisfaction Solver
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Multi-variable CSP heuristic solver: places unscheduled sections with 100% collision-free guarantee.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-lg text-slate-900 dark:text-slate-100">
-                  AI Timetable Constraint Satisfaction Solver
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Multi-variable CSP heuristic solver: places unscheduled sections across rooms & days with 100% collision-free guarantee.
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAiSolverOpen(false);
+                  setAiSimulationResult(null);
+                }}
+                className="btn-icon-sm"
+                aria-label="Close AI Solver Modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="space-y-4 mt-5">
+            <div className="p-6 space-y-4 overflow-y-auto dashboard-scrollbar">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Target Dept */}
                 <div>
-                  <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold mb-1 text-muted-foreground">
                     Target Department
                   </label>
                   <select
                     value={aiSolverForm.departmentId}
                     disabled={Boolean(scopedDepartmentId)}
                     onChange={(e) => setAiSolverForm({ ...aiSolverForm, departmentId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                    className="input-pro font-semibold"
                   >
                     <option value="">All Academic Departments</option>
                     {departments.map((d) => (
@@ -1416,13 +1465,13 @@ export default function TimetableCollisionStudio({
 
                 {/* Target Session */}
                 <div>
-                  <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold mb-1 text-muted-foreground">
                     Target Batch / Session
                   </label>
                   <select
                     value={aiSolverForm.sessionId}
                     onChange={(e) => setAiSolverForm({ ...aiSolverForm, sessionId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+                    className="input-pro font-semibold"
                   >
                     <option value="">All Active Sessions</option>
                     {sessions.map((ses) => (
@@ -1436,7 +1485,7 @@ export default function TimetableCollisionStudio({
 
               {/* Working Days */}
               <div>
-                <label className="block text-xs font-bold mb-1.5 text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-bold mb-1.5 text-muted-foreground">
                   Target Working Days
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -1454,8 +1503,8 @@ export default function TimetableCollisionStudio({
                         }}
                         className={`p-2 rounded-xl border text-xs font-bold text-center transition-all cursor-pointer ${
                           checked
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                            : 'bg-slate-50 dark:bg-[#162742] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
+                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                            : 'modal-well hover:border-primary/50'
                         }`}
                       >
                         {d.short}
@@ -1466,21 +1515,21 @@ export default function TimetableCollisionStudio({
               </div>
 
               {/* Hard Constraints Checklist */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-200 dark:border-slate-700 space-y-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="p-3.5 rounded-xl modal-well space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Enforced Solver Invariants
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-semibold text-foreground">
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>0 Room Clashes</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>0 Teacher Overlaps</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>Physical Room Capacity</span>
                   </div>
                 </div>
@@ -1488,55 +1537,55 @@ export default function TimetableCollisionStudio({
 
               {/* Simulation Result Box */}
               {aiSimulationResult && (
-                <div className="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-3">
+                <div className="bento-card p-4 bg-primary/5 border-primary/25 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-primary flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4" /> AI Solver Optimization Output
                     </span>
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                    <span className="badge-success font-mono">
                       Collision-Free Rate: {aiSimulationResult.summary?.collisionFreeRate}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="p-2.5 rounded-xl bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800">
-                      <p className="text-slate-500 dark:text-slate-400 text-[10px] font-semibold">Candidate Sections</p>
-                      <p className="font-black text-sm text-slate-900 dark:text-slate-100">{aiSimulationResult.summary?.totalCandidateSections}</p>
+                    <div className="p-2.5 rounded-xl modal-well">
+                      <p className="text-muted-foreground text-[10px] font-semibold">Candidate Sections</p>
+                      <p className="font-black text-sm text-foreground">{aiSimulationResult.summary?.totalCandidateSections}</p>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300">
                       <p className="text-[10px] font-semibold">Placed Successfully</p>
                       <p className="font-black text-sm">{aiSimulationResult.summary?.scheduledCount}</p>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800">
-                      <p className="text-slate-500 dark:text-slate-400 text-[10px] font-semibold">Skipped / Pending</p>
-                      <p className="font-black text-sm text-slate-900 dark:text-slate-100">{aiSimulationResult.summary?.skippedCount}</p>
+                    <div className="p-2.5 rounded-xl modal-well">
+                      <p className="text-muted-foreground text-[10px] font-semibold">Skipped / Pending</p>
+                      <p className="font-black text-sm text-foreground">{aiSimulationResult.summary?.skippedCount}</p>
                     </div>
                   </div>
 
                   {aiSimulationResult.scheduled?.length > 0 && (
-                    <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f1c30]">
+                    <div className="max-h-48 overflow-y-auto rounded-xl border border-border bg-card">
                       <table className="w-full text-left text-[11px]">
-                        <thead className="bg-slate-100 dark:bg-[#162742] sticky top-0 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
+                        <thead className="bg-muted/60 sticky top-0 text-muted-foreground font-bold border-b border-border">
                           <tr>
                             <th className="p-2">Section</th>
                             <th className="p-2">Room Assigned</th>
-                            <th className="p-2">Day & Period</th>
+                            <th className="p-2">Day &amp; Period</th>
                             <th className="p-2">Teacher</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                        <tbody className="divide-y divide-border/70">
                           {aiSimulationResult.scheduled.map((item, idx) => (
-                            <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                              <td className="p-2 font-bold text-slate-900 dark:text-slate-100">
+                            <tr key={idx} className="hover:bg-muted/30">
+                              <td className="p-2 font-bold text-foreground">
                                 {item.courseCode} ({item.sectionName})
                               </td>
-                              <td className="p-2 text-emerald-600 dark:text-emerald-400 font-bold font-mono">
+                              <td className="p-2 text-emerald-700 dark:text-emerald-400 font-bold font-mono">
                                 {item.roomNumber}
                               </td>
-                              <td className="p-2 capitalize text-slate-700 dark:text-slate-300">
+                              <td className="p-2 capitalize text-foreground">
                                 {item.dayOfWeek} · {formatTime12(item.startTime)}
                               </td>
-                              <td className="p-2 text-slate-600 dark:text-slate-400 truncate max-w-[120px]">
+                              <td className="p-2 text-muted-foreground truncate max-w-[120px]">
                                 {item.teacherName || 'Faculty'}
                               </td>
                             </tr>
@@ -1549,7 +1598,7 @@ export default function TimetableCollisionStudio({
               )}
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="modal-footer flex flex-wrap items-center justify-between gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -1615,55 +1664,64 @@ export default function TimetableCollisionStudio({
       {/* 7. MODAL: SLOT INSPECTOR & CONFLICT DOSSIER                       */}
       {/* ================================================================= */}
       {selectedSlotForInspect && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative text-slate-900 dark:text-slate-100">
-            <button
-              onClick={() => setSelectedSlotForInspect(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2.5 mb-3">
-              <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-                <BookOpen className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setSelectedSlotForInspect(null)}
+        >
+          <div
+            className="modal-surface rounded-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-primary/12 text-primary border border-primary/25">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary font-mono">
+                    {selectedSlotForInspect.courseCode} · Section {selectedSlotForInspect.sectionName}
+                  </span>
+                  <h3 className="font-extrabold text-base text-foreground">
+                    {selectedSlotForInspect.courseTitle}
+                  </h3>
+                </div>
               </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                  {selectedSlotForInspect.courseCode} · Section {selectedSlotForInspect.sectionName}
-                </span>
-                <h3 className="font-extrabold text-lg text-slate-900 dark:text-slate-100">
-                  {selectedSlotForInspect.courseTitle}
-                </h3>
-              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSlotForInspect(null)}
+                className="btn-icon-sm"
+                aria-label="Close Slot Inspector"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="space-y-3 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-200 dark:border-slate-700">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Day & Period</span>
-                  <span className="font-extrabold capitalize text-slate-900 dark:text-slate-100">
+            <div className="p-6 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-xl modal-well">
+                  <span className="text-[10px] font-bold text-muted-foreground block mb-0.5">Day &amp; Period</span>
+                  <span className="font-extrabold capitalize text-foreground">
                     {selectedSlotForInspect.dayOfWeek} · {formatTime12(selectedSlotForInspect.startTime)} - {formatTime12(selectedSlotForInspect.endTime)}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-200 dark:border-slate-700">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Room & Facility</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-500" />
+                <div className="p-3 rounded-xl modal-well">
+                  <span className="text-[10px] font-bold text-muted-foreground block mb-0.5">Room &amp; Facility</span>
+                  <span className="font-extrabold text-foreground flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     {selectedSlotForInspect.roomNumber} ({selectedSlotForInspect.roomCapacity || 40} seats)
                   </span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#162742] border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <div className="p-3 rounded-xl modal-well flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">Instructor</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100">{selectedSlotForInspect.teacherName || 'Faculty Assigned'}</span>
+                  <span className="text-[10px] font-bold text-muted-foreground block">Instructor</span>
+                  <span className="font-extrabold text-foreground">{selectedSlotForInspect.teacherName || 'Faculty Assigned'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">Enrolled Students</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100">
+                  <span className="text-[10px] font-bold text-muted-foreground block">Enrolled Students</span>
+                  <span className="font-extrabold text-foreground">
                     {selectedSlotForInspect.enrolledCount || selectedSlotForInspect.sectionMaxCapacity || 35} students
                   </span>
                 </div>
@@ -1674,16 +1732,16 @@ export default function TimetableCollisionStudio({
                 const c = slotConflictMap.get(selectedSlotForInspect.id);
                 if (!c || c.messages.length === 0) {
                   return (
-                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                       <span>This slot is verified 100% collision-free with optimal room capacity.</span>
                     </div>
                   );
                 }
                 return (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 space-y-1">
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                      <ShieldAlert className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
                       <span>Active Conflict Warnings:</span>
                     </div>
                     {c.messages.map((m, idx) => (
@@ -1693,7 +1751,7 @@ export default function TimetableCollisionStudio({
                 );
               })()}
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="modal-footer flex items-center justify-between pt-3">
                 <button
                   type="button"
                   onClick={async () => {

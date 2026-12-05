@@ -1,91 +1,81 @@
-# Local Developer Setup Guide
+# Local Development Setup
 
-This guide walks a developer through setting up the complete **UniSmart AI** development environment on a local workstation (Windows, macOS, or Linux).
+Follow this guide to run **UniSmart AI** locally across PostgreSQL, Express Backend (`:5000`), FastAPI AI Service (`:8000`), and React Vite Frontend (`:5173`).
 
 ---
 
 ## 1. Prerequisites
-Ensure the following runtimes and tools are installed:
-- **Node.js**: v18.0.0 or later (v20+ LTS recommended)
-- **npm**: v9.0.0 or later
-- **Python**: v3.10 or v3.11 (Note: Python 3.11 recommended for broad ML wheel compatibility)
-- **PostgreSQL**: v15.0 or later (or Docker Desktop)
-- **Git**: v2.30+
+
+- **Node.js**: v20+ with npm workspaces enabled
+- **PostgreSQL**: v16+ / v18 with `unismart_ai` database created
+- **Python**: v3.11+ with FastAPI dependencies installed (`ai-service/requirements.txt`)
 
 ---
 
-## 2. Installation Steps
+## 2. Database Schema & Seed Setup
 
-### Step 1: Clone Repository
-```bash
-git clone https://github.com/your-username/unismart-ai.git
-cd unismart-ai
+From the workspace root, run the sequential PostgreSQL migration (`00`–`22`) and demo seed scripts:
+
+```powershell
+# Apply sequential DDL migrations to DATABASE_URL
+npm run db:migrate --workspace=backend
+
+# Populate institutional demo hierarchy, users, courses, fees, and telemetry
+npm run db:seed --workspace=backend
 ```
 
-### Step 2: Install Node.js Dependencies (Frontend & Backend)
-The root repository utilizes npm workspaces:
-```bash
-# Installs packages for both frontend and backend in one step
-npm install
-```
-
-### Step 3: Set Up Database (PostgreSQL)
-1. Ensure PostgreSQL is running (default port `5432` or local development port `5433`).
-2. Create the project database:
-```bash
-createdb -U postgres -h localhost -p 5433 unismart_ai
-```
-3. Run the schema migrations and demo seeds:
-```bash
-psql -U postgres -h localhost -p 5433 -d unismart_ai -f database/schema/00_extensions.sql
-# Apply remaining schema scripts in sequence (see docs/04-database/migration-guide.md)
-```
-
-### Step 4: Set Up Python AI Microservice
-```bash
-cd ai-service
-# Create and activate virtual environment
-python -m venv .venv
-
-# On Windows (PowerShell):
-.\.venv\Scripts\Activate.ps1
-# On Linux/macOS:
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-cd ..
-```
-
-### Step 5: Configure Environment Variables
-Copy all `.env.example` templates to `.env`:
-```bash
-# Backend
-cp backend/.env.example backend/.env
-
-# AI Service
-cp ai-service/.env.example ai-service/.env
-
-# Frontend
-cp frontend/.env.example frontend/.env
-```
-Update `DATABASE_URL` in `backend/.env` with your local PostgreSQL credentials:
-`DATABASE_URL=postgresql://postgres:postgres@localhost:5433/unismart_ai`
+*(Alternatively, individual scripts `database/00_extensions.sql` through `database/22_background_jobs.sql` can be applied sequentially via `psql`; see [migration-guide.md](file:///d:/AI-Powerd-University-Management-and-Decision-Support-System-FYP/docs/04-database/migration-guide.md).)*
 
 ---
 
-## 3. Running the Development Servers
+## 3. Environment Configuration
 
-You can launch all services concurrently from the root directory:
+Ensure required variables are set in `backend/.env` and `ai-service/.env` per [environment-variables.md](file:///d:/AI-Powerd-University-Management-and-Decision-Support-System-FYP/docs/10-deployment-operations/environment-variables.md):
+- `DATABASE_URL`
+- `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET`
+- `AI_SERVICE_URL` & `AI_SERVICE_SECRET` (shared secret between Express and FastAPI)
 
-```bash
-# Run Frontend (Vite) and Backend (Express) concurrently
-npm run dev
+---
 
-# In a second terminal, launch the Python FastAPI AI service:
+## 4. Starting Services
+
+### Combined Workspace Startup (Recommended)
+
+```powershell
+# Starts Express backend (:5000), FastAPI AI service (:8000), and Vite frontend (:5173)
+npm run dev:all
+```
+
+### Individual Service Startup
+
+```powershell
+# Express backend + WebSocket server (:5000)
+npm run dev --workspace=backend
+
+# FastAPI AI service (:8000)
 npm run dev:ai
+
+# Vite React frontend (:5173)
+npm run dev --workspace=frontend
 ```
 
-- **Frontend Client**: Accessible at `http://localhost:5173`
-- **Backend API**: Accessible at `http://localhost:5000/api/v1`
-- **AI Microservice**: Accessible at `http://localhost:8000/docs` (Swagger UI)
+---
+
+## 5. Verification Commands
+
+```powershell
+# Lint frontend codebase (oxlint)
+npm run lint
+
+# Verify React portal route contracts
+node frontend/src/tests/routes/app-contracts.test.mjs
+
+# Build frontend production bundle
+npm run build:frontend
+
+# Run backend Jest unit, API, integration, and security suites
+npm run test:backend
+
+# Run Python AI service & RAG evaluation suite
+npm run test:ai
+```

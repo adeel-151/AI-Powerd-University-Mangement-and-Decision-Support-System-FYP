@@ -13,22 +13,23 @@ Unlike document stores or unstructured databases, an enterprise university manag
 
 ## 2. Core Entities Catalog
 
-The schema encompasses 32 relational tables organized into cohesive functional domains:
+The implemented PostgreSQL schema spans sequential DDL scripts `00_extensions.sql` through `22_background_jobs.sql` (**49 live base tables** in the seeded `unismart_ai` instance) organized into cohesive functional domains:
 
-| Domain | Entities | Primary Rationale |
+| Domain | Core & Extended Entities | Primary Rationale |
 |---|---|---|
-| **Identity & RBAC** | `users`, `roles`, `permissions`, `user_roles`, `role_permissions` | Decentralized authentication, granular role privileges, and session identity. |
-| **Academic Hierarchy** | `faculties`, `departments`, `programs`, `academic_sessions` | Multi-tier university organizational breakdown. |
-| **Institutional Profiles** | `students`, `teachers` | 1:1 specialization profiles linked directly to core user accounts. |
-| **Physical Facilities** | `rooms` | Inventory of campus lecture halls, computer laboratories, and classrooms. |
-| **Course Catalog** | `courses`, `course_prerequisites`, `sections` | Course offerings, syllabus management, prerequisite DAG, and semester section instances. |
-| **Enrollment & Attendance** | `enrollments`, `attendance_sessions`, `attendance_records` | Student course registrations, lecture roll calls, and attendance status tracking. |
-| **Assessments & Exams** | `assignments`, `submissions`, `questions`, `exams`, `results` | Coursework submissions, question bank with Bloom's taxonomy tags, exam schedules, and grades. |
-| **Timetabling** | `timetable_slots` | Weekly lecture allocations with hard collision prevention. |
-| **Service Desk & Grievance** | `complaints`, `complaint_status_history` | Student grievances, AI-assisted routing, and resolution audit tracking. |
-| **Communication** | `announcements`, `notifications` | Targeted institutional broadcasts and WebSocket-backed user alerts. |
-| **AI Copilot & Analytics** | `ai_conversations`, `ai_messages`, `ai_risk_assessments` | Chat history, RAG source citations, and student early-warning risk scoring. |
-| **Governance & Security** | `audit_logs` | Immutable audit trail capturing security events and data modifications. |
+| **Identity, Sessions & RBAC** | `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, `user_sessions`, `password_reset_tokens`, `two_factor_challenges` | JWT auth, 35+ granular permissions, tracked device sessions, 2FA OTP challenges, and time-limited password resets. |
+| **Academic Hierarchy** | `faculties`, `departments`, `programs`, `academic_sessions` | Multi-tier university organizational breakdown and active term tracking. |
+| **Institutional Profiles** | `students`, `teachers` | Specialization profiles linked to core user accounts. |
+| **Physical Facilities** | `rooms` | Inventory of campus lecture halls, computer laboratories, and classrooms with capacities. |
+| **Course Catalog** | `courses`, `course_prerequisites`, `sections` | Semester-scoped offerings, prerequisite DAG, and instructor allocations. |
+| **Enrollment & Attendance** | `enrollments`, `attendance_sessions`, `attendance_records` | Student registrations, lecture roll calls, and cumulative attendance calculations. |
+| **Assessments, Exams & Proctoring** | `assignments`, `submissions`, `questions`, `exams`, `results`, exam proctoring telemetry logs | Coursework submissions, Bloom's taxonomy question bank (`draft`/`approved`), datesheets, grades, and live proctoring telemetry. |
+| **Fees & Payments** | `fee_invoices`, `fee_payments` (plus ledger tables from `16_fees_payments.sql`) | Tuition challans, billing summaries, and payment tracking. |
+| **Timetabling** | `timetable_slots` | Weekly lecture allocations with room/teacher clash detection and `approval_status` (`draft`/`approved`) publish gating. |
+| **Service Desk & Grievance** | `complaints`, `complaint_status_history` | Student grievances with `location`, `evidence_url`, AI routing, manual staff override, and post-resolution `feedback_rating`. |
+| **Communication** | `announcements`, `notifications` | Targeted institutional broadcasts and WebSocket-backed alerts. |
+| **AI Copilot, Usage & Governance** | `ai_conversations`, `ai_messages`, `ai_risk_assessments`, `ai_usage_logs` | Conversation memory, RAG source citations, 👍/👎 message feedback, token/latency/fallback observability, and early-warning risk scoring. |
+| **Governance, Config & Jobs** | `audit_logs`, `system_settings`, `background_jobs` | Immutable audit trail, DB-persisted institutional thresholds & feature flags, and durable asynchronous job queue state. |
 
 ---
 

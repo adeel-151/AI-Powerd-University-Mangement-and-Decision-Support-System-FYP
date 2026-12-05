@@ -79,11 +79,13 @@ sequenceDiagram
 - Multi-step operations invoke `withTransaction(async (client) => { ... })` from `src/database/transaction.js`.
 - If any database constraint fails (e.g., foreign key violation, unique constraint conflict), the transaction automatically performs a `ROLLBACK` and throws an `AppError`.
 
-### Stage 6: Event Dispatch & Audit Logging
+### Stage 6: Event Dispatch, Async Jobs & Audit Logging
 - Post-commit side effects execute:
   - Persistent notifications saved to `notifications` table.
-  - Real-time notification dispatched over `websocket/index.js` to active user connections.
-  - Critical actions recorded in `audit_logs` table.
+  - Real-time targeted events dispatched over O(1) indexed rooms in `websocket/index.js` (`sendToUser`, `sendToDepartment`, `sendToRole`, `sendToRoom`).
+  - Asynchronous operations (`?async=true` on risk recalculation or `.json.gz` backup) persist a row in `background_jobs` (`HTTP 202`), run in the background, and push live `job_update` progress frames.
+  - Critical mutations recorded immutably in `audit_logs`.
 
-### Stage 7: Standardized Egress
-- Controller wraps output in `ApiResponse.success(res, data, meta)` or error middleware catches thrown error and invokes `ApiResponse.error(res, error)`.
+### Stage 7: AI Circuit Breaker, Request Correlation & Egress
+- AI requests propagate `X-Request-ID` to FastAPI (`propagate_request_id` middleware), execute inside `aiCircuitBreaker.execute(...)` with deterministic fallbacks if the AI microservice trips OPEN, and support Server-Sent Events (`text/event-stream`) for progressive Copilot replies.
+- REST controllers wrap output in `ApiResponse.success(res, data, message, meta)` or pass exceptions to `error-handler.js`.

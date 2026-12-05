@@ -916,21 +916,36 @@ unismart-ai/
 ---
 
 ## Appendix C - Project Acceptance Checklist
-- [ ] Requirements baseline approved
-- [ ] ERD approved
-- [ ] API contract documented
-- [ ] RBAC tested
-- [ ] Core student workflow complete
-- [ ] Core teacher workflow complete
-- [ ] Admin workflow complete
-- [ ] Attendance calculation tested
-- [ ] Assessment/result flow tested
-- [ ] Complaint workflow tested
-- [ ] WebSocket notifications tested
-- [ ] AI grounding evaluated
-- [ ] AI authorization tested
-- [ ] Audit logging tested
-- [ ] Deployment reproducible
-- [ ] Backup/restore procedure documented
-- [ ] Final demo dataset prepared
-- [ ] Final report and slides aligned with implementation
+- [x] Requirements baseline approved
+- [x] ERD approved
+- [x] API contract documented
+- [x] RBAC tested
+- [x] Core student workflow complete
+- [x] Core teacher workflow complete
+- [x] Admin workflow complete
+- [x] Attendance calculation tested
+- [x] Assessment/result flow tested
+- [x] Complaint workflow tested
+- [x] WebSocket notifications tested
+- [x] AI grounding evaluated
+- [x] AI authorization tested
+- [x] Audit logging tested
+- [ ] Deployment reproducible *(local scripts & Prometheus/Docker docs ready; container build check deferred outside local workspace)*
+- [x] Backup/restore procedure documented
+- [x] Final demo dataset prepared
+- [ ] Final report and slides aligned with implementation *(master & sub-documents updated to current codebase; defense slide deck finalized separately)*
+
+## Appendix D - Implemented Production & Verification Addendum
+
+This addendum records the production enhancements implemented across the UniSmart AI repository beyond the initial baseline design:
+
+1. **Database & Migration Completeness (`database/00_extensions.sql` – `22_background_jobs.sql`)**:
+   - Expanded through `16_fees.sql`, `17_proctoring_and_sessions.sql`, `18_security_and_settings.sql`, `19_ai_telemetry.sql`, `20_student_profile_requests.sql`, `21_schema_gap_remediation.sql`, and `22_background_jobs.sql` (49 live PostgreSQL tables in `unismart_ai`).
+2. **Real-Time Architecture & Security Hardening**:
+   - WebSocket hub upgraded to `O(1)` room-indexed dispatch (`user:*`, `role:*`, `dept:*`, `section:*`, `all`) with **first-frame JWT authentication** (`4001` timeout rejection, removing `?token=` query leaks).
+3. **Resilience, Asynchronous Jobs & Streaming Backups**:
+   - Added `aiCircuitBreaker` (`CLOSED` / `OPEN` / `HALF_OPEN`), PostgreSQL-backed `JobQueueService` (`background_jobs`, `202 Accepted` async AI risk recalculation, `job_completed` / `job_failed` live events), streaming `.json.gz` `BackupService` (`merge` / `replace` FK-ordered restore), and OpenMetrics exposition (`GET /metrics/prometheus`).
+4. **AI Streaming & Evaluation Harness**:
+   - Added SSE Copilot streaming (`POST /api/v1/ai/chat/stream`), proctoring telemetry (`POST /api/v1/ai/exams/proctoring-score`), Copilot message feedback (`POST /api/v1/ai/messages/:id/feedback`), `X-Request-ID` propagation, and `eval_report_latest.json` (`9` cases, `10` corpus docs, `100.0%` groundedness, `100.0%` permission safety, `0.053 ms` deterministic offline eval avg latency).
+5. **Frontend Architecture & Sovereign Oxford Design System**:
+   - Completed 38 React 19 page components mapped across 44 role-scoped routes (`frontend/src/routes/app-routes.jsx`), unified **Sovereign Oxford & Burnished Teal** Light/Dark CSS variables (`frontend/src/styles/index.css`), accessible Recharts theme tokens (`chart-theme.js`), Super Admin / Dept Admin dashboard redesign, and Timetable Collision Studio (`frontend/src/features/timetable/timetable-collision-studio.jsx`) contrast alignment.

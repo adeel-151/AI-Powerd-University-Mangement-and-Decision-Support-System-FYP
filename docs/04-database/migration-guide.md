@@ -1,79 +1,51 @@
 # Database Migration Guide
 
-This document describes the database migration workflow, file conventions, execution order, and rollback policies for **UniSmart AI**.
+This document describes the database schema ordering, migration execution, and demo seeding workflow for **UniSmart AI**.
 
 ---
 
 ## 1. Migration Philosophy & Rules
-1. **Source of Truth**: Version-controlled SQL scripts inside `database/migrations/` and `database/schema/` are the authoritative definition of the database structure.
-2. **Deterministic Versioning**: Migrations are prefixed with a four-digit sequential integer (`0001_create_users.sql`, `0002_create_roles_permissions.sql`).
-3. **Idempotence & Safety**: Every migration script must be safe to execute inside an explicit database transaction block (`BEGIN; ... COMMIT;`). If an error occurs, the entire migration rolls back cleanly.
-4. **Zero Production Mutation**: Direct manual schema alteration via pgAdmin in production environments is strictly prohibited; all changes must pass through a versioned migration script.
+1. **Source of Truth**: Sequential SQL scripts inside `database/schema/` and forward incremental scripts in `database/migrations/` define all relational tables, triggers, constraints, and indexes.
+2. **Idempotence & Safety**: DDL scripts use `IF NOT EXISTS` and transactional guards (`BEGIN; ... COMMIT;`) where applicable.
 
 ---
 
-## 2. Standard Schema Execution Order
+## 2. Sequential Schema Execution Order (`database/schema/`)
 
-For fresh installations, the schema files located in `database/schema/` must be applied in the following sequence:
-
+Apply the schema scripts sequentially for fresh environments:
 ```bash
-# 1. Extensions (UUID, pg_trgm, pgcrypto)
 psql -d unismart_ai -f database/schema/00_extensions.sql
-
-# 2. Identity, Roles & Permissions
 psql -d unismart_ai -f database/schema/01_users_roles_permissions.sql
-
-# 3. Faculties & Departments
 psql -d unismart_ai -f database/schema/02_faculties_departments.sql
-
-# 4. Programs & Academic Sessions
 psql -d unismart_ai -f database/schema/03_programs_academic_sessions.sql
-
-# 5. Students & Teachers
 psql -d unismart_ai -f database/schema/04_students_teachers.sql
-
-# 6. Courses, Sections & Rooms
 psql -d unismart_ai -f database/schema/05_courses_sections_rooms.sql
-
-# 7. Student Enrollments
 psql -d unismart_ai -f database/schema/06_enrollments.sql
-
-# 8. Attendance Sessions & Records
 psql -d unismart_ai -f database/schema/07_attendance.sql
-
-# 9. Assignments & Submissions
 psql -d unismart_ai -f database/schema/08_assignments_submissions.sql
-
-# 10. Question Bank, Exams & Results
 psql -d unismart_ai -f database/schema/09_questions_exams_results.sql
-
-# 11. Timetable Slots
 psql -d unismart_ai -f database/schema/10_timetable.sql
-
-# 12. Complaints & Status History
 psql -d unismart_ai -f database/schema/11_complaints_status_history.sql
-
-# 13. Announcements & Notifications
 psql -d unismart_ai -f database/schema/12_announcements_notifications.sql
-
-# 14. AI Conversations & Messages
 psql -d unismart_ai -f database/schema/13_ai_conversations_messages.sql
-
-# 15. Audit Logs
 psql -d unismart_ai -f database/schema/14_audit_logs.sql
-
-# 16. Performance Indexes & Constraints
 psql -d unismart_ai -f database/schema/15_indexes_constraints.sql
+psql -d unismart_ai -f database/schema/16_fees_payments.sql
+psql -d unismart_ai -f database/schema/17_assessments_grading.sql
+psql -d unismart_ai -f database/schema/18_anti_cheat_proctoring.sql
+psql -d unismart_ai -f database/schema/19_courses_semester_and_type.sql
+psql -d unismart_ai -f database/schema/20_sections_semester.sql
+psql -d unismart_ai -f database/schema/21_document_gap_remediation.sql
+psql -d unismart_ai -f database/schema/22_background_jobs.sql
+```
+
+Or run the Node helper scripts in `backend/`:
+```bash
+npm run db:migrate --workspace=backend
+npm run db:seed --workspace=backend
 ```
 
 ---
 
-## 3. Seed Data Application
-After schema installation, populate initial baseline roles and synthetic test records using `database/seeds/`:
-```bash
-psql -d unismart_ai -f database/seeds/001_roles_permissions.sql
-psql -d unismart_ai -f database/seeds/002_demo_faculties_departments.sql
-psql -d unismart_ai -f database/seeds/003_demo_courses_sections.sql
-psql -d unismart_ai -f database/seeds/004_demo_users.sql
-psql -d unismart_ai -f database/seeds/005_demo_academic_data.sql
-```
+## 3. Seed Data Fixtures (`database/seeds/`)
+Seed fixtures populate baseline RBAC roles & permissions, faculties, departments, degree programs, courses, rooms, 1-click demo accounts (`admin@unismart.edu`, `cs.admin@unismart.edu`, `dr.tariq@unismart.edu`, `adeel.student@unismart.edu`), and sample attendance/transcript/complaint records.

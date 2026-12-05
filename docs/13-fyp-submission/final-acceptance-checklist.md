@@ -5,24 +5,24 @@ Use this checklist prior to final submission and viva defense to ensure complete
 ---
 
 ### Project Readiness Verification
-- [ ] Requirements baseline approved
-- [ ] ERD approved
-- [ ] API contract documented
-- [ ] RBAC tested
-- [ ] Core student workflow complete
-- [ ] Core teacher workflow complete
-- [ ] Admin workflow complete
-- [ ] Attendance calculation tested
-- [ ] Assessment/result flow tested
-- [ ] Complaint workflow tested
-- [ ] WebSocket notifications tested
-- [ ] AI grounding evaluated
-- [ ] AI authorization tested
-- [ ] Audit logging tested
-- [ ] Deployment reproducible
-- [ ] Backup/restore procedure documented
-- [ ] Final demo dataset prepared
-- [ ] Final report and slides aligned with implementation
+- [x] Requirements baseline approved
+- [x] ERD approved
+- [x] API contract documented
+- [x] RBAC tested
+- [x] Core student workflow complete
+- [x] Core teacher workflow complete
+- [x] Admin workflow complete
+- [x] Attendance calculation tested
+- [x] Assessment/result flow tested
+- [x] Complaint workflow tested
+- [x] WebSocket notifications tested
+- [x] AI grounding evaluated
+- [x] AI authorization tested
+- [x] Audit logging tested
+- [ ] Deployment reproducible *(Docker Compose setup documented; container runtime test deferred outside local npm/Python verification)*
+- [x] Backup/restore procedure documented
+- [x] Final demo dataset prepared
+- [ ] Final report and slides aligned with implementation *(Project documentation updated; final presentation slide deck to be finalized for defense)*
 
 ---
 

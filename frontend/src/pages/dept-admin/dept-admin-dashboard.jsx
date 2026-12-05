@@ -314,10 +314,10 @@ export default function DeptAdminDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
+            <span className="badge-ai">
               Department Admin Executive Cockpit
             </span>
-            <span className="text-xs text-foreground font-semibold flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               PostgreSQL Live Connection ({deptCode})
             </span>
@@ -364,59 +364,66 @@ export default function DeptAdminDashboard() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/sections')}
             className="btn-secondary"
           >
-            <Layers className="w-3.5 h-3.5 text-amber-500" />
+            <Layers className="w-3.5 h-3.5 text-[#8a6814] dark:text-champagne" />
             <span>+ Assign Sections</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/courses')}
             className="btn-secondary"
           >
-            <BookOpen className="w-3.5 h-3.5 text-purple-500" />
+            <BookOpen className="w-3.5 h-3.5 text-primary" />
             <span>Curriculum Catalog</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/faculty')}
             className="btn-secondary"
           >
-            <Users className="w-3.5 h-3.5 text-blue-500" />
+            <Users className="w-3.5 h-3.5 text-[#1e4986] dark:text-[#7ab0f7]" />
             <span>Faculty Roster</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/students')}
             className="btn-secondary"
           >
-            <GraduationCap className="w-3.5 h-3.5 text-emerald-500" />
+            <GraduationCap className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             <span>Student Roster</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/timetable')}
             className="btn-secondary"
           >
-            <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+            <Calendar className="w-3.5 h-3.5 text-primary" />
             <span>Weekly Timetable</span>
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/complaints')}
             className={openGrievances > 0 ? 'btn-soft-danger' : 'btn-secondary'}
           >
-            <HelpCircle className="w-3.5 h-3.5 text-rose-500" />
+            <HelpCircle className="w-3.5 h-3.5" />
             <span>Student Grievance Desk</span>
             {openGrievances > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold">
+              <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-mono text-[10px] font-bold">
                 {openGrievances} Open
               </span>
             )}
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/ai-analytics')}
             className="btn-soft-primary"
           >
@@ -434,18 +441,18 @@ export default function DeptAdminDashboard() {
           className="bento-card p-5 space-y-3 cursor-pointer hover:scale-[1.01] transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Enrolled Students
             </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
               <Users className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black tracking-tight text-foreground">
+            <div className="text-2xl font-black tracking-tight text-foreground tabular-nums">
               {activeStudents.toLocaleString()} Active
             </div>
-            <div className="flex items-center gap-1 text-xs text-emerald-600 font-bold mt-1">
+            <div className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 font-bold mt-1">
               <TrendingUp className="w-3.5 h-3.5" />
               <span>{activeSections} Sections in {deptCode}</span>
             </div>
@@ -458,20 +465,20 @@ export default function DeptAdminDashboard() {
           className="bento-card p-5 space-y-3 cursor-pointer hover:scale-[1.01] transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Department Faculty
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-[#2B5B9E]/12 text-[#1e4986] dark:text-[#7ab0f7] flex items-center justify-center group-hover:scale-110 transition-transform">
               <GraduationCap className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black tracking-tight text-foreground">
+            <div className="text-2xl font-black tracking-tight text-foreground tabular-nums">
               {activeFaculty} Appointed
             </div>
-            <div className="flex items-center gap-1 text-xs text-purple-600 font-bold mt-1">
+            <div className="flex items-center gap-1 text-xs text-[#1e4986] dark:text-[#7ab0f7] font-bold mt-1">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Professors, Lecturers & Staff</span>
+              <span>Professors, Lecturers &amp; Staff</span>
             </div>
           </div>
         </div>
@@ -482,18 +489,18 @@ export default function DeptAdminDashboard() {
           className="bento-card p-5 space-y-3 cursor-pointer hover:scale-[1.01] transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Curriculum Offerings
             </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black tracking-tight text-foreground">
+            <div className="text-2xl font-black tracking-tight text-foreground tabular-nums">
               {totalCourses} Courses
             </div>
-            <div className="flex items-center gap-1 text-xs text-emerald-600 font-bold mt-1">
+            <div className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 font-bold mt-1">
               <ClipboardCheck className="w-3.5 h-3.5" />
               <span>Accredited Degree Modules</span>
             </div>
@@ -503,18 +510,18 @@ export default function DeptAdminDashboard() {
         {/* KPI 4: Department Average CGPA */}
         <div className="bento-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Department CGPA
             </span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-champagne/15 text-[#8a6814] dark:text-champagne flex items-center justify-center">
               <Award className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black tracking-tight text-foreground">
+            <div className="text-2xl font-black tracking-tight text-foreground tabular-nums">
               {avgCgpa} / 4.00
             </div>
-            <div className="flex items-center gap-1 text-xs text-amber-600 font-bold mt-1">
+            <div className="flex items-center gap-1 text-xs text-[#8a6814] dark:text-champagne font-bold mt-1">
               <span>Overall Department Academic Standing</span>
             </div>
           </div>
@@ -522,19 +529,19 @@ export default function DeptAdminDashboard() {
       </div>
 
       {/* 4. Core Visual Analytics Row 1: Redesigned Faculty Workload Cockpit (7 cols) & AI Risk Sentinel (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left (7 cols): Redesigned Faculty Workload Allocation (Dual-View: Horizontal Meter / Radar Spectrum) */}
-        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
+        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[460px] h-full">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
                   <Gauge className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-foreground">Faculty Teaching Capacity & Allocation</h3>
-                  <p className="text-xs text-foreground/80 font-medium">
-                    Theory lectures & lab credits benchmarked against 15h statutory limit
+                  <h3 className="font-bold text-base text-foreground">Faculty Teaching Capacity &amp; Allocation</h3>
+                  <p className="text-xs text-muted-foreground font-medium">
+                    Theory lectures &amp; lab credits benchmarked against 15h statutory limit
                   </p>
                 </div>
               </div>
@@ -542,22 +549,16 @@ export default function DeptAdminDashboard() {
               {/* Interactive View Switcher (Meter vs Radar) */}
               <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border shrink-0">
                 <button
+                  type="button"
                   onClick={() => setWorkloadView('meter')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    workloadView === 'meter'
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-foreground hover:text-primary'
-                  }`}
+                  className={`btn-tab ${workloadView === 'meter' ? 'btn-tab-active' : ''}`}
                 >
                   Workload Meter
                 </button>
                 <button
+                  type="button"
                   onClick={() => setWorkloadView('radar')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    workloadView === 'radar'
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-foreground hover:text-primary'
-                  }`}
+                  className={`btn-tab ${workloadView === 'radar' ? 'btn-tab-active' : ''}`}
                 >
                   Capacity Radar
                 </button>
@@ -565,18 +566,18 @@ export default function DeptAdminDashboard() {
             </div>
 
             {/* Quick Metrics Bar (Super Admin Cockpit Style) */}
-            <div className="grid grid-cols-3 gap-2 my-3">
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Average Load</span>
-                <p className="text-sm font-extrabold text-foreground mt-0.5">{facultyMetrics.avgLoad} hrs/week</p>
+            <div className="grid grid-cols-3 gap-2.5 my-3">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Average Load</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">{facultyMetrics.avgLoad} hrs/week</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Statutory Cap</span>
-                <p className="text-sm font-extrabold text-rose-500 mt-0.5">15.0 hrs Max</p>
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Statutory Cap</span>
+                <p className="text-sm font-extrabold text-rose-700 dark:text-rose-400 mt-0.5 tabular-nums">15.0 hrs Max</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Within Quota</span>
-                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">{facultyMetrics.compliantCount} Compliant</p>
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Within Quota</span>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">{facultyMetrics.compliantCount} Compliant</p>
               </div>
             </div>
           </div>
@@ -752,21 +753,21 @@ export default function DeptAdminDashboard() {
             </div>
           )}
 
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-semibold">
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground font-semibold">
             <span>
               {workloadView === 'meter'
-                ? `6 Sample faculty members audited against statutory thresholds`
-                : `6 Departmental academic operational dimensions`}
+                ? '6 Sample faculty members audited against statutory thresholds'
+                : '6 Departmental academic operational dimensions'}
             </span>
-            <span className="text-emerald-500 font-bold flex items-center gap-1">
+            <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Statutory Quota Verified
             </span>
           </div>
         </div>
 
-        {/* Right (5 cols): AI Decision Support & Early Warning Sentinel (Upgraded Dual-View: Health Gauge / Hazard Drivers) */}
-        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between h-[470px]">
+        {/* Right (5 cols): AI Decision Support & Early Warning Sentinel (Equalized Height) */}
+        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[460px] h-full">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
               <div className="flex items-center gap-2">
@@ -775,29 +776,23 @@ export default function DeptAdminDashboard() {
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-foreground">AI Early Warning Sentinel</h3>
-                  <p className="text-[11px] text-foreground/80 font-medium">Predictive Retention & Risk Modeling</p>
+                  <p className="text-[11px] text-muted-foreground font-medium">Predictive Retention &amp; Risk Modeling</p>
                 </div>
               </div>
 
               {/* View Switcher: Health Gauge vs Hazard Drivers */}
               <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border shrink-0">
                 <button
+                  type="button"
                   onClick={() => setAiSentinelView('gauge')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    aiSentinelView === 'gauge'
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-foreground hover:text-primary'
-                  }`}
+                  className={`btn-tab ${aiSentinelView === 'gauge' ? 'btn-tab-active' : ''}`}
                 >
                   Health Gauge
                 </button>
                 <button
+                  type="button"
                   onClick={() => setAiSentinelView('hazards')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    aiSentinelView === 'hazards'
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-foreground hover:text-primary'
-                  }`}
+                  className={`btn-tab ${aiSentinelView === 'hazards' ? 'btn-tab-active' : ''}`}
                 >
                   Hazard Drivers
                 </button>
@@ -806,17 +801,17 @@ export default function DeptAdminDashboard() {
 
             {/* Quick Metrics Bar (Super Admin Cockpit Style) */}
             <div className="grid grid-cols-3 gap-2 my-2.5">
-              <div className="p-2 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Monitored</span>
-                <p className="text-sm font-extrabold text-foreground mt-0.5">{totalMonitoredStudents}</p>
+              <div className="p-2 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Monitored</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">{totalMonitoredStudents}</p>
               </div>
-              <div className="p-2 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Retention Index</span>
-                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">{riskHealthIndex}%</p>
+              <div className="p-2 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Retention Index</span>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">{riskHealthIndex}%</p>
               </div>
-              <div className="p-2 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Critical Alert</span>
-                <p className="text-sm font-extrabold text-rose-500 mt-0.5">{riskDistributionData[2].value} Students</p>
+              <div className="p-2 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Critical Alert</span>
+                <p className="text-sm font-extrabold text-rose-700 dark:text-rose-400 mt-0.5 tabular-nums">{riskDistributionData[2].value} Students</p>
               </div>
             </div>
           </div>
@@ -824,8 +819,8 @@ export default function DeptAdminDashboard() {
           {/* Dynamic AI Chart Container */}
           <div className="flex-1 w-full min-h-0 flex flex-col justify-center">
             {isRiskLoading ? (
-              <div className="h-full flex items-center justify-center text-xs text-foreground font-bold">
-                <RefreshCw className="w-4 h-4 animate-spin mr-2 text-purple-600" />
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground font-bold">
+                <RefreshCw className="w-4 h-4 animate-spin mr-2 text-primary" />
                 Evaluating predictive risk models...
               </div>
             ) : aiSentinelView === 'gauge' ? (
@@ -927,7 +922,7 @@ export default function DeptAdminDashboard() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={riskHazardFactorsData}
-                    margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
+                    margin={{ top: 10, right: 15, left: -10, bottom: 5 }}
                   >
                     <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
                     <XAxis dataKey="factor" tick={EXECUTIVE_AXIS_TICK} stroke="currentColor" className="text-[11px] text-foreground font-bold" />
@@ -946,56 +941,66 @@ export default function DeptAdminDashboard() {
             )}
           </div>
 
-          
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground font-semibold">
+            <span>PostgreSQL Early-Warning Engine</span>
+            <button
+              type="button"
+              onClick={() => navigate('/dept-admin/ai-analytics')}
+              className="text-primary hover:underline flex items-center gap-1 font-bold cursor-pointer"
+            >
+              <span>Open Risk Hub</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* 5. Core Visual Analytics Row 2: CGPA Progression Curve (7 cols) & Section Seat Capacity (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left (7 cols): Semester CGPA Academic Progression Curve */}
-        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
+        <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[450px] h-full">
           <div>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-foreground">Semester CGPA Academic Progression</h3>
-                  <p className="text-xs text-foreground/80 font-medium">
-                    Cohort progression benchmarked against honors & probation floors
+                  <p className="text-xs text-muted-foreground font-medium">
+                    Cohort progression benchmarked against honors &amp; probation floors
                   </p>
                 </div>
               </div>
 
-              <span className="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 font-bold text-[11px]">
+              <span className="badge-ai font-mono">
                 Dept Baseline: {avgCgpa}
               </span>
             </div>
 
             {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-3 gap-2 my-3">
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Average Standing</span>
-                <p className="text-sm font-extrabold text-foreground mt-0.5">{avgCgpa} / 4.00</p>
+            <div className="grid grid-cols-3 gap-2.5 my-3">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Average Standing</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">{avgCgpa} / 4.00</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Dean's Honor Roll</span>
-                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">3.50 CGPA</p>
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Dean&apos;s Honor Roll</span>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">3.50 CGPA</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Probation Line</span>
-                <p className="text-sm font-extrabold text-rose-500 mt-0.5">2.00 CGPA</p>
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Probation Line</span>
+                <p className="text-sm font-extrabold text-rose-700 dark:text-rose-400 mt-0.5 tabular-nums">2.00 CGPA</p>
               </div>
             </div>
           </div>
 
           {/* AreaChart */}
-          <div className="flex-1 w-full min-h-0">
+          <div className="flex-1 w-full min-h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={cgpaProgressionData}
-                margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
+                margin={{ top: 10, right: 15, left: -10, bottom: 5 }}
               >
                 <defs>
                   <linearGradient id="cgpaCurveGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1030,12 +1035,12 @@ export default function DeptAdminDashboard() {
                               <span className="text-primary font-mono tabular-nums font-extrabold">{data.averageCgpa} / 4.00</span>
                             </p>
                             <p className="flex justify-between gap-4">
-                              <span className="text-muted-foreground">Dean's Honor Roll (&ge;3.5):</span>
-                              <span className="font-bold font-mono tabular-nums text-champagne">{data.deanList} students</span>
+                              <span className="text-muted-foreground">Dean&apos;s Honor Roll (&ge;3.5):</span>
+                              <span className="font-bold font-mono tabular-nums text-[#8a6814] dark:text-champagne">{data.deanList} students</span>
                             </p>
                             <p className="flex justify-between gap-4">
                               <span className="text-muted-foreground">Probation Alert (&lt;2.0):</span>
-                              <span className="font-bold font-mono tabular-nums text-rose-500">{data.probation} students</span>
+                              <span className="font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">{data.probation} students</span>
                             </p>
                           </div>
                         </div>
@@ -1081,9 +1086,9 @@ export default function DeptAdminDashboard() {
             </ResponsiveContainer>
           </div>
 
-          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-semibold">
+          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground font-semibold">
             <span>Official degree graduation cutoff: 2.00 CGPA</span>
-            <span className="text-emerald-500 font-bold flex items-center gap-1">
+            <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               HEC Academic Standing Compliant
             </span>
@@ -1091,22 +1096,23 @@ export default function DeptAdminDashboard() {
         </div>
 
         {/* Right (5 cols): Section Seat Utilization & Capacity Telemetry */}
-        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between h-[450px]">
+        <div className="lg:col-span-5 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[450px] h-full">
           <div>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-champagne/15 text-[#8a6814] dark:text-champagne flex items-center justify-center">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-foreground">Section Seat Utilization</h3>
-                  <p className="text-xs text-foreground/80 font-medium">
+                  <p className="text-xs text-muted-foreground font-medium">
                     Registered students vs room capacity (50 seats)
                   </p>
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={() => navigate('/dept-admin/sections')}
                 className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
               >
@@ -1116,18 +1122,18 @@ export default function DeptAdminDashboard() {
             </div>
 
             {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-3 gap-2 my-3">
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Average Fill</span>
-                <p className="text-sm font-extrabold text-foreground mt-0.5">{sectionMetrics.avgRate}%</p>
+            <div className="grid grid-cols-3 gap-2.5 my-3">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Average Fill</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">{sectionMetrics.avgRate}%</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Total Seats</span>
-                <p className="text-sm font-extrabold text-blue-500 mt-0.5">{sectionMetrics.totalCapacity}</p>
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Total Seats</span>
+                <p className="text-sm font-extrabold text-[#1e4986] dark:text-[#7ab0f7] mt-0.5 tabular-nums">{sectionMetrics.totalCapacity}</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-card border border-border/80 text-center">
-                <span className="text-[10px] text-foreground font-bold uppercase tracking-wider">Available</span>
-                <p className="text-sm font-extrabold text-emerald-500 mt-0.5">
+              <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Available</span>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
                   {Math.max(0, sectionMetrics.totalCapacity - sectionMetrics.totalEnrolled)} Free
                 </p>
               </div>
@@ -1135,21 +1141,21 @@ export default function DeptAdminDashboard() {
           </div>
 
           {/* BarChart */}
-          <div className="flex-1 w-full min-h-0">
+          <div className="flex-1 w-full min-h-[220px]">
             {isSectionsLoading ? (
-              <div className="h-full flex items-center justify-center text-xs text-foreground font-bold">
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground font-bold">
                 <RefreshCw className="w-4 h-4 animate-spin mr-2 text-primary" />
                 Measuring classroom capacity...
               </div>
             ) : sectionCapacityData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-foreground font-semibold">
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground font-semibold">
                 No active class sections currently registered.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={sectionCapacityData}
-                  margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
+                  margin={{ top: 10, right: 15, left: -10, bottom: 5 }}
                 >
                   <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
                   <XAxis
@@ -1230,14 +1236,14 @@ export default function DeptAdminDashboard() {
       {/* 6. Security & Scoped Governance Banner */}
       <div className="bento-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
+          <div className="p-2 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div>
             <div className="font-bold text-foreground">
               Cryptographically Scoped Department Jurisdiction
             </div>
-            <p className="text-foreground/80 font-medium text-[11px] mt-0.5">
+            <p className="text-muted-foreground font-medium text-[11px] mt-0.5">
               Security boundary verified for Department #{departmentId} ({deptName} - {deptCode}). Course alterations, faculty workloads, and gradebooks are isolated.
             </p>
           </div>
