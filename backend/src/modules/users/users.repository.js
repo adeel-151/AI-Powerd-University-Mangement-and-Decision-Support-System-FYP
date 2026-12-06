@@ -13,10 +13,13 @@ class UsersRepository {
         u.last_name AS "lastName", 
         u.phone_number AS "phoneNumber", 
         u.avatar_url AS "avatarUrl", 
+        u.department_id AS "departmentId",
+        d.name AS "departmentName",
         u.is_active AS "isActive", 
         u.created_at AS "createdAt",
         COALESCE(json_agg(r.name) FILTER (WHERE r.name IS NOT NULL), '[]') AS roles
       FROM users u
+      LEFT JOIN departments d ON d.id = u.department_id
       LEFT JOIN user_roles ur ON ur.user_id = u.id
       LEFT JOIN roles r ON r.id = ur.role_id
       WHERE 1=1
@@ -35,7 +38,7 @@ class UsersRepository {
       paramIndex++;
     }
 
-    sql += ` GROUP BY u.id`;
+    sql += ` GROUP BY u.id, d.name`;
 
     if (role) {
       sql += ` HAVING $${paramIndex++} = ANY(array_agg(r.name))`;
@@ -95,6 +98,7 @@ class UsersRepository {
         u.last_name AS "lastName", 
         u.phone_number AS "phoneNumber", 
         u.avatar_url AS "avatarUrl", 
+        u.department_id AS "departmentId",
         u.is_active AS "isActive", 
         u.created_at AS "createdAt",
         COALESCE(
@@ -120,13 +124,13 @@ class UsersRepository {
   /**
    * Insert user into database
    */
-  static async createUser({ email, passwordHash, firstName, lastName, phoneNumber }, client = null) {
+  static async createUser({ email, passwordHash, firstName, lastName, phoneNumber, departmentId = null }, client = null) {
     const sql = `
-      INSERT INTO users (email, password_hash, first_name, last_name, phone_number)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id, email, first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber", is_active AS "isActive", created_at AS "createdAt"
+      INSERT INTO users (email, password_hash, first_name, last_name, phone_number, department_id)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id, email, first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber", department_id AS "departmentId", is_active AS "isActive", created_at AS "createdAt"
     `;
-    const params = [email, passwordHash, firstName, lastName, phoneNumber || null];
+    const params = [email, passwordHash, firstName, lastName, phoneNumber || null, departmentId || null];
     const result = client ? await client.query(sql, params) : await query(sql, params);
     return result.rows[0];
   }
@@ -159,6 +163,10 @@ class UsersRepository {
       setClauses.push(`is_active = $${index++}`);
       params.push(fields.isActive);
     }
+    if (fields.departmentId !== undefined) {
+      setClauses.push(`department_id = $${index++}`);
+      params.push(fields.departmentId);
+    }
 
     if (setClauses.length === 0) return null;
 
@@ -166,7 +174,7 @@ class UsersRepository {
       UPDATE users
       SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
       WHERE id = $1
-      RETURNING id, email, first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber", avatar_url AS "avatarUrl", is_active AS "isActive", updated_at AS "updatedAt"
+      RETURNING id, email, first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber", avatar_url AS "avatarUrl", department_id AS "departmentId", is_active AS "isActive", updated_at AS "updatedAt"
     `;
 
     const result = await query(sql, params);

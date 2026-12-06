@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { useThemeStore } from '../../store/theme.store';
 import api from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   Sparkles,
   ShieldCheck,
@@ -46,10 +47,39 @@ export default function LoginPage() {
   const verifyTwoFactor = useAuthStore((state) => state.verifyTwoFactor);
   const theme = useThemeStore((state) => state.theme);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const canAccessPath = (targetPath, roles) => {
+    if (!targetPath || typeof targetPath !== 'string' || !targetPath.startsWith('/')) return false;
+    if (targetPath === '/login' || targetPath === '/') return false;
+    if (roles.includes('super_admin')) {
+      return targetPath.startsWith('/admin') || targetPath.startsWith('/dept-admin');
+    }
+    if (roles.includes('department_admin')) {
+      return targetPath.startsWith('/dept-admin');
+    }
+    if (roles.includes('teacher')) {
+      return targetPath.startsWith('/teacher');
+    }
+    if (roles.includes('student')) {
+      return targetPath.startsWith('/student');
+    }
+    return false;
+  };
 
   const redirectByRole = (user) => {
     toast.success(`Welcome back, ${user.firstName} ${user.lastName}!`);
     const roles = user.roles || [];
+    const fromLocation = location.state?.from;
+    const requestedPath = fromLocation
+      ? `${fromLocation.pathname || ''}${fromLocation.search || ''}`
+      : '';
+
+    if (canAccessPath(requestedPath, roles)) {
+      navigate(requestedPath, { replace: true });
+      return;
+    }
+
     if (roles.includes('super_admin')) {
       navigate('/admin');
     } else if (roles.includes('department_admin')) {
@@ -102,7 +132,7 @@ export default function LoginPage() {
       setOtpCode('');
       redirectByRole(user);
     } catch (err) {
-      toast.error(err.message || 'Invalid or expired verification code.');
+      toast.error(getErrorMessage(err, 'Invalid or expired verification code.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -121,9 +151,9 @@ export default function LoginPage() {
       setDevResetPreview(devToken);
       if (devToken) setResetToken(devToken);
       setResetStep('confirm');
-      toast.success(res.message || 'Password reset token generated.');
+      toast.success(res.data?.message || res.message || 'Password reset token generated.');
     } catch (err) {
-      toast.error(err.message || 'Unable to process password reset request.');
+      toast.error(getErrorMessage(err, 'Unable to process password reset request.'));
     } finally {
       setIsResetting(false);
     }
@@ -141,7 +171,7 @@ export default function LoginPage() {
         token: resetToken.trim(),
         newPassword,
       });
-      toast.success(res.message || 'Password updated! You can now sign in.');
+      toast.success(res.data?.message || res.message || 'Password updated! You can now sign in.');
       setShowResetModal(false);
       setResetStep('request');
       setResetToken('');
@@ -149,7 +179,7 @@ export default function LoginPage() {
       setNewPassword('');
       if (resetEmail) setEmail(resetEmail);
     } catch (err) {
-      toast.error(err.message || 'Password reset failed.');
+      toast.error(getErrorMessage(err, 'Password reset failed.'));
     } finally {
       setIsResetting(false);
     }
@@ -157,6 +187,8 @@ export default function LoginPage() {
 
   // 1-Click Demo Accounts Switcher (Examiner friendly)
   const selectDemoAccount = (demoEmail, demoPassword) => {
+    setTwoFactorState(null);
+    setOtpCode('');
     setEmail(demoEmail);
     setPassword(demoPassword);
     toast.info(`Filled credentials for ${demoEmail}`);
@@ -203,7 +235,7 @@ export default function LoginPage() {
             </div>
 
             <div className="bento-card p-4 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </div>
               <h4 className="text-sm font-semibold">AI Copilot & Risk Engine</h4>
@@ -250,7 +282,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => selectDemoAccount('cs.admin@unismart.edu', 'Password123!')}
-                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
                 >
                   <Building2 className="w-4 h-4" />
                   <span>Dept Admin</span>
@@ -258,7 +290,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => selectDemoAccount('dr.tariq@unismart.edu', 'Password123!')}
-                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4" />
                   <span>Teacher</span>
@@ -266,7 +298,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => selectDemoAccount('adeel.student@unismart.edu', 'Password123!')}
-                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
+                  className="px-2 py-2 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-400 border border-purple-500/20 transition-all flex flex-col items-center gap-1 cursor-pointer"
                 >
                   <UserCheck className="w-4 h-4" />
                   <span>Student</span>
@@ -374,6 +406,9 @@ export default function LoginPage() {
                       onClick={() => {
                         setResetEmail(email || '');
                         setResetStep('request');
+                        setResetToken('');
+                        setDevResetPreview('');
+                        setNewPassword('');
                         setShowResetModal(true);
                       }}
                       className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
@@ -424,8 +459,14 @@ export default function LoginPage() {
 
       {/* Password Reset Modal */}
       {showResetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="modal-surface w-full max-w-md overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setShowResetModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reset Portal Password"
+        >
+          <div className="modal-surface w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
@@ -464,14 +505,14 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowResetModal(false)}
-                    className="btn-secondary btn-md"
+                    className="btn-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isResetting}
-                    className="btn-primary btn-md"
+                    className="btn-primary"
                   >
                     {isResetting ? 'Issuing Token...' : 'Request Reset Token'}
                   </button>
@@ -481,7 +522,7 @@ export default function LoginPage() {
               <form onSubmit={handleConfirmReset} className="p-5 space-y-4">
                 {devResetPreview && (
                   <div className="modal-well p-3 text-xs space-y-1">
-                    <p className="font-semibold text-amber-500">Dev Token Preview (Non-Production Only):</p>
+                    <p className="font-semibold text-amber-700 dark:text-amber-400">Dev Token Preview (Non-Production Only):</p>
                     <p className="font-mono break-all text-foreground select-all">{devResetPreview}</p>
                   </div>
                 )}
@@ -511,7 +552,12 @@ export default function LoginPage() {
                 <div className="modal-footer px-0 pt-3 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => setResetStep('request')}
+                    onClick={() => {
+                      setResetStep('request');
+                      setResetToken('');
+                      setDevResetPreview('');
+                      setNewPassword('');
+                    }}
                     className="btn-ghost btn-sm"
                   >
                     Back
@@ -520,7 +566,7 @@ export default function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setShowResetModal(false)}
-                      className="btn-secondary btn-md"
+                      className="btn-secondary"
                     >
                       Cancel
                     </button>

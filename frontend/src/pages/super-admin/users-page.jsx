@@ -1,11 +1,15 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '../../lib/api';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import api, { unwrapApiData, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { confirmAction } from '../../components/common/confirm-dialog';
+import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
   UserCog,
   UserPlus,
   Search,
   ShieldCheck,
+  ShieldAlert,
   CheckCircle2,
   XCircle,
   X,
@@ -13,15 +17,26 @@ import {
   KeyRound,
   Mail,
   Phone,
+  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const AVAILABLE_ROLES = [
-  { key: 'super_admin', label: 'Super Admin', badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30' },
-  { key: 'department_admin', label: 'Department Admin', badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  { key: 'teacher', label: 'Teacher / Faculty', badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
-  { key: 'student', label: 'Student', badge: 'bg-sky-500/15 text-sky-400 border-sky-500/30' },
+  { key: 'super_admin', label: 'Super Admin', badge: 'bg-purple-500/15 text-purple-500 dark:text-purple-400 border-purple-500/30' },
+  { key: 'department_admin', label: 'Department Admin', badge: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30' },
+  { key: 'teacher', label: 'Teacher / Faculty', badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' },
+  { key: 'student', label: 'Student', badge: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30' },
 ];
+
+const INITIAL_CREATE_FORM = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  phoneNumber: '',
+  password: 'Password123!',
+  departmentId: '',
+  roles: ['teacher'],
+};
 
 export default function UsersPage() {
   const queryClient = useQueryClient();
@@ -29,21 +44,44 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [togglingUserId, setTogglingUserId] = useState(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phoneNumber: '',
-    password: 'Password123!',
-    roles: ['teacher'],
-  });
+  const [createForm, setCreateForm] = useState(INITIAL_CREATE_FORM);
 
   const [editingRolesUser, setEditingRolesUser] = useState(null);
   const [selectedRoles, setSelectedRoles] = useState([]);
+  const [editDepartmentId, setEditDepartmentId] = useState('');
 
-  const { data: usersResponse, isLoading, refetch } = useQuery({
+  useEffect(() => {
+    if (!showCreateModal && !editingRolesUser) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowCreateModal(false);
+        setEditingRolesUser(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showCreateModal, editingRolesUser]);
+
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments-list'],
+    queryFn: async () => {
+      const res = await api.get('/departments');
+      const items = unwrapApiData(res, []);
+      return Array.isArray(items) ? items : items?.items || [];
+    },
+    staleTime: 60000,
+  });
+
+  const {
+    data: usersResponse,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['admin-users', page, search, roleFilter, statusFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -53,48 +91,57 @@ export default function UsersPage() {
       if (roleFilter) params.set('role', roleFilter);
       if (statusFilter !== '') params.set('isActive', statusFilter);
       const res = await api.get(`/users?${params.toString()}`);
+      const unwrapped = unwrapPaginatedResponse(res, 12);
       return {
-        users: Array.isArray(res?.data) ? res.data : [],
-        pagination: res?.meta?.pagination || res?.pagination || { page: 1, totalPages: 1, total: 0 },
+        users: unwrapped.items,
+        pagination: res?.meta?.pagination || unwrapped.pagination,
       };
     },
+    placeholderData: keepPreviousData,
   });
+
+  const closeCreateModal = () => {
+    setShowCreateModal(false);
+    setCreateForm(INITIAL_CREATE_FORM);
+  };
 
   const createUserMutation = useMutation({
     mutationFn: async (payload) => api.post('/users', payload),
     onSuccess: (res) => {
       toast.success(res.message || 'Institutional account provisioned successfully.');
-      setShowCreateModal(false);
-      setCreateForm({
-        firstName: '',
-        lastName: '',
-        email: '',
-        phoneNumber: '',
-        password: 'Password123!',
-        roles: ['teacher'],
-      });
+      closeCreateModal();
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onError: (err) => toast.error(err.message || 'Failed to create user account.'),
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to create user account.')),
   });
 
   const toggleStatusMutation = useMutation({
-    mutationFn: async ({ id, isActive }) => api.patch(`/users/${id}`, { isActive }),
+    mutationFn: async ({ id, isActive }) => {
+      setTogglingUserId(id);
+      return api.patch(`/users/${id}`, { isActive });
+    },
     onSuccess: (_res, vars) => {
       toast.success(`User account ${vars.isActive ? 'activated' : 'deactivated'}.`);
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onError: (err) => toast.error(err.message || 'Failed to update account status.'),
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to update account status.')),
+    onSettled: () => setTogglingUserId(null),
   });
 
   const assignRolesMutation = useMutation({
-    mutationFn: async ({ id, roles }) => api.post(`/users/${id}/roles`, { roles }),
+    mutationFn: async ({ id, roles, departmentId }) =>
+      api.post(`/users/${id}/roles`, {
+        roles,
+        departmentId: roles.includes('department_admin')
+          ? (departmentId ? Number(departmentId) : null)
+          : undefined,
+      }),
     onSuccess: () => {
       toast.success('Role assignments updated and audited.');
       setEditingRolesUser(null);
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onError: (err) => toast.error(err.message || 'Failed to update role assignments.'),
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to update role assignments.')),
   });
 
   const users = usersResponse?.users || [];
@@ -106,7 +153,24 @@ export default function UsersPage() {
       toast.error('Select at least one role.');
       return;
     }
-    createUserMutation.mutate(createForm);
+    if (createForm.roles.includes('department_admin') && !createForm.departmentId) {
+      toast.error('Please select a target department for the Department Admin role.');
+      return;
+    }
+    const payload = {
+      firstName: createForm.firstName.trim(),
+      lastName: createForm.lastName.trim(),
+      email: createForm.email.trim(),
+      password: createForm.password,
+      roles: createForm.roles,
+    };
+    if (createForm.phoneNumber.trim()) {
+      payload.phoneNumber = createForm.phoneNumber.trim();
+    }
+    if (createForm.roles.includes('department_admin') && createForm.departmentId) {
+      payload.departmentId = Number(createForm.departmentId);
+    }
+    createUserMutation.mutate(payload);
   };
 
   const toggleCreateRole = (roleKey) => {
@@ -122,6 +186,22 @@ export default function UsersPage() {
   const openRoleEditor = (userRow) => {
     setEditingRolesUser(userRow);
     setSelectedRoles(Array.isArray(userRow.roles) ? [...userRow.roles] : []);
+    setEditDepartmentId(userRow.departmentId ? String(userRow.departmentId) : '');
+  };
+
+  const handleToggleUserStatus = async (userRow) => {
+    const nextActive = !userRow.isActive;
+    const confirmed = await confirmAction({
+      title: nextActive ? 'Activate User Account' : 'Suspend User Account',
+      description: nextActive
+        ? `Restore login access for ${userRow.firstName} ${userRow.lastName} (${userRow.email})?`
+        : `Suspend ${userRow.firstName} ${userRow.lastName} (${userRow.email})? They will be unable to sign in until reactivated.`,
+      confirmText: nextActive ? 'Activate Account' : 'Suspend Account',
+      variant: nextActive ? 'default' : 'danger',
+    });
+    if (confirmed) {
+      toggleStatusMutation.mutate({ id: userRow.id, isActive: nextActive });
+    }
   };
 
   const toggleEditRole = (roleKey) => {
@@ -159,7 +239,7 @@ export default function UsersPage() {
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="btn-primary btn-md"
+            className="btn-primary"
           >
             <UserPlus className="w-4 h-4" />
             <span>Provision User</span>
@@ -216,6 +296,20 @@ export default function UsersPage() {
       </div>
 
       {/* Directory Table */}
+      {isLoading ? (
+        <TableSkeleton rows={6} cols={5} />
+      ) : isError ? (
+        <div className="bento-card p-10 text-center space-y-3 border border-destructive/30">
+          <ShieldAlert className="w-8 h-8 text-destructive mx-auto" />
+          <p className="text-sm font-bold text-foreground">Unable to Load User Directory</p>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {getErrorMessage(error, 'Failed to fetch institutional user accounts.')}
+          </p>
+          <button type="button" onClick={() => refetch()} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
+      ) : (
       <div className="bento-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -229,20 +323,16 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-muted-foreground text-xs">
-                    Loading institutional directory...
-                  </td>
-                </tr>
-              ) : users.length === 0 ? (
+              {users.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-muted-foreground text-xs">
                     No matching accounts found.
                   </td>
                 </tr>
               ) : (
-                users.map((u) => (
+                users.map((u) => {
+                  const isRowToggling = togglingUserId === u.id;
+                  return (
                   <tr key={u.id} className="hover:bg-secondary/25 transition-colors">
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-foreground">
@@ -252,6 +342,12 @@ export default function UsersPage() {
                         <Mail className="w-3 h-3" />
                         <span>{u.email}</span>
                       </div>
+                      {u.departmentName && (
+                        <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1 mt-0.5">
+                          <Building2 className="w-3 h-3" />
+                          <span>{u.departmentName}</span>
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1 font-mono">
@@ -273,12 +369,12 @@ export default function UsersPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       {u.isActive ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-500">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-500">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
                           <XCircle className="w-3.5 h-3.5" />
                           Suspended
                         </span>
@@ -289,25 +385,28 @@ export default function UsersPage() {
                         <button
                           type="button"
                           onClick={() => openRoleEditor(u)}
-                          className="btn-secondary btn-xs"
+                          className="btn-secondary btn-sm"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>Roles</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            toggleStatusMutation.mutate({ id: u.id, isActive: !u.isActive })
-                          }
-                          disabled={toggleStatusMutation.isPending}
-                          className={u.isActive ? 'btn-danger btn-xs' : 'btn-primary btn-xs'}
+                          onClick={() => handleToggleUserStatus(u)}
+                          disabled={isRowToggling}
+                          className={u.isActive ? 'btn-danger btn-sm' : 'btn-primary btn-sm'}
                         >
-                          {u.isActive ? 'Suspend' : 'Activate'}
+                          {isRowToggling
+                            ? 'Updating...'
+                            : u.isActive
+                            ? 'Suspend'
+                            : 'Activate'}
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -323,7 +422,7 @@ export default function UsersPage() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="btn-secondary btn-xs disabled:opacity-40"
+              className="btn-secondary btn-sm disabled:opacity-40"
             >
               Previous
             </button>
@@ -331,18 +430,25 @@ export default function UsersPage() {
               type="button"
               disabled={page >= (pagination.totalPages || 1)}
               onClick={() => setPage((p) => p + 1)}
-              className="btn-secondary btn-xs disabled:opacity-40"
+              className="btn-secondary btn-sm disabled:opacity-40"
             >
               Next
             </button>
           </div>
         </div>
       </div>
+      )}
 
       {/* Create User Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="modal-surface w-full max-w-lg overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={closeCreateModal}
+        >
+          <div
+            className="modal-surface w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
@@ -355,8 +461,8 @@ export default function UsersPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+                onClick={closeCreateModal}
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -445,18 +551,37 @@ export default function UsersPage() {
                 </div>
               </div>
 
+              {createForm.roles.includes('department_admin') && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Assigned Department Scope *</label>
+                  <select
+                    required
+                    value={createForm.departmentId}
+                    onChange={(e) => setCreateForm({ ...createForm, departmentId: e.target.value })}
+                    className="input-pro text-xs"
+                  >
+                    <option value="">Select Department...</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="modal-footer pt-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="btn-secondary btn-md"
+                  onClick={closeCreateModal}
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createUserMutation.isPending}
-                  className="btn-primary btn-md"
+                  className="btn-primary"
                 >
                   {createUserMutation.isPending ? 'Creating...' : 'Create Account'}
                 </button>
@@ -468,8 +593,14 @@ export default function UsersPage() {
 
       {/* Assign Roles Modal */}
       {editingRolesUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="modal-surface w-full max-w-md overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setEditingRolesUser(null)}
+        >
+          <div
+            className="modal-surface w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
@@ -483,7 +614,7 @@ export default function UsersPage() {
               <button
                 type="button"
                 onClick={() => setEditingRolesUser(null)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+                className="btn-icon-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -514,21 +645,47 @@ export default function UsersPage() {
                 })}
               </div>
 
+              {selectedRoles.includes('department_admin') && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Department Admin Jurisdiction</label>
+                  <select
+                    value={editDepartmentId}
+                    onChange={(e) => setEditDepartmentId(e.target.value)}
+                    className="input-pro text-xs"
+                  >
+                    <option value="">Select Department...</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="modal-footer pt-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingRolesUser(null)}
-                  className="btn-secondary btn-md"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  disabled={selectedRoles.length === 0 || assignRolesMutation.isPending}
-                  onClick={() =>
-                    assignRolesMutation.mutate({ id: editingRolesUser.id, roles: selectedRoles })
+                  disabled={
+                    selectedRoles.length === 0 ||
+                    (selectedRoles.includes('department_admin') && !editDepartmentId) ||
+                    assignRolesMutation.isPending
                   }
-                  className="btn-primary btn-md"
+                  onClick={() =>
+                    assignRolesMutation.mutate({
+                      id: editingRolesUser.id,
+                      roles: selectedRoles,
+                      departmentId: editDepartmentId || null,
+                    })
+                  }
+                  className="btn-primary"
                 >
                   {assignRolesMutation.isPending ? 'Saving...' : 'Save Role Changes'}
                 </button>

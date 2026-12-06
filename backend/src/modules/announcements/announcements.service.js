@@ -11,11 +11,13 @@ class AnnouncementsService {
     const offset = (page - 1) * limit;
 
     let targetAudience = query.targetAudience;
+    let includeAuthorId = null;
     if (!targetAudience && currentUser) {
       if (currentUser.roles.includes(ROLES.STUDENT)) {
         targetAudience = 'students';
       } else if (currentUser.roles.includes(ROLES.TEACHER)) {
         targetAudience = 'teachers';
+        includeAuthorId = currentUser.id;
       }
     }
 
@@ -24,12 +26,14 @@ class AnnouncementsService {
         limit,
         offset,
         targetAudience,
+        authorId: includeAuthorId,
         priority: query.priority,
         search: query.search,
         activeOnly: true,
       }),
       AnnouncementsRepository.countAll({
         targetAudience,
+        authorId: includeAuthorId,
         priority: query.priority,
         search: query.search,
         activeOnly: true,

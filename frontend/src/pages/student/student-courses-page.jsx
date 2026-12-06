@@ -5,6 +5,8 @@ import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { confirmAction } from '../../components/common/confirm-dialog';
 import { CardGridSkeleton } from '../../components/common/skeleton-loaders';
+import { getErrorMessage } from '../../lib/error-utils';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   BookOpen,
   GraduationCap,
@@ -26,27 +28,18 @@ export default function StudentCoursesPage() {
   const [departmentFilter, setDepartmentFilter] = useState('all');
 
   // 1. Fetch Student Profile
-  const { data: studentProfile } = useQuery({
+  const { data: studentProfile, isError: isProfileError, error: profileError } = useQuery({
     queryKey: ['student-me'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/students/me');
-        return res?.data ?? res ?? {};
-      } catch {
-        return {
-          id: user?.studentId || user?.id || 1,
-          currentSemester: 5,
-          cgpa: 3.82,
-          maxCredits: 18,
-        };
-      }
+      const res = await api.get('/students/me');
+      return res?.data ?? res ?? null;
     },
   });
 
-  const studentId = studentProfile?.id || user?.studentId || user?.id || 1;
+  const studentId = studentProfile?.id || user?.studentId || null;
 
   // 2. Fetch Student Enrolled Courses
-  const { data: enrollmentsData, isLoading: isLoadingEnrollments } = useQuery({
+  const { data: enrollmentsData, isLoading: isLoadingEnrollments, isError: isEnrollmentsError, refetch: refetchEnrollments } = useQuery({
     queryKey: ['student-enrollments', studentId],
     queryFn: async () => {
       const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
@@ -84,6 +77,7 @@ export default function StudentCoursesPage() {
   // Enroll Mutation
   const enrollMutation = useMutation({
     mutationFn: async (sectionId) => {
+      if (!studentId) throw new Error('Student profile is still loading.');
       return api.post('/enrollments', {
         sectionId: Number(sectionId),
         studentId: Number(studentId),
@@ -93,12 +87,11 @@ export default function StudentCoursesPage() {
       toast.success('Successfully registered for course section!');
       queryClient.invalidateQueries({ queryKey: ['student-enrollments'] });
       queryClient.invalidateQueries({ queryKey: ['available-open-sections'] });
-      queryClient.invalidateQueries({ queryKey: ['student-timetable'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.TIMETABLE_SLOTS] });
       queryClient.invalidateQueries({ queryKey: ['student-attendance-summary'] });
     },
     onError: (err) => {
-      const msg = err.response?.data?.message || err.message || 'Failed to register for section';
-      toast.error(msg);
+      toast.error(getErrorMessage(err, 'Failed to register for section'));
     },
   });
 
@@ -111,12 +104,11 @@ export default function StudentCoursesPage() {
       toast.success('Course dropped successfully.');
       queryClient.invalidateQueries({ queryKey: ['student-enrollments'] });
       queryClient.invalidateQueries({ queryKey: ['available-open-sections'] });
-      queryClient.invalidateQueries({ queryKey: ['student-timetable'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.TIMETABLE_SLOTS] });
       queryClient.invalidateQueries({ queryKey: ['student-attendance-summary'] });
     },
     onError: (err) => {
-      const msg = err.response?.data?.message || err.message || 'Failed to drop course';
-      toast.error(msg);
+      toast.error(getErrorMessage(err, 'Failed to drop course'));
     },
   });
 
@@ -220,7 +212,7 @@ export default function StudentCoursesPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('enrolled')}
-          className={activeTab === 'enrolled' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'enrolled' ? 'btn-tab-active' : ''}`}
         >
           <BookOpen className="w-4 h-4" />
           <span>My Enrolled Courses ({enrollments.length})</span>
@@ -228,14 +220,22 @@ export default function StudentCoursesPage() {
 
         <button
           onClick={() => setActiveTab('catalog')}
-          className={activeTab === 'catalog' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'catalog' ? 'btn-tab-active' : ''}`}
         >
           <Plus className="w-4 h-4" />
           <span>Browse Open Sections & Electives ({availableSectionsToRegister.length})</span>
         </button>
       </div>
 
-      {activeTab === 'enrolled' ? (
+      {isProfileError || isEnrollmentsError ? (
+        <div className="glass-card rounded-2xl p-8 text-center space-y-3 border border-rose-500/30">
+          <p className="text-sm font-bold text-foreground">Unable to load your enrollment records</p>
+          <p className="text-xs text-muted-foreground">{getErrorMessage(profileError, 'Please try again.')}</p>
+          <button onClick={() => refetchEnrollments()} className="btn-secondary btn-sm mx-auto">
+            Retry
+          </button>
+        </div>
+      ) : activeTab === 'enrolled' ? (
         /* Enrolled Courses Tab */
         <div className="space-y-4">
           {isLoadingEnrollments ? (
@@ -354,7 +354,7 @@ export default function StudentCoursesPage() {
                   <button
                     key={item.id}
                     onClick={() => setDepartmentFilter(item.id)}
-                    className={departmentFilter === item.id ? 'btn-tab-active' : 'btn-tab'}
+                    className={`btn-tab ${departmentFilter === item.id ? 'btn-tab-active' : ''}`}
                   >
                     {item.label}
                   </button>

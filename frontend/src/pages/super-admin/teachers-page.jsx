@@ -1,6 +1,9 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '../../lib/api';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import api, { unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { exportToCsv, parseCsvString } from '../../lib/export-table';
+import { getLocalDateString } from '../../lib/formatters';
 import {
   BookOpen,
   Search,
@@ -38,6 +41,7 @@ export default function TeachersPage() {
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isOnboardModalOpen, setIsOnboardModalOpen] = useState(false);
+  const [isCreatingTeacher, setIsCreatingTeacher] = useState(false);
 
   // Multi-Select State
   const [selectedTeacherIds, setSelectedTeacherIds] = useState([]);
@@ -89,10 +93,26 @@ export default function TeachersPage() {
       if (selectedStatus) params.append('status', selectedStatus);
 
       const res = await api.get(`/teachers?${params.toString()}`);
-      return res;
+      return unwrapPaginatedResponse(res, 10);
     },
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    const hasOpenModal =
+      isDetailsOpen || isOnboardModalOpen || isBulkStatusModalOpen || isBulkImportOpen;
+    if (!hasOpenModal) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsDetailsOpen(false);
+        setIsOnboardModalOpen(false);
+        setIsBulkStatusModalOpen(false);
+        setIsBulkImportOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDetailsOpen, isOnboardModalOpen, isBulkStatusModalOpen, isBulkImportOpen]);
 
   // 2. Query Departments for filter & forms
   const { data: departmentsData } = useQuery({
@@ -125,13 +145,16 @@ export default function TeachersPage() {
   } = useQuery({
     queryKey: ['unassigned-sections', selectedTeacher?.departmentId],
     queryFn: async () => {
-      const res = await api.get('/teachers/unassigned-sections');
+      const qs = selectedTeacher?.departmentId
+        ? `?departmentId=${selectedTeacher.departmentId}`
+        : '';
+      const res = await api.get(`/teachers/unassigned-sections${qs}`);
       return res.data || [];
     },
     enabled: Boolean(selectedTeacher?.id && isDetailsOpen),
   });
 
-  const teachersList = responseData?.data || [];
+  const teachersList = responseData?.items || [];
   const pagination = responseData?.pagination || { total: 0, totalPages: 1 };
   const departments = departmentsData || [];
   const assignedSections = assignedSectionsData || [];
@@ -178,7 +201,7 @@ export default function TeachersPage() {
       'Lecturer', 'MS in Software Engineering (NUST)', 'Full-Stack Software Architecture', '0303-4445566', '2025-02-01'
     ];
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [
+    const csvContent = [
       headers.join(','),
       sample1.join(','),
       sample2.join(','),
@@ -186,13 +209,15 @@ export default function TeachersPage() {
       sample4.join(','),
     ].join('\n');
 
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', 'unismart_faculty_bulk_import_template.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.info('Sample faculty template downloaded!');
   };
 
@@ -207,70 +232,25 @@ export default function TeachersPage() {
       return;
     }
 
-    const headers = ['Employee ID', 'Full Name', 'Email', 'Phone', 'Department', 'Designation', 'Qualification', 'Specialization', 'Workload (Cr Hrs)', 'Status'];
-    const rows = targetTeachers.map((t) => [
-      `"${t.employeeId || ''}"`,
-      `"${t.fullName || `${t.firstName} ${t.lastName}`}"`,
-      `"${t.email || ''}"`,
-      `"${t.phoneNumber || ''}"`,
-      `"${t.departmentName || ''}"`,
-      `"${t.designation || ''}"`,
-      `"${t.qualification || ''}"`,
-      `"${t.specialization || ''}"`,
-      `"${t.currentWorkloadHours || 0} / ${t.maxWorkloadHours || 15}"`,
-      `"${t.status || 'active'}"`,
-    ]);
+    const columns = [
+      { header: 'Employee ID', accessor: (t) => t.employeeId || '' },
+      { header: 'Full Name', accessor: (t) => t.fullName || `${t.firstName || ''} ${t.lastName || ''}`.trim() },
+      { header: 'Email', accessor: (t) => t.email || '' },
+      { header: 'Phone', accessor: (t) => t.phoneNumber || '' },
+      { header: 'Department', accessor: (t) => t.departmentName || '' },
+      { header: 'Designation', accessor: (t) => t.designation || '' },
+      { header: 'Qualification', accessor: (t) => t.qualification || '' },
+      { header: 'Specialization', accessor: (t) => t.specialization || '' },
+      { header: 'Workload (Cr Hrs)', accessor: (t) => `${t.currentWorkloadHours || 0} / ${t.maxWorkloadHours || 15}` },
+      { header: 'Status', accessor: (t) => t.status || 'active' },
+    ];
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `unismart_faculty_export_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv(
+      targetTeachers,
+      columns,
+      `unismart_faculty_export_${getLocalDateString()}.csv`
+    );
     toast.success(`Exported ${targetTeachers.length} faculty records to CSV!`);
-  };
-
-  // Robust CSV String Parser
-  const parseCsvString = (text) => {
-    const lines = text.split(/\r\n|\n/).filter((line) => line.trim().length > 0);
-    if (lines.length < 2) return [];
-
-    const parseLine = (line) => {
-      const result = [];
-      let cur = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (c === '"') {
-          inQuotes = !inQuotes;
-        } else if (c === ',' && !inQuotes) {
-          result.push(cur.trim());
-          cur = '';
-        } else {
-          cur += c;
-        }
-      }
-      result.push(cur.trim());
-      return result;
-    };
-
-    const headers = parseLine(lines[0]).map((h) => h.replace(/^["']|["']$/g, '').trim());
-    const rows = [];
-
-    for (let i = 1; i < lines.length; i++) {
-      const values = parseLine(lines[i]).map((v) => v.replace(/^["']|["']$/g, '').trim());
-      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
-
-      const rowObj = {};
-      headers.forEach((h, hIdx) => {
-        rowObj[h] = values[hIdx] !== undefined ? values[hIdx] : '';
-      });
-      rows.push(rowObj);
-    }
-
-    return rows;
   };
 
   // Bulk Mutations
@@ -303,10 +283,10 @@ export default function TeachersPage() {
       setValidationReport(null);
       setBulkCsvText('');
       setBulkImportFileName('');
-      queryClient.invalidateQueries(['teachers-directory']);
+      queryClient.invalidateQueries({ queryKey: ['teachers-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to import faculty records.');
+      toast.error(getErrorMessage(err, 'Failed to import faculty records.'));
     },
   });
 
@@ -319,10 +299,10 @@ export default function TeachersPage() {
       toast.success(data.message || 'Employment status updated for selected faculty members!');
       setIsBulkStatusModalOpen(false);
       setSelectedTeacherIds([]);
-      queryClient.invalidateQueries(['teachers-directory']);
+      queryClient.invalidateQueries({ queryKey: ['teachers-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to update faculty status.');
+      toast.error(getErrorMessage(err, 'Failed to update faculty status.'));
     },
   });
 
@@ -337,10 +317,10 @@ export default function TeachersPage() {
       setSelectedSectionId('');
       refetchTeacherSections();
       refetchUnassigned();
-      queryClient.invalidateQueries(['teachers-directory']);
+      queryClient.invalidateQueries({ queryKey: ['teachers-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to allocate section. Schedule clash detected.');
+      toast.error(getErrorMessage(err, 'Failed to allocate section. Schedule clash detected.'));
     },
   });
 
@@ -353,10 +333,10 @@ export default function TeachersPage() {
       toast.success('Course section unassigned.');
       refetchTeacherSections();
       refetchUnassigned();
-      queryClient.invalidateQueries(['teachers-directory']);
+      queryClient.invalidateQueries({ queryKey: ['teachers-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to deallocate section.');
+      toast.error(getErrorMessage(err, 'Failed to deallocate section.'));
     },
   });
 
@@ -401,36 +381,33 @@ export default function TeachersPage() {
 
   const handleCreateTeacher = async (e) => {
     e.preventDefault();
+    if (isCreatingTeacher) return;
+    setIsCreatingTeacher(true);
     try {
-      // 1. Create User
-      const userRes = await api.post('/users', {
-        email: formData.email,
+      const payload = {
+        email: formData.email.trim(),
         password: formData.password,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        phoneNumber: formData.phoneNumber,
-        roles: ['teacher'],
-      });
-
-      const newUserId = userRes.data?.id;
-
-      // 2. Create Faculty Profile
-      await api.post('/teachers', {
-        userId: newUserId,
-        employeeId: formData.employeeId,
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        employeeId: formData.employeeId.trim(),
         departmentId: Number(formData.departmentId),
         designation: formData.designation,
-        qualification: formData.qualification,
-        specialization: formData.specialization,
         status: 'active',
-      });
+      };
+      if (formData.phoneNumber?.trim()) payload.phoneNumber = formData.phoneNumber.trim();
+      if (formData.qualification?.trim()) payload.qualification = formData.qualification.trim();
+      if (formData.specialization?.trim()) payload.specialization = formData.specialization.trim();
 
-      toast.success(`Faculty profile created for Prof. ${formData.firstName} ${formData.lastName}!`);
+      await api.post('/teachers', payload);
+
+      toast.success(`Faculty profile created for ${formData.firstName} ${formData.lastName}!`);
       setIsOnboardModalOpen(false);
       setFormData(initialFormData);
-      queryClient.invalidateQueries(['teachers-directory']);
+      queryClient.invalidateQueries({ queryKey: ['teachers-directory'] });
     } catch (err) {
-      toast.error(err.message || 'Failed to onboard faculty member.');
+      toast.error(getErrorMessage(err, 'Failed to onboard faculty member.'));
+    } finally {
+      setIsCreatingTeacher(false);
     }
   };
 
@@ -460,7 +437,7 @@ export default function TeachersPage() {
           <span className="font-bold text-foreground">
             {cur} / {max} <span className="text-[10px] text-muted-foreground font-sans">Cr Hrs</span>
           </span>
-          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold border ${colorClass}`}>
+          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${colorClass}`}>
             {percent > 100 ? 'Overload' : `${percent}%`}
           </span>
         </div>
@@ -1118,14 +1095,14 @@ export default function TeachersPage() {
               <button
                 type="button"
                 onClick={() => setImportInputMode('file')}
-                className={importInputMode === 'file' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${importInputMode === 'file' ? 'btn-tab-active' : ''}`}
               >
                 Upload CSV File
               </button>
               <button
                 type="button"
                 onClick={() => setImportInputMode('paste')}
-                className={importInputMode === 'paste' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${importInputMode === 'paste' ? 'btn-tab-active' : ''}`}
               >
                 Paste CSV Text
               </button>
@@ -1255,7 +1232,7 @@ export default function TeachersPage() {
                     <button
                       type="button"
                       onClick={() => setBulkPreviewFilter('all')}
-                      className={bulkPreviewFilter === 'all' ? 'btn-tab-active' : 'btn-tab'}
+                      className={`btn-tab ${bulkPreviewFilter === 'all' ? 'btn-tab-active' : ''}`}
                     >
                       All ({validationReport.results.length})
                     </button>
@@ -1663,9 +1640,10 @@ export default function TeachersPage() {
                 </button>
                 <button
                   type="submit"
+                  disabled={isCreatingTeacher}
                   className="btn-primary"
                 >
-                  Confirm &amp; Onboard Faculty
+                  {isCreatingTeacher ? 'Onboarding...' : 'Confirm & Onboard Faculty'}
                 </button>
               </div>
             </form>

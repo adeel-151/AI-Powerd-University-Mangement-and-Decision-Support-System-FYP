@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import api from '../../lib/api';
+import api, { unwrapApiData, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   BookOpen,
   Layers,
@@ -24,7 +25,7 @@ export default function AcademicsPage() {
 
   // New Course Form State
   const [courseForm, setCourseForm] = useState({
-    departmentId: 1,
+    departmentId: '',
     courseCode: '',
     title: '',
     creditHours: 3,
@@ -35,25 +36,28 @@ export default function AcademicsPage() {
 
   // New Section Form State
   const [sectionForm, setSectionForm] = useState({
-    courseId: 1,
-    sessionId: 1,
-    teacherId: 1,
+    courseId: '',
+    sessionId: '',
+    teacherId: '',
     sectionName: 'A',
     maxCapacity: 50,
-    status: 'active',
+    status: 'open',
   });
 
   // 1. Fetch Courses
   const {
     data: coursesData,
     isLoading: isCoursesLoading,
+    isError: isCoursesError,
+    error: coursesError,
+    refetch: refetchCourses,
   } = useQuery({
     queryKey: ['admin-courses', search],
     queryFn: async () => {
-      const params = new URLSearchParams({ limit: '20' });
+      const params = new URLSearchParams({ limit: '50' });
       if (search) params.append('search', search);
       const res = await api.get(`/courses?${params.toString()}`);
-      return res.data || [];
+      return unwrapPaginatedResponse(res, 50).items;
     },
   });
 
@@ -61,11 +65,14 @@ export default function AcademicsPage() {
   const {
     data: sectionsData,
     isLoading: isSectionsLoading,
+    isError: isSectionsError,
+    error: sectionsError,
+    refetch: refetchSections,
   } = useQuery({
     queryKey: ['admin-sections'],
     queryFn: async () => {
-      const res = await api.get('/sections?limit=20');
-      return res.data || [];
+      const res = await api.get('/sections?limit=50');
+      return unwrapPaginatedResponse(res, 50).items;
     },
   });
 
@@ -74,7 +81,8 @@ export default function AcademicsPage() {
     queryKey: ['admin-departments'],
     queryFn: async () => {
       const res = await api.get('/departments');
-      return res.data || [];
+      const items = unwrapApiData(res, []);
+      return Array.isArray(items) ? items : items?.items || [];
     },
   });
 
@@ -83,16 +91,26 @@ export default function AcademicsPage() {
     queryKey: ['admin-faculties'],
     queryFn: async () => {
       const res = await api.get('/faculties');
-      return res.data || [];
+      const items = unwrapApiData(res, []);
+      return Array.isArray(items) ? items : items?.items || [];
     },
   });
 
-  // 5. Fetch Teachers (for section assignment)
+  // 5. Fetch Teachers & Academic Sessions (for section assignment)
   const { data: teachersData } = useQuery({
     queryKey: ['teachers-simple-list'],
     queryFn: async () => {
-      const res = await api.get('/teachers?limit=50');
-      return res.data || [];
+      const res = await api.get('/teachers?limit=100');
+      return unwrapPaginatedResponse(res, 100).items;
+    },
+  });
+
+  const { data: sessionsData } = useQuery({
+    queryKey: ['admin-sessions-list'],
+    queryFn: async () => {
+      const res = await api.get('/academic-sessions');
+      const items = unwrapApiData(res, []);
+      return Array.isArray(items) ? items : items?.items || [];
     },
   });
 
@@ -101,9 +119,52 @@ export default function AcademicsPage() {
   const departments = departmentsData || [];
   const faculties = facultiesData || [];
   const teachers = teachersData || [];
+  const sessions = sessionsData || [];
+
+  useEffect(() => {
+    if (!isAddCourseModalOpen && !isAddSectionModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsAddCourseModalOpen(false);
+        setIsAddSectionModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAddCourseModalOpen, isAddSectionModalOpen]);
+
+  const handleOpenCourseModal = () => {
+    setCourseForm({
+      departmentId: departments[0]?.id ? String(departments[0].id) : '',
+      courseCode: '',
+      title: '',
+      creditHours: 3,
+      lectureHours: 3,
+      labHours: 0,
+      description: '',
+    });
+    setIsAddCourseModalOpen(true);
+  };
+
+  const handleOpenSectionModal = () => {
+    const activeSession = sessions.find((s) => s.isActive ?? s.is_active) || sessions[0];
+    setSectionForm({
+      courseId: courses[0]?.id ? String(courses[0].id) : '',
+      sessionId: activeSession?.id ? String(activeSession.id) : '',
+      teacherId: teachers[0]?.id ? String(teachers[0].id) : '',
+      sectionName: 'A',
+      maxCapacity: 50,
+      status: 'open',
+    });
+    setIsAddSectionModalOpen(true);
+  };
 
   const handleCreateCourse = async (e) => {
     e.preventDefault();
+    if (!courseForm.departmentId) {
+      toast.error('Please select a department.');
+      return;
+    }
     try {
       await api.post('/courses', {
         ...courseForm,
@@ -114,9 +175,9 @@ export default function AcademicsPage() {
       });
       toast.success(`Course ${courseForm.courseCode} created successfully!`);
       setIsAddCourseModalOpen(false);
-      queryClient.invalidateQueries(['admin-courses']);
+      queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
       setCourseForm({
-        departmentId: 1,
+        departmentId: departments[0]?.id ? String(departments[0].id) : '',
         courseCode: '',
         title: '',
         creditHours: 3,
@@ -125,25 +186,39 @@ export default function AcademicsPage() {
         description: '',
       });
     } catch (err) {
-      toast.error(err.message || 'Failed to create course.');
+      toast.error(getErrorMessage(err, 'Failed to create course.'));
     }
   };
 
   const handleCreateSection = async (e) => {
     e.preventDefault();
+    if (!sectionForm.courseId || !sectionForm.sessionId) {
+      toast.error('Please select both a course and an academic session.');
+      return;
+    }
     try {
-      await api.post('/sections', {
-        ...sectionForm,
+      const payload = {
         courseId: Number(sectionForm.courseId),
         sessionId: Number(sectionForm.sessionId),
-        teacherId: Number(sectionForm.teacherId),
+        sectionName: sectionForm.sectionName.trim().toUpperCase(),
         maxCapacity: Number(sectionForm.maxCapacity),
-      });
-      toast.success(`Section ${sectionForm.sectionName} created successfully!`);
+        status: sectionForm.status || 'open',
+      };
+      if (sectionForm.teacherId) {
+        payload.teacherId = Number(sectionForm.teacherId);
+      }
+      await api.post('/sections', payload);
+      toast.success(`Section ${payload.sectionName} created successfully!`);
       setIsAddSectionModalOpen(false);
-      queryClient.invalidateQueries(['admin-sections']);
+      queryClient.invalidateQueries({ queryKey: ['admin-sections'] });
+      setSectionForm((prev) => ({
+        ...prev,
+        sectionName: 'A',
+        maxCapacity: 50,
+        status: 'open',
+      }));
     } catch (err) {
-      toast.error(err.message || 'Failed to create section.');
+      toast.error(getErrorMessage(err, 'Failed to create section.'));
     }
   };
 
@@ -163,7 +238,8 @@ export default function AcademicsPage() {
         <div className="flex items-center gap-2">
           {activeTab === 'courses' && (
             <button
-              onClick={() => setIsAddCourseModalOpen(true)}
+              type="button"
+              onClick={handleOpenCourseModal}
               className="btn-primary"
             >
               <Plus className="w-4 h-4" />
@@ -173,7 +249,8 @@ export default function AcademicsPage() {
 
           {activeTab === 'sections' && (
             <button
-              onClick={() => setIsAddSectionModalOpen(true)}
+              type="button"
+              onClick={handleOpenSectionModal}
               className="btn-primary"
             >
               <Plus className="w-4 h-4" />
@@ -186,32 +263,36 @@ export default function AcademicsPage() {
       {/* Tabs Navigation */}
       <div className="flex items-center gap-2 border-b border-border/80 overflow-x-auto pb-2">
         <button
+          type="button"
           onClick={() => setActiveTab('courses')}
-          className={activeTab === 'courses' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'courses' ? 'btn-tab-active' : ''}`}
         >
           <BookOpen className="w-4 h-4" />
           <span>Courses Catalog ({courses.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('sections')}
-          className={activeTab === 'sections' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'sections' ? 'btn-tab-active' : ''}`}
         >
           <Users className="w-4 h-4" />
-          <span>Sections & Capacity ({sections.length})</span>
+          <span>Sections &amp; Capacity ({sections.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('departments')}
-          className={activeTab === 'departments' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'departments' ? 'btn-tab-active' : ''}`}
         >
           <Layers className="w-4 h-4" />
           <span>Departments ({departments.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('faculties')}
-          className={activeTab === 'faculties' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'faculties' ? 'btn-tab-active' : ''}`}
         >
           <Building className="w-4 h-4" />
           <span>Faculties ({faculties.length})</span>
@@ -239,6 +320,7 @@ export default function AcademicsPage() {
           </div>
 
           <div className="bento-card overflow-hidden">
+            <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-muted/30 border-b border-border/80 text-muted-foreground uppercase tracking-wider font-semibold">
                 <tr>
@@ -257,6 +339,15 @@ export default function AcademicsPage() {
                       <span>Loading courses...</span>
                     </td>
                   </tr>
+                ) : isCoursesError ? (
+                  <tr>
+                    <td colSpan="5" className="py-10 text-center space-y-2 text-destructive">
+                      <p className="font-semibold">{getErrorMessage(coursesError, 'Failed to load courses.')}</p>
+                      <button type="button" onClick={() => refetchCourses()} className="btn-secondary btn-sm">
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
                 ) : courses.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="py-12 text-center text-muted-foreground">
@@ -272,7 +363,7 @@ export default function AcademicsPage() {
                       <td className="py-3 px-4">
                         <div className="font-bold text-foreground text-xs">{course.title}</div>
                         <div className="text-[11px] text-muted-foreground truncate max-w-md">
-                          {course.description || 'Core Computer Science Curriculum'}
+                          {course.description || 'No description provided'}
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -282,11 +373,11 @@ export default function AcademicsPage() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-muted-foreground">
-                        {course.departmentName || 'Computer Science'}
+                        {course.departmentName || '—'}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary border border-primary/20 font-mono">
-                          {course.sectionCount || 1} Active
+                          {course.sectionCount ?? 0} Active
                         </span>
                       </td>
                     </tr>
@@ -294,6 +385,7 @@ export default function AcademicsPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -301,6 +393,7 @@ export default function AcademicsPage() {
       {/* TAB 2: SECTIONS & CAPACITY */}
       {activeTab === 'sections' && (
         <div className="bento-card overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-muted/30 border-b border-border/80 text-muted-foreground uppercase tracking-wider font-semibold">
               <tr>
@@ -318,6 +411,15 @@ export default function AcademicsPage() {
                   <td colSpan="6" className="py-12 text-center text-muted-foreground">
                     <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin mx-auto mb-2" />
                     <span>Loading section allocations...</span>
+                  </td>
+                </tr>
+              ) : isSectionsError ? (
+                <tr>
+                  <td colSpan="6" className="py-10 text-center space-y-2 text-destructive">
+                    <p className="font-semibold">{getErrorMessage(sectionsError, 'Failed to load sections.')}</p>
+                    <button type="button" onClick={() => refetchSections()} className="btn-secondary btn-sm">
+                      Retry
+                    </button>
                   </td>
                 </tr>
               ) : sections.length === 0 ? (
@@ -338,22 +440,22 @@ export default function AcademicsPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-semibold text-foreground text-xs">
-                        {section.teacherName || 'Faculty Assigned'}
+                        {section.teacherName || 'Unassigned'}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground font-mono">
-                      {section.sessionName || 'Fall 2026'}
+                      {section.sessionName || '—'}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <div className="inline-flex items-center gap-1 font-mono font-bold text-xs">
-                        <span className="text-primary">{section.enrolledCount || 3}</span>
+                        <span className="text-primary">{section.enrolledCount ?? 0}</span>
                         <span className="text-muted-foreground">/</span>
-                        <span>{section.maxCapacity || 50}</span>
+                        <span>{section.maxCapacity ?? 50}</span>
                       </div>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 capitalize">
-                        {section.status || 'Active'}
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 capitalize">
+                        {section.status || 'open'}
                       </span>
                     </td>
                   </tr>
@@ -361,6 +463,7 @@ export default function AcademicsPage() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -417,9 +520,16 @@ export default function AcademicsPage() {
 
       {/* Add Course Modal */}
       {isAddCourseModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="modal-surface w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5 relative">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsAddCourseModalOpen(false)}
+        >
+          <div
+            className="modal-surface w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
+              type="button"
               onClick={() => setIsAddCourseModalOpen(false)}
               className="btn-icon-sm absolute right-4 top-4"
             >
@@ -428,7 +538,7 @@ export default function AcademicsPage() {
 
             <div className="space-y-1">
               <h3 className="text-xl font-bold tracking-tight text-foreground">Add Accredited Course</h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Registers new curriculum course into university catalog with credit allocation.
               </p>
             </div>
@@ -449,10 +559,12 @@ export default function AcademicsPage() {
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-foreground">Department</label>
                   <select
+                    required
                     value={courseForm.departmentId}
-                    onChange={(e) => setCourseForm({ ...courseForm, departmentId: Number(e.target.value) })}
+                    onChange={(e) => setCourseForm({ ...courseForm, departmentId: e.target.value })}
                     className="input-pro text-xs cursor-pointer"
                   >
+                    <option value="">Select Department</option>
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.code} - {d.name}
@@ -546,9 +658,16 @@ export default function AcademicsPage() {
 
       {/* Add Section Modal */}
       {isAddSectionModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="modal-surface w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5 relative">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsAddSectionModalOpen(false)}
+        >
+          <div
+            className="modal-surface w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
+              type="button"
               onClick={() => setIsAddSectionModalOpen(false)}
               className="btn-icon-sm absolute right-4 top-4"
             >
@@ -566,13 +685,32 @@ export default function AcademicsPage() {
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-foreground">Target Course</label>
                 <select
+                  required
                   value={sectionForm.courseId}
-                  onChange={(e) => setSectionForm({ ...sectionForm, courseId: Number(e.target.value) })}
+                  onChange={(e) => setSectionForm({ ...sectionForm, courseId: e.target.value })}
                   className="input-pro text-xs cursor-pointer"
                 >
+                  <option value="">Select Course</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.courseCode} - {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">Academic Session</label>
+                <select
+                  required
+                  value={sectionForm.sessionId}
+                  onChange={(e) => setSectionForm({ ...sectionForm, sessionId: e.target.value })}
+                  className="input-pro text-xs cursor-pointer"
+                >
+                  <option value="">Select Academic Session</option>
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
                     </option>
                   ))}
                 </select>
@@ -605,12 +743,13 @@ export default function AcademicsPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">Assigned Professor</label>
+                <label className="text-xs font-semibold text-foreground">Assigned Instructor</label>
                 <select
                   value={sectionForm.teacherId}
-                  onChange={(e) => setSectionForm({ ...sectionForm, teacherId: Number(e.target.value) })}
+                  onChange={(e) => setSectionForm({ ...sectionForm, teacherId: e.target.value })}
                   className="input-pro text-xs cursor-pointer"
                 >
+                  <option value="">Unassigned (Assign Later)</option>
                   {teachers.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.fullName} ({t.employeeId}) - {t.designation}

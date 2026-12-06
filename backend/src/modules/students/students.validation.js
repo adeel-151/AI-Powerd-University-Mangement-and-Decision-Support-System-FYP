@@ -176,6 +176,7 @@ const updateStudentSchema = Joi.object({
   phoneNumber: Joi.string()
     .trim()
     .pattern(/^(\+92|0)?3[0-9]{2}-?[0-9]{7}$/)
+    .allow('', null)
     .messages({
       'string.pattern.base': 'Phone number must be a valid mobile number (e.g., 0300-1234567 or +923001234567)',
     }),
@@ -188,18 +189,18 @@ const updateStudentSchema = Joi.object({
   currentSemester: Joi.number().integer().min(1).max(12),
   cgpa: Joi.number().precision(2).min(0.0).max(4.0),
   status: Joi.string().valid('active', 'suspended', 'graduated', 'withdrawn', 'on_leave'),
-  admissionDate: Joi.date().iso(),
-  gender: Joi.string().valid('Male', 'Female', 'Other'),
-  dateOfBirth: Joi.date().iso().max('now'),
-  cnic: Joi.string().trim(),
-  fatherName: Joi.string().trim().min(2).max(100),
-  guardianPhone: Joi.string().trim(),
-  address: Joi.string().trim().min(5).max(300),
-  city: Joi.string().trim().min(2).max(100),
-  admissionQuota: Joi.string().valid('merit', 'self_finance', 'sports', 'reserved', 'international', 'transfer'),
-  previousDegree: Joi.string().trim().max(100),
-  previousMarksPercentage: Joi.number().precision(2).min(40.0).max(100.0),
-  previousGpa: Joi.number().precision(2).min(1.0).max(4.0),
+  admissionDate: Joi.date().iso().allow('', null),
+  gender: Joi.string().valid('Male', 'Female', 'Other').allow('', null),
+  dateOfBirth: Joi.date().iso().max('now').allow('', null),
+  cnic: Joi.string().trim().allow('', null),
+  fatherName: Joi.string().trim().min(2).max(100).allow('', null),
+  guardianPhone: Joi.string().trim().allow('', null),
+  address: Joi.string().trim().min(5).max(300).allow('', null),
+  city: Joi.string().trim().min(2).max(100).allow('', null),
+  admissionQuota: Joi.string().valid('merit', 'self_finance', 'sports', 'reserved', 'international', 'transfer').allow('', null),
+  previousDegree: Joi.string().trim().max(100).allow('', null),
+  previousMarksPercentage: Joi.number().precision(2).min(40.0).max(100.0).allow('', null),
+  previousGpa: Joi.number().precision(2).min(1.0).max(4.0).allow('', null),
   previousInstitution: Joi.string().trim().max(200).allow('', null),
 }).min(1).messages({
   'object.min': 'At least one field must be provided for update',

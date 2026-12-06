@@ -1,9 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { printElementById } from '../../lib/print-document';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
+import { buildSemesterGroups } from '../../lib/formatters';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   Award,
   GraduationCap,
@@ -25,43 +27,25 @@ export default function StudentResultsPage() {
   const { data: studentProfile } = useQuery({
     queryKey: ['student-me'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/students/me');
-        return res?.data ?? res ?? {};
-      } catch {
-        return {
-          id: user?.studentId || user?.id || 1,
-          rollNumber: user?.rollNumber || 'US-2022-CS-00001',
-          registrationNo: 'REG-2022-CS-01',
-          fullName: user?.name || 'Adeel Ahmad',
-          programName: 'Bachelor of Science in Computer Science',
-          programTotalCredits: 136,
-          currentSemester: 8,
-          cgpa: '3.65',
-        };
-      }
+      const res = await api.get('/students/me');
+      return res?.data ?? res ?? null;
     },
   });
 
-  const studentId = studentProfile?.id || user?.studentId || user?.id || 1;
+  const studentId = studentProfile?.id || user?.studentId || null;
 
   // 2. Fetch Full Academic Summary (Transcript by Course & Semester)
-  const { data: academicSummaryData, isLoading: isLoadingSummary } = useQuery({
+  const {
+    data: academicSummaryData,
+    isLoading: isLoadingSummary,
+    isError: isSummaryError,
+    error: summaryError,
+    refetch: refetchSummary,
+  } = useQuery({
     queryKey: ['student-academic-summary', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/students/${studentId}/academic-summary`);
-        return res?.data ?? res ?? {};
-      } catch {
-        return {
-          studentId,
-          cgpa: '3.65',
-          totalEnrollments: 0,
-          completedCourses: 0,
-          earnedCredits: 0,
-          enrollments: [],
-        };
-      }
+      const res = await api.get(`/students/${studentId}/academic-summary`);
+      return res?.data ?? res ?? {};
     },
     enabled: Boolean(studentId),
   });
@@ -70,67 +54,34 @@ export default function StudentResultsPage() {
   const { data: examResultsData = [], isLoading: isLoadingExams } = useQuery({
     queryKey: ['student-exam-results', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/results/student/${studentId}`);
-        const raw = res?.data ?? res;
-        return Array.isArray(raw)
-          ? raw
-          : Array.isArray(raw?.data)
-          ? raw.data
-          : Array.isArray(raw?.results)
-          ? raw.results
-          : [];
-      } catch {
-        return [];
-      }
+      const res = await api.get(`/results/student/${studentId}`);
+      const raw = res?.data ?? res;
+      return Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.data)
+        ? raw.data
+        : Array.isArray(raw?.results)
+        ? raw.results
+        : [];
     },
     enabled: Boolean(studentId),
   });
+
+  useEffect(() => {
+    if (!showTranscriptModal) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowTranscriptModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showTranscriptModal]);
 
   const enrollments = useMemo(() => {
     return academicSummaryData?.enrollments || [];
   }, [academicSummaryData]);
 
   // Group enrollments by academic session / semester
-  const semesterGroups = useMemo(() => {
-    const map = new Map();
-    enrollments.forEach((enr) => {
-      const session = enr.sessionName || 'Fall 2026';
-      if (!map.has(session)) {
-        map.set(session, {
-          sessionName: session,
-          sessionCode: enr.sessionCode,
-          courses: [],
-          totalCredits: 0,
-          earnedCredits: 0,
-          qualityPoints: 0,
-        });
-      }
-      const grp = map.get(session);
-      grp.courses.push(enr);
-
-      const ch = Number(enr.creditHours) || 3;
-      grp.totalCredits += ch;
-
-      if (enr.status === 'completed' && enr.grade && enr.grade !== 'F' && enr.grade !== 'W') {
-        grp.earnedCredits += ch;
-        const gp = Number(enr.gradePoints) || 0;
-        grp.qualityPoints += gp * ch;
-      }
-    });
-
-    const list = Array.from(map.values()).map((grp) => ({
-      ...grp,
-      sgpa:
-        grp.earnedCredits > 0
-          ? (grp.qualityPoints / grp.earnedCredits).toFixed(2)
-          : grp.courses.every((c) => c.status === 'enrolled')
-          ? 'In Progress'
-          : '0.00',
-    }));
-
-    return list;
-  }, [enrollments]);
+  const semesterGroups = useMemo(() => buildSemesterGroups(enrollments), [enrollments]);
 
   // Distinct sessions for filter
   const sessionOptions = useMemo(() => {
@@ -147,7 +98,7 @@ export default function StudentResultsPage() {
   const totalEarnedCredits = Number(academicSummaryData?.earnedCredits) || 0;
   const programTotalCredits = Number(studentProfile?.programTotalCredits || 136);
   const degreeProgressPercent = Math.min(100, Math.round((totalEarnedCredits / programTotalCredits) * 100));
-  const cgpaValue = Number(studentProfile?.cgpa ?? academicSummaryData?.cgpa ?? 3.65).toFixed(2);
+  const cgpaValue = Number(studentProfile?.cgpa ?? academicSummaryData?.cgpa ?? 0).toFixed(2);
 
   const handlePrintTranscript = () => {
     printElementById('student-official-transcript-print-area', `Transcript_${studentProfile?.rollNumber || 'Student'}`);
@@ -159,7 +110,7 @@ export default function StudentResultsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
               Official Academic Records
             </span>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -190,11 +141,11 @@ export default function StudentResultsPage() {
           <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/10 rounded-full blur-xl pointer-events-none" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Cumulative CGPA</span>
-            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
+            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
               <Award className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl font-black mt-2 tracking-tight text-purple-400">
+          <p className="text-2xl font-black mt-2 tracking-tight text-purple-600 dark:text-purple-400">
             {cgpaValue}{' '}
             <span className="text-xs text-muted-foreground font-normal">/ 4.00</span>
           </p>
@@ -244,10 +195,10 @@ export default function StudentResultsPage() {
               <Sparkles className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-base font-extrabold mt-2 tracking-tight text-amber-400">
-            {Number(cgpaValue) >= 3.7 ? "Dean's Honor List" : 'Active Regular'}
+          <p className="text-base font-extrabold mt-2 tracking-tight text-amber-600 dark:text-amber-400">
+            {Number(cgpaValue) >= 3.7 ? "Dean's Honor List" : Number(cgpaValue) === 0 ? 'Fresh Intake' : 'Active Regular'}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1">Fall 2026 Academic Term</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Academic Standing</p>
         </div>
       </div>
 
@@ -255,7 +206,7 @@ export default function StudentResultsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('transcript')}
-          className={activeTab === 'transcript' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'transcript' ? 'btn-tab-active' : ''}`}
         >
           <FileText className="w-4 h-4" />
           <span>Semester-wise Official Transcript ({semesterGroups.length} Terms)</span>
@@ -263,14 +214,22 @@ export default function StudentResultsPage() {
 
         <button
           onClick={() => setActiveTab('exams')}
-          className={activeTab === 'exams' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'exams' ? 'btn-tab-active' : ''}`}
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>Exam Assessments & Component Scores ({examResultsData.length})</span>
         </button>
       </div>
 
-      {activeTab === 'transcript' ? (
+      {isSummaryError ? (
+        <div className="glass-card rounded-2xl p-8 text-center space-y-2 border border-rose-500/30">
+          <p className="text-sm font-bold text-foreground">Unable to load academic transcript</p>
+          <p className="text-xs text-muted-foreground">{getErrorMessage(summaryError, 'Please try again.')}</p>
+          <button onClick={() => refetchSummary()} className="btn-secondary btn-sm mx-auto">
+            Retry
+          </button>
+        </div>
+      ) : activeTab === 'transcript' ? (
         /* Semester-wise Transcript View */
         <div className="space-y-6">
           {/* Filter Bar */}
@@ -282,7 +241,7 @@ export default function StudentResultsPage() {
                   <button
                     key={term}
                     onClick={() => setSelectedSemester(term)}
-                    className={selectedSemester === term ? 'btn-tab-active' : 'btn-tab'}
+                    className={`btn-tab ${selectedSemester === term ? 'btn-tab-active' : ''}`}
                   >
                     {term === 'all' ? 'All Semesters' : term}
                   </button>
@@ -302,8 +261,8 @@ export default function StudentResultsPage() {
               No academic results recorded yet for this selection.
             </div>
           ) : (
-            filteredSemesterGroups.map((group, grpIdx) => (
-              <div key={grpIdx} className="glass-card rounded-2xl overflow-hidden border border-border">
+            filteredSemesterGroups.map((group) => (
+              <div key={group.sessionName} className="glass-card rounded-2xl overflow-hidden border border-border">
                 {/* Semester Group Header */}
                 <div className="p-4 bg-muted/30 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
@@ -343,8 +302,8 @@ export default function StudentResultsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/60">
-                      {group.courses.map((course, cIdx) => (
-                        <tr key={cIdx} className="hover:bg-muted/20 transition-colors">
+                      {group.courses.map((course) => (
+                        <tr key={course.id || course.courseCode} className="hover:bg-muted/20 transition-colors">
                           <td className="px-4 py-3">
                             <span className="font-mono font-bold text-primary mr-2">
                               {course.courseCode}
@@ -433,7 +392,7 @@ export default function StudentResultsPage() {
                     const pct = Number(resItem.percentage ?? (total > 0 ? (marks / total) * 100 : 0));
 
                     return (
-                      <tr key={idx} className="hover:bg-muted/20 transition-colors">
+                      <tr key={resItem.id || `${resItem.courseCode}-${resItem.examTitle}-${idx}`} className="hover:bg-muted/20 transition-colors">
                         <td className="px-4 py-3">
                           <span className="font-mono font-bold text-primary mr-1">
                             {resItem.courseCode}
@@ -482,8 +441,17 @@ export default function StudentResultsPage() {
 
       {/* Official Printable Academic Transcript Modal */}
       {showTranscriptModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="modal-surface w-full max-w-4xl rounded-2xl overflow-hidden my-auto flex flex-col max-h-[92vh]">
+        <div
+          onClick={() => setShowTranscriptModal(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Official Academic Transcript Print Preview"
+            className="modal-surface w-full max-w-4xl rounded-2xl overflow-hidden my-auto flex flex-col max-h-[92vh]"
+          >
             {/* Modal Controls Bar */}
             <div className="modal-header p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -530,22 +498,22 @@ export default function StudentResultsPage() {
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-bold">Roll Number</span>
-                  <strong className="text-slate-900 font-mono font-bold">{studentProfile?.rollNumber}</strong>
+                  <strong className="text-slate-900 font-mono font-bold">{studentProfile?.rollNumber || 'N/A'}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-bold">Registration No</span>
-                  <strong className="text-slate-900 font-mono font-bold">{studentProfile?.registrationNo || 'REG-2022-001'}</strong>
+                  <strong className="text-slate-900 font-mono font-bold">{studentProfile?.registrationNo || 'N/A'}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase font-bold">Academic Degree</span>
-                  <strong className="text-slate-900 font-bold">{studentProfile?.programName || 'BS Computer Science'}</strong>
+                  <strong className="text-slate-900 font-bold">{studentProfile?.programName || 'N/A'}</strong>
                 </div>
               </div>
 
               {/* Semester Summaries & Course Tables */}
               <div className="space-y-4 py-4">
-                {semesterGroups.map((grp, i) => (
-                  <div key={i} className="border border-slate-300 rounded overflow-hidden">
+                {semesterGroups.map((grp) => (
+                  <div key={grp.sessionName} className="border border-slate-300 rounded overflow-hidden">
                     <div className="bg-slate-100 px-3 py-1.5 flex items-center justify-between text-xs font-bold border-b border-slate-300">
                       <span>{grp.sessionName}</span>
                       <span>Credits: {grp.totalCredits} CH • SGPA: {grp.sgpa}</span>
@@ -562,8 +530,8 @@ export default function StudentResultsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
-                        {grp.courses.map((c, j) => (
-                          <tr key={j}>
+                        {grp.courses.map((c) => (
+                          <tr key={c.id || c.courseCode}>
                             <td className="px-3 py-1 font-mono font-bold text-slate-900">{c.courseCode}</td>
                             <td className="px-3 py-1 text-slate-800">{c.courseTitle}</td>
                             <td className="px-3 py-1 text-center text-slate-700">{c.creditHours || 3}</td>

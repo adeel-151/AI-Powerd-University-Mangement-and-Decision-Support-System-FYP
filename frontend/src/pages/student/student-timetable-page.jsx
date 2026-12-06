@@ -17,6 +17,9 @@ import {
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { BrandLogo } from '../../components/common/brand-logo';
+import { QUERY_KEYS } from '../../lib/query-keys';
+
+const weekDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
 
 export default function StudentTimetablePage() {
   const navigate = useNavigate();
@@ -25,10 +28,10 @@ export default function StudentTimetablePage() {
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'week'
 
   // Current day of week (lowercase)
-  const currentDayName = useMemo(() => {
+  const [currentDayName] = useState(() => {
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     return days[new Date().getDay()];
-  }, []);
+  });
 
   const [selectedDay, setSelectedDay] = useState(
     ['saturday', 'sunday'].includes(currentDayName) ? 'monday' : currentDayName
@@ -38,35 +41,20 @@ export default function StudentTimetablePage() {
   const { data: studentProfile } = useQuery({
     queryKey: ['student-me-timetable'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/students/me');
-        return res.data?.data || res.data || res || {};
-      } catch {
-        return {
-          id: 1,
-          rollNumber: 'BSCS-F22-001',
-          fullName: `${user?.firstName || 'Adeel'} ${user?.lastName || 'Ahmad'}`,
-          programName: 'Bachelor of Science in Computer Science',
-          sectionName: 'BSCS-5A',
-          currentSemester: 5,
-        };
-      }
+      const res = await api.get('/students/me');
+      return res?.data ?? res ?? null;
     },
   });
 
-  const studentId = studentProfile?.id || 1;
+  const studentId = studentProfile?.id || user?.studentId || null;
 
   // Enrolled courses to know student's active sections & registered subjects
   const { data: enrollmentsData = [] } = useQuery({
     queryKey: ['student-enrolled-courses-tt', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
-        const list = res.data?.data || res.data;
-        return Array.isArray(list) ? list : [];
-      } catch {
-        return [];
-      }
+      const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
+      const list = res?.data ?? res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(studentId),
   });
@@ -75,141 +63,15 @@ export default function StudentTimetablePage() {
   const {
     data: timetableSlotsData = [],
     isLoading,
+    isError,
     refetch,
     isRefetching,
   } = useQuery({
-    queryKey: ['student-full-timetable', studentId],
+    queryKey: [QUERY_KEYS.TIMETABLE_SLOTS, 'student', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/timetable?studentId=${studentId}`);
-        const list = res.data?.data || res.data;
-        if (Array.isArray(list) && list.length > 0) return list;
-        throw new Error('No timetable slots returned');
-      } catch {
-        // High-fidelity fallback timetable matching student's section
-        return [
-          {
-            id: 101,
-            dayOfWeek: 'monday',
-            startTime: '08:30:00',
-            endTime: '10:00:00',
-            courseCode: 'CS-301',
-            courseTitle: 'Artificial Intelligence',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Hall 402',
-            building: 'CS Block',
-            teacherName: 'Dr. Tariq Mahmood',
-          },
-          {
-            id: 102,
-            dayOfWeek: 'monday',
-            startTime: '10:15:00',
-            endTime: '11:45:00',
-            courseCode: 'CS-202',
-            courseTitle: 'Database Systems',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Hall 201',
-            building: 'Academic Block A',
-            teacherName: 'Dr. Sarah Jenkins',
-          },
-          {
-            id: 103,
-            dayOfWeek: 'tuesday',
-            startTime: '09:00:00',
-            endTime: '10:30:00',
-            courseCode: 'SE-302',
-            courseTitle: 'Software Architecture & Design',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Lecture Room 304',
-            building: 'CS Block',
-            teacherName: 'Engr. Ayesha Malik',
-          },
-          {
-            id: 104,
-            dayOfWeek: 'tuesday',
-            startTime: '11:00:00',
-            endTime: '13:00:00',
-            courseCode: 'CS-202L',
-            courseTitle: 'Database Systems Laboratory',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Lab 102',
-            building: 'IT Ground Floor',
-            teacherName: 'Lab Engr. Bilal Khan',
-          },
-          {
-            id: 105,
-            dayOfWeek: 'wednesday',
-            startTime: '08:30:00',
-            endTime: '10:00:00',
-            courseCode: 'CS-301',
-            courseTitle: 'Artificial Intelligence',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Hall 402',
-            building: 'CS Block',
-            teacherName: 'Dr. Tariq Mahmood',
-          },
-          {
-            id: 106,
-            dayOfWeek: 'wednesday',
-            startTime: '10:15:00',
-            endTime: '11:45:00',
-            courseCode: 'CS-303',
-            courseTitle: 'Computer Networks',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Auditorium 1',
-            building: 'Academic Block B',
-            teacherName: 'Dr. Usman Farooq',
-          },
-          {
-            id: 107,
-            dayOfWeek: 'thursday',
-            startTime: '09:00:00',
-            endTime: '10:30:00',
-            courseCode: 'SE-302',
-            courseTitle: 'Software Architecture & Design',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Lecture Room 304',
-            building: 'CS Block',
-            teacherName: 'Engr. Ayesha Malik',
-          },
-          {
-            id: 108,
-            dayOfWeek: 'thursday',
-            startTime: '11:00:00',
-            endTime: '13:00:00',
-            courseCode: 'CS-303L',
-            courseTitle: 'Computer Networks Laboratory',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Cisco Networking Lab 201',
-            building: 'Academic Block B',
-            teacherName: 'Engr. Hamza Raza',
-          },
-          {
-            id: 109,
-            dayOfWeek: 'friday',
-            startTime: '08:30:00',
-            endTime: '10:00:00',
-            courseCode: 'CS-202',
-            courseTitle: 'Database Systems',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Hall 201',
-            building: 'Academic Block A',
-            teacherName: 'Dr. Sarah Jenkins',
-          },
-          {
-            id: 110,
-            dayOfWeek: 'friday',
-            startTime: '10:15:00',
-            endTime: '11:45:00',
-            courseCode: 'HU-104',
-            courseTitle: 'Technical & Business Writing',
-            sectionName: studentProfile?.sectionName || 'BSCS-5A',
-            roomNumber: 'Room 105',
-            building: 'Humanities Wing',
-            teacherName: 'Prof. Maryam Siddiqui',
-          },
-        ];
-      }
+      const res = await api.get(`/timetable?studentId=${studentId}`);
+      const list = res?.data ?? res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(studentId),
   });
@@ -251,7 +113,6 @@ export default function StudentTimetablePage() {
 
   // Group by day for weekly matrix
   const weekMatrix = useMemo(() => {
-    const weekDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
     const grouped = {};
     weekDays.forEach((d) => {
       grouped[d] = slots
@@ -301,14 +162,14 @@ export default function StudentTimetablePage() {
           <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border text-xs font-semibold">
             <button
               onClick={() => setViewMode('day')}
-              className={viewMode === 'day' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${viewMode === 'day' ? 'btn-tab-active' : ''}`}
             >
               <List className="w-3.5 h-3.5" />
               <span>Day View</span>
             </button>
             <button
               onClick={() => setViewMode('week')}
-              className={viewMode === 'week' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${viewMode === 'week' ? 'btn-tab-active' : ''}`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Full Week</span>
@@ -360,9 +221,9 @@ export default function StudentTimetablePage() {
             Section Allotted
           </span>
           <div className="text-2xl font-black text-foreground">
-            {studentProfile?.sectionName || 'BSCS-5A'}
+            {studentProfile?.sectionName || 'N/A'}
           </div>
-          <span className="text-[11px] text-muted-foreground">Morning Shift</span>
+          <span className="text-[11px] text-muted-foreground">Assigned Section</span>
         </div>
 
         <div className="bento-card p-4 space-y-1">
@@ -387,12 +248,12 @@ export default function StudentTimetablePage() {
           <div className="flex items-center justify-between">
             <div>
               <BrandLogo theme="light" className="h-8 w-auto mb-1" />
-              <h3 className="text-xs font-semibold text-slate-600">Weekly Classroom Timetable — Fall 2026</h3>
+              <h3 className="text-xs font-semibold text-slate-600">Weekly Classroom Timetable</h3>
             </div>
             <div className="text-right text-xs">
-              <p className="font-bold">{studentProfile?.fullName}</p>
-              <p className="font-mono">{studentProfile?.rollNumber}</p>
-              <p>Section: {studentProfile?.sectionName || 'BSCS-5A'}</p>
+              <p className="font-bold">{studentProfile?.fullName || 'Student'}</p>
+              <p className="font-mono">{studentProfile?.rollNumber || 'N/A'}</p>
+              <p>Section: {studentProfile?.sectionName || 'N/A'}</p>
             </div>
           </div>
         </div>
@@ -438,6 +299,14 @@ export default function StudentTimetablePage() {
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="h-32 rounded-2xl bg-card border border-border animate-pulse" />
                 ))}
+              </div>
+            ) : isError ? (
+              <div className="p-8 text-center rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2">
+                <h4 className="text-sm font-bold text-foreground">Unable to Load Timetable</h4>
+                <p className="text-xs text-muted-foreground">Please try refreshing your schedule.</p>
+                <button onClick={() => refetch()} className="btn-secondary btn-sm mx-auto">
+                  Retry
+                </button>
               </div>
             ) : daySchedule.length === 0 ? (
               <div className="p-12 text-center rounded-2xl bg-muted/20 border border-dashed border-border space-y-2">
@@ -486,7 +355,10 @@ export default function StudentTimetablePage() {
                       <div className="pt-3 border-t border-border/60 flex items-center justify-between text-xs text-foreground font-medium">
                         <span className="flex items-center gap-1.5 font-mono">
                           <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                          <span>{slot.roomNumber} ({slot.building})</span>
+                          <span>
+                            {slot.roomNumber || 'TBA'}
+                            {slot.building ? ` (${slot.building})` : ''}
+                          </span>
                         </span>
                         <span className="text-[11px] font-mono text-muted-foreground">
                           {slot.sectionName}

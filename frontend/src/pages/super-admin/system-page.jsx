@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
 import { QUERY_KEYS } from '../../lib/query-keys';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDateTime } from '../../lib/formatters';
 import { useRealtimeStore } from '../../store/realtime.store';
 import {
   Database,
@@ -31,11 +33,8 @@ export default function SystemPage() {
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [isQueueingBackup, setIsQueueingBackup] = useState(false);
 
-  // Institutional configuration local form state
-  const [minAttendancePct, setMinAttendancePct] = useState(75);
-  const [criticalAttendancePct, setCriticalAttendancePct] = useState(65);
-  const [minSessionsWarning, setMinSessionsWarning] = useState(2);
-  const [passingGradePct, setPassingGradePct] = useState(50);
+  // Local draft overrides (avoids overwriting unsaved edits on query refetch)
+  const [draftRules, setDraftRules] = useState({});
 
   // Restore confirmation modal state
   const [restoreTarget, setRestoreTarget] = useState(null);
@@ -56,6 +55,7 @@ export default function SystemPage() {
   // 2. Fetch Institutional Rules (Attendance Threshold & Grading Scale)
   const {
     data: settingsData,
+    isLoading: isSettingsLoading,
     refetch: refetchSettings,
   } = useQuery({
     queryKey: QUERY_KEYS.SYSTEM_SETTINGS,
@@ -65,16 +65,29 @@ export default function SystemPage() {
     },
   });
 
+  const minAttendancePct =
+    draftRules.minAttendancePct ??
+    Number(settingsData?.attendance_threshold?.minimumPercentage ?? 75);
+  const criticalAttendancePct =
+    draftRules.criticalAttendancePct ??
+    Number(settingsData?.attendance_threshold?.criticalPercentage ?? 65);
+  const minSessionsWarning =
+    draftRules.minSessionsWarning ??
+    Number(settingsData?.attendance_threshold?.minimumSessionsForWarning ?? 2);
+  const passingGradePct =
+    draftRules.passingGradePct ??
+    Number(settingsData?.grading_scale?.passingPercentage ?? 50);
+
   useEffect(() => {
-    if (settingsData?.attendance_threshold) {
-      setMinAttendancePct(Number(settingsData.attendance_threshold.minimumPercentage ?? 75));
-      setCriticalAttendancePct(Number(settingsData.attendance_threshold.criticalPercentage ?? 65));
-      setMinSessionsWarning(Number(settingsData.attendance_threshold.minimumSessionsForWarning ?? 2));
-    }
-    if (settingsData?.grading_scale) {
-      setPassingGradePct(Number(settingsData.grading_scale.passingPercentage ?? 50));
-    }
-  }, [settingsData]);
+    if (!restoreTarget) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setRestoreTarget(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [restoreTarget]);
 
   // 3. Fetch Available Database Backups
   const {
@@ -140,9 +153,16 @@ export default function SystemPage() {
       }),
     onSuccess: () => {
       toast.success('Attendance threshold rules updated and persisted.');
+      setDraftRules((prev) => {
+        const next = { ...prev };
+        delete next.minAttendancePct;
+        delete next.criticalAttendancePct;
+        delete next.minSessionsWarning;
+        return next;
+      });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_SETTINGS });
     },
-    onError: (err) => toast.error(err.message || 'Failed to save attendance rules.'),
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to save attendance rules.')),
   });
 
   // Save Grading Scale Passing Threshold
@@ -161,9 +181,14 @@ export default function SystemPage() {
     },
     onSuccess: () => {
       toast.success('Institutional grading passing threshold updated.');
+      setDraftRules((prev) => {
+        const next = { ...prev };
+        delete next.passingGradePct;
+        return next;
+      });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SYSTEM_SETTINGS });
     },
-    onError: (err) => toast.error(err.message || 'Failed to update grading scale.'),
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to update grading scale.')),
   });
 
   // Restore Snapshot Mutation
@@ -178,11 +203,39 @@ export default function SystemPage() {
       refetchSettings();
       refetchFlags();
     },
-    onError: (err) => toast.error(err.message || 'Snapshot restore failed.'),
+    onError: (err) => toast.error(getErrorMessage(err, 'Snapshot restore failed.')),
   });
 
   const handleToggle = (key, currentStatus) => {
     toggleFlagMutation.mutate({ key, enabled: !currentStatus });
+  };
+
+  const handleSaveAttendanceRules = () => {
+    const min = Number(minAttendancePct);
+    const crit = Number(criticalAttendancePct);
+    const sess = Number(minSessionsWarning);
+    if (!Number.isFinite(min) || min < 40 || min > 100) {
+      toast.error('Minimum attendance % must be between 40 and 100.');
+      return;
+    }
+    if (!Number.isFinite(crit) || crit < 0 || crit >= min) {
+      toast.error('Critical risk % must be between 0 and strictly less than Minimum %.');
+      return;
+    }
+    if (!Number.isFinite(sess) || sess < 1 || sess > 20) {
+      toast.error('Minimum sessions alert must be between 1 and 20.');
+      return;
+    }
+    saveAttendanceMutation.mutate();
+  };
+
+  const handleSaveGradingRules = () => {
+    const pass = Number(passingGradePct);
+    if (!Number.isFinite(pass) || pass < 30 || pass > 75) {
+      toast.error('Minimum passing % must be between 30 and 75.');
+      return;
+    }
+    saveGradingMutation.mutate();
   };
 
   const handleManualBackup = async () => {
@@ -195,7 +248,7 @@ export default function SystemPage() {
       );
       refetchBackups();
     } catch (err) {
-      toast.error(err.message || 'Database snapshot failed.');
+      toast.error(getErrorMessage(err, 'Database snapshot failed.'));
     } finally {
       setIsBackingUp(false);
     }
@@ -209,7 +262,7 @@ export default function SystemPage() {
       toast.success(`Async backup job ${job?.id ? `#${String(job.id).slice(0, 8)}` : ''} queued cleanly.`);
       refetchJobs();
     } catch (err) {
-      toast.error(err.message || 'Unable to queue background backup job.');
+      toast.error(getErrorMessage(err, 'Unable to queue background backup job.'));
     } finally {
       setIsQueueingBackup(false);
     }
@@ -228,9 +281,19 @@ export default function SystemPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      toast.error(err.message || 'Unable to download backup file.');
+      if (err?.response?.data instanceof Blob) {
+        try {
+          const text = await err.response.data.text();
+          const parsed = JSON.parse(text);
+          toast.error(parsed?.error?.message || parsed?.message || 'Unable to download backup file.');
+          return;
+        } catch {
+          // fall through to standard message helper
+        }
+      }
+      toast.error(getErrorMessage(err, 'Unable to download backup file.'));
     }
   };
 
@@ -285,7 +348,7 @@ export default function SystemPage() {
             type="button"
             onClick={handleQueueAsyncBackup}
             disabled={isQueueingBackup || isBackingUp}
-            className="btn-secondary btn-md"
+            className="btn-secondary"
           >
             <Layers className="w-4 h-4" />
             <span>{isQueueingBackup ? 'Queueing...' : 'Queue Async Backup'}</span>
@@ -295,7 +358,7 @@ export default function SystemPage() {
             type="button"
             onClick={handleManualBackup}
             disabled={isBackingUp}
-            className="btn-primary btn-md"
+            className="btn-primary"
           >
             <HardDriveDownload className="w-4 h-4" />
             <span>{isBackingUp ? 'Snapshotting...' : 'Trigger PostgreSQL Backup'}</span>
@@ -337,7 +400,8 @@ export default function SystemPage() {
                   min={40}
                   max={100}
                   value={minAttendancePct}
-                  onChange={(e) => setMinAttendancePct(e.target.value)}
+                  disabled={isSettingsLoading || !settingsData}
+                  onChange={(e) => setDraftRules((prev) => ({ ...prev, minAttendancePct: e.target.value }))}
                   className="input-pro font-mono"
                 />
               </div>
@@ -348,7 +412,8 @@ export default function SystemPage() {
                   min={0}
                   max={100}
                   value={criticalAttendancePct}
-                  onChange={(e) => setCriticalAttendancePct(e.target.value)}
+                  disabled={isSettingsLoading || !settingsData}
+                  onChange={(e) => setDraftRules((prev) => ({ ...prev, criticalAttendancePct: e.target.value }))}
                   className="input-pro font-mono"
                 />
               </div>
@@ -359,7 +424,8 @@ export default function SystemPage() {
                   min={1}
                   max={20}
                   value={minSessionsWarning}
-                  onChange={(e) => setMinSessionsWarning(e.target.value)}
+                  disabled={isSettingsLoading || !settingsData}
+                  onChange={(e) => setDraftRules((prev) => ({ ...prev, minSessionsWarning: e.target.value }))}
                   className="input-pro font-mono"
                 />
               </div>
@@ -368,8 +434,8 @@ export default function SystemPage() {
             <div className="flex justify-end pt-1">
               <button
                 type="button"
-                disabled={saveAttendanceMutation.isPending}
-                onClick={() => saveAttendanceMutation.mutate()}
+                disabled={isSettingsLoading || !settingsData || saveAttendanceMutation.isPending}
+                onClick={handleSaveAttendanceRules}
                 className="btn-primary btn-sm"
               >
                 <Save className="w-3.5 h-3.5" />
@@ -397,7 +463,8 @@ export default function SystemPage() {
                   min={30}
                   max={75}
                   value={passingGradePct}
-                  onChange={(e) => setPassingGradePct(e.target.value)}
+                  disabled={isSettingsLoading || !settingsData}
+                  onChange={(e) => setDraftRules((prev) => ({ ...prev, passingGradePct: e.target.value }))}
                   className="input-pro font-mono"
                 />
               </div>
@@ -413,8 +480,8 @@ export default function SystemPage() {
             <div className="flex justify-end pt-1">
               <button
                 type="button"
-                disabled={saveGradingMutation.isPending}
-                onClick={() => saveGradingMutation.mutate()}
+                disabled={isSettingsLoading || !settingsData || saveGradingMutation.isPending}
+                onClick={handleSaveGradingRules}
                 className="btn-primary btn-sm"
               >
                 <Save className="w-3.5 h-3.5" />
@@ -527,14 +594,14 @@ export default function SystemPage() {
                     )}
                   </div>
                   <p className="text-muted-foreground">
-                    Size: {b.sizeKb} KB · Created {new Date(b.createdAt).toLocaleString()}
+                    Size: {b.sizeKb} KB · Created {safeFormatDateTime(b.createdAt, 'Unknown')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleDownloadBackup(b.filename)}
-                    className="btn-secondary btn-xs"
+                    className="btn-secondary btn-sm"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download</span>
@@ -542,7 +609,7 @@ export default function SystemPage() {
                   <button
                     type="button"
                     onClick={() => setRestoreTarget(b.filename)}
-                    className="btn-primary btn-xs"
+                    className="btn-primary btn-sm"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Restore</span>
@@ -715,8 +782,14 @@ export default function SystemPage() {
 
       {/* Restore Confirmation Modal */}
       {restoreTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="modal-surface w-full max-w-md overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setRestoreTarget(null)}
+        >
+          <div
+            className="modal-surface w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center">
@@ -760,7 +833,7 @@ export default function SystemPage() {
                 <button
                   type="button"
                   onClick={() => setRestoreTarget(null)}
-                  className="btn-secondary btn-md"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
@@ -773,7 +846,7 @@ export default function SystemPage() {
                       replace: restoreReplaceMode,
                     })
                   }
-                  className={restoreReplaceMode ? 'btn-danger btn-md' : 'btn-primary btn-md'}
+                  className={restoreReplaceMode ? 'btn-danger' : 'btn-primary'}
                 >
                   {restoreBackupMutation.isPending ? 'Restoring...' : 'Execute Restore'}
                 </button>

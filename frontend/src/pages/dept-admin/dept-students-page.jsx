@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { api, unwrapPaginatedResponse } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   GraduationCap,
   Search,
@@ -15,8 +16,8 @@ import {
 
 export default function DeptStudentsPage() {
   const { user } = useAuthStore();
-  const departmentId = user?.departmentId || 1;
-  const deptName = user?.departmentName || 'Computer Science';
+  const departmentId = user?.departmentId ?? null;
+  const deptName = user?.departmentName || 'Department';
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -28,6 +29,8 @@ export default function DeptStudentsPage() {
   const {
     data: studentsData,
     isLoading,
+    isError,
+    error,
     refetch,
     isFetching,
   } = useQuery({
@@ -42,16 +45,17 @@ export default function DeptStudentsPage() {
       if (semesterFilter) params.append('semester', semesterFilter);
       if (statusFilter) params.append('status', statusFilter);
       const res = await api.get(`/students?${params.toString()}`);
-      return res?.data?.data || res?.data || { items: [], total: 0 };
+      return unwrapPaginatedResponse(res, 10);
     },
+    enabled: Boolean(departmentId),
+    placeholderData: keepPreviousData,
     staleTime: 30000,
   });
 
-  const studentsList = Array.isArray(studentsData)
-    ? studentsData
-    : studentsData?.items || studentsData?.data || [];
-  const totalStudents = studentsData?.total ?? studentsList.length;
-  const totalPages = Math.max(1, Math.ceil(totalStudents / 10));
+  const studentsList = studentsData?.items || [];
+  const pagination = studentsData?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 };
+  const totalStudents = pagination.total;
+  const totalPages = pagination.totalPages;
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -59,25 +63,33 @@ export default function DeptStudentsPage() {
     setPage(1);
   };
 
-  const getAcademicStanding = (cgpa) => {
+  const getAcademicStanding = (cgpa, currentSemester) => {
+    const hasCgpa = cgpa !== null && cgpa !== undefined && Number(cgpa) > 0;
     const val = Number(cgpa) || 0;
+    if (!hasCgpa && Number(currentSemester || 1) <= 1) {
+      return {
+        label: 'Fresh Intake',
+        badgeColor: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20',
+        icon: Sparkles,
+      };
+    }
     if (val >= 3.5) {
       return {
         label: "Dean's Honor Roll",
-        badgeColor: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border-emerald-200 dark:border-emerald-800',
+        badgeColor: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
         icon: Sparkles,
       };
     }
     if (val >= 2.0) {
       return {
         label: 'Good Standing',
-        badgeColor: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 border-blue-200 dark:border-blue-800',
+        badgeColor: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20',
         icon: CheckCircle2,
       };
     }
     return {
       label: 'Academic Warning',
-      badgeColor: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 border-rose-200 dark:border-rose-800',
+      badgeColor: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
       icon: AlertCircle,
     };
   };
@@ -216,8 +228,22 @@ export default function DeptStudentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {studentsList.map((stu) => {
-                  const standing = getAcademicStanding(stu.cgpa);
+                {isError && (
+                  <tr>
+                    <td colSpan={6} className="py-10 px-4 text-center space-y-2">
+                      <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
+                      <p className="text-sm font-bold text-foreground">Unable to load student roster</p>
+                      <p className="text-xs text-muted-foreground">
+                        {getErrorMessage(error, 'Failed to fetch department students.')}
+                      </p>
+                      <button type="button" onClick={() => refetch()} className="btn-secondary btn-sm">
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {!isError && studentsList.map((stu) => {
+                  const standing = getAcademicStanding(stu.cgpa, stu.currentSemester);
                   const StandingIcon = standing.icon;
 
                   return (
@@ -239,13 +265,17 @@ export default function DeptStudentsPage() {
                         <div className="text-[11px] text-muted-foreground">{stu.email}</div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-medium text-foreground">{stu.programName || 'BSCS'}</div>
+                        <div className="font-medium text-foreground">{stu.programName || 'Degree Program'}</div>
                         <div className="text-[11px] text-muted-foreground">
                           Semester {stu.currentSemester}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-center font-bold font-mono text-sm">
-                        {stu.cgpa ? Number(stu.cgpa).toFixed(2) : '0.00'}
+                        {stu.cgpa !== null && stu.cgpa !== undefined && Number(stu.cgpa) > 0
+                          ? Number(stu.cgpa).toFixed(2)
+                          : Number(stu.currentSemester || 1) <= 1
+                          ? 'New'
+                          : '0.00'}
                       </td>
                       <td className="py-3.5 px-4">
                         <span
@@ -257,10 +287,10 @@ export default function DeptStudentsPage() {
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
                             stu.status === 'active'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800'
-                              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 border border-rose-200 dark:border-rose-800'
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                              : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
                           }`}
                         >
                           {stu.status}

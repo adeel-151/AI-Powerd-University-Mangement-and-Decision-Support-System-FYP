@@ -538,6 +538,52 @@ class AssessmentsService {
 
     return updated;
   }
+  static async submitAssignment(id, data, currentUser, req) {
+    const assessment = await AssessmentsRepository.findById(id);
+    if (!assessment) {
+      throw new NotFoundError(`Assessment with ID ${id} not found.`);
+    }
+    if (assessment.status !== 'published') {
+      throw new ValidationError('This assessment is not currently open for submissions.');
+    }
+
+    const student = await StudentsRepository.findByUserId(currentUser.id);
+    if (!student) {
+      throw new NotFoundError('No student profile associated with authenticated account.');
+    }
+
+    const enrollmentCheck = await query(
+      `SELECT id FROM enrollments WHERE student_id = $1 AND section_id = $2 AND status = 'enrolled' LIMIT 1`,
+      [student.id, assessment.sectionId]
+    );
+    if (enrollmentCheck.rows.length === 0) {
+      throw new AuthorizationError('You are not enrolled in the section for this assessment.');
+    }
+
+    if (!assessment.allowLateSubmissions && new Date() > new Date(assessment.dueDate)) {
+      throw new ValidationError('Submission deadline has passed for this assessment.');
+    }
+
+    const attempt = await AssessmentsRepository.upsertAssignmentSubmission({
+      assessment,
+      studentId: student.id,
+      submissionText: data.submissionText,
+      attachmentUrl: data.attachmentUrl,
+      ipAddress: req?.ip,
+      userAgent: req?.get?.('user-agent'),
+    });
+
+    await AuditService.log({
+      actorId: currentUser.id,
+      action: 'SUBMIT_ASSIGNMENT_ASSESSMENT',
+      entityType: 'assessment_attempt',
+      entityId: attempt.id,
+      meta: { assessmentId: assessment.id, studentId: student.id },
+      req,
+    });
+
+    return attempt;
+  }
 }
 
 module.exports = AssessmentsService;

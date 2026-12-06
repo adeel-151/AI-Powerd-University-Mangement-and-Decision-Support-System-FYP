@@ -504,7 +504,8 @@
 }
 
 /* Standardized Segmented Filter / View Tab Pills */
-.btn-tab {
+.btn-tab,
+.btn-tab-active {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -515,9 +516,12 @@
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
-  color: hsl(var(--muted-foreground));
   cursor: pointer;
   transition: all 0.16s ease;
+}
+
+.btn-tab {
+  color: hsl(var(--muted-foreground));
 }
 
 .btn-tab:hover {

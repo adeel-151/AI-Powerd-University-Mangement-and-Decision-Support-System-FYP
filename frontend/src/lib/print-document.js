@@ -1,3 +1,5 @@
+import { escapeHtml } from './formatters';
+
 /**
  * Universal Print Utility for UniSmart AI
  * Creates an isolated, clean print iframe to print official university documents
@@ -36,7 +38,7 @@ export function printElementById(elementId, documentTitle = 'Official University
     <html lang="en">
       <head>
         <meta charset="UTF-8">
-        <title>${documentTitle}</title>
+        <title>${escapeHtml(documentTitle)}</title>
         ${styles}
         <style>
           @page {

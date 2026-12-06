@@ -19,6 +19,7 @@ const createUserSchema = Joi.object({
     'any.required': 'Last name is required',
   }),
   phoneNumber: Joi.string().trim().max(30).optional().allow(null, ''),
+  departmentId: Joi.number().integer().positive().optional().allow(null),
   roles: Joi.array().items(Joi.string().valid(...allowedRoleValues)).default([ROLES.STUDENT]),
 });
 
@@ -27,10 +28,12 @@ const updateUserSchema = Joi.object({
   lastName: Joi.string().trim().max(100).optional(),
   phoneNumber: Joi.string().trim().max(30).optional().allow(null, ''),
   avatarUrl: Joi.string().uri().optional().allow(null, ''),
+  departmentId: Joi.number().integer().positive().optional().allow(null),
   isActive: Joi.boolean().optional(),
 }).min(1);
 
 const assignRolesSchema = Joi.object({
+  departmentId: Joi.number().integer().positive().optional().allow(null),
   roles: Joi.array().items(Joi.string().valid(...allowedRoleValues)).min(1).required().messages({
     'array.min': 'At least one valid role must be specified',
     'any.required': 'Roles array is required',

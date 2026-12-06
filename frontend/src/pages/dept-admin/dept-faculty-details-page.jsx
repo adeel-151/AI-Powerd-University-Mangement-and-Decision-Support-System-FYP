@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { printElementById } from '../../lib/print-document';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { confirmAction } from '../../components/common/confirm-dialog';
@@ -53,7 +55,7 @@ export default function DeptFacultyDetailsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const departmentId = user?.departmentId || 1;
+  const departmentId = user?.departmentId ?? null;
 
   // Active Tab
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'sections' | 'allocate' | 'security'
@@ -112,12 +114,25 @@ export default function DeptFacultyDetailsPage() {
   const { data: unassignedSections = [], isLoading: isUnassignedLoading } = useQuery({
     queryKey: ['unassigned-sections', departmentId],
     queryFn: async () => {
-      const res = await api.get('/teachers/unassigned-sections');
+      const qs = departmentId ? `?departmentId=${departmentId}` : '';
+      const res = await api.get(`/teachers/unassigned-sections${qs}`);
       return res?.data?.data || res?.data || [];
     },
     enabled: activeTab === 'allocate',
     staleTime: 30000,
   });
+
+  useEffect(() => {
+    if (!isEditModalOpen && !isPasswordModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsEditModalOpen(false);
+        setIsPasswordModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isEditModalOpen, isPasswordModalOpen]);
 
   // Mutations
   // A. Update Profile Mutation
@@ -133,7 +148,7 @@ export default function DeptFacultyDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-faculty'] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to update profile.');
+      toast.error(getErrorMessage(err, 'Failed to update profile.'));
     },
   });
 
@@ -150,7 +165,7 @@ export default function DeptFacultyDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['teacher-details', id] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to reset password.');
+      toast.error(getErrorMessage(err, 'Failed to reset password.'));
     },
   });
 
@@ -168,7 +183,7 @@ export default function DeptFacultyDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-sections'] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to allocate section.');
+      toast.error(getErrorMessage(err, 'Failed to allocate section.'));
     },
   });
 
@@ -186,7 +201,7 @@ export default function DeptFacultyDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-sections'] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to deallocate section.');
+      toast.error(getErrorMessage(err, 'Failed to deallocate section.'));
     },
   });
 
@@ -310,7 +325,8 @@ export default function DeptFacultyDetailsPage() {
           </button>
 
           <button
-            onClick={() => window.print()}
+            type="button"
+            onClick={() => printElementById('faculty-dossier-print', `Faculty Dossier — ${teacher.fullName || 'Record'}`)}
             className="btn-secondary btn-sm"
             title="Print Executive Dossier"
           >
@@ -320,6 +336,7 @@ export default function DeptFacultyDetailsPage() {
         </div>
       </div>
 
+      <div id="faculty-dossier-print" className="space-y-6">
       {/* 2. Executive Hero Banner */}
       <div className="bento-card p-6 sm:p-7 relative overflow-hidden">
         {/* Subtle decorative background gradient */}
@@ -345,7 +362,6 @@ export default function DeptFacultyDetailsPage() {
             <div className="space-y-1.5">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                  {teacher.designation?.startsWith('Prof') ? '' : 'Prof. '}
                   {teacher.fullName}
                 </h1>
                 <span
@@ -362,7 +378,7 @@ export default function DeptFacultyDetailsPage() {
               <div className="flex items-center gap-2 text-xs text-muted-foreground font-semibold flex-wrap">
                 <span className="text-foreground font-bold">{teacher.designation}</span>
                 <span>•</span>
-                <span>{teacher.departmentName || 'Department of Computer Science'}</span>
+                <span>{teacher.departmentName || 'Department'}</span>
                 <span>•</span>
                 <span className="font-mono text-primary font-bold">{teacher.employeeId}</span>
               </div>
@@ -833,7 +849,7 @@ export default function DeptFacultyDetailsPage() {
                               if (
                                 await confirmAction({
                                   title: 'Deallocate Teaching Section',
-                                  description: `Are you sure you want to deallocate section ${sec.sectionName} (${sec.courseCode}) from Prof. ${teacher.fullName}?`,
+                                  description: `Are you sure you want to deallocate section ${sec.sectionName} (${sec.courseCode}) from ${teacher.fullName}?`,
                                   confirmText: 'Deallocate Section',
                                   variant: 'danger',
                                 })
@@ -1018,6 +1034,8 @@ export default function DeptFacultyDetailsPage() {
           </div>
         </div>
       )}
+
+      </div>
 
       {/* ========================================================================= */}
       {/* ========================================================================= */}
@@ -1226,7 +1244,7 @@ export default function DeptFacultyDetailsPage() {
                   </button>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">
-                  Please securely share this temporary password with Prof. {teacher.fullName}. They can change it upon next login.
+                  Please securely share this temporary password with {teacher.fullName}. They can change it upon next login.
                 </p>
                 <button
                   type="button"
@@ -1244,14 +1262,14 @@ export default function DeptFacultyDetailsPage() {
                     <button
                       type="button"
                       onClick={() => setPasswordMode('auto')}
-                      className={passwordMode === 'auto' ? 'btn-tab-active justify-center' : 'btn-tab justify-center'}
+                      className={`btn-tab justify-center ${passwordMode === 'auto' ? 'btn-tab-active' : ''}`}
                     >
                       Auto-Generate Secure
                     </button>
                     <button
                       type="button"
                       onClick={() => setPasswordMode('custom')}
-                      className={passwordMode === 'custom' ? 'btn-tab-active justify-center' : 'btn-tab justify-center'}
+                      className={`btn-tab justify-center ${passwordMode === 'custom' ? 'btn-tab-active' : ''}`}
                     >
                       Set Custom Password
                     </button>

@@ -16,7 +16,7 @@ class AnalyticsRepository {
     return result.rows[0];
   }
 
-  static async getAttendanceRiskCohort(limit = 50, teacherId = null) {
+  static async getAttendanceRiskCohort(limit = 50, teacherId = null, departmentId = null) {
     let sql = `
       SELECT 
         st.id AS "studentId",
@@ -54,6 +54,10 @@ class AnalyticsRepository {
       sql += ` AND sec.teacher_id = $${paramIndex++}`;
       params.push(teacherId);
     }
+    if (departmentId) {
+      sql += ` AND d.id = $${paramIndex++}`;
+      params.push(departmentId);
+    }
 
     sql += `
       GROUP BY st.id, u.id, p.id, d.id, c.id, sec.id
@@ -67,19 +71,25 @@ class AnalyticsRepository {
     return result.rows;
   }
 
-  static async getGpaDistribution() {
-    const sql = `
+  static async getGpaDistribution(departmentId = null) {
+    const params = [];
+    let sql = `
       SELECT 
-        COUNT(*) FILTER (WHERE cgpa >= 3.50)::int AS "firstClassDistinction",
-        COUNT(*) FILTER (WHERE cgpa >= 3.00 AND cgpa < 3.50)::int AS "upperSecondClass",
-        COUNT(*) FILTER (WHERE cgpa >= 2.50 AND cgpa < 3.00)::int AS "lowerSecondClass",
-        COUNT(*) FILTER (WHERE cgpa >= 2.00 AND cgpa < 2.50)::int AS "passClass",
-        COUNT(*) FILTER (WHERE cgpa < 2.00)::int AS "academicWarningProbation",
+        COUNT(*) FILTER (WHERE st.cgpa >= 3.50)::int AS "firstClassDistinction",
+        COUNT(*) FILTER (WHERE st.cgpa >= 3.00 AND st.cgpa < 3.50)::int AS "upperSecondClass",
+        COUNT(*) FILTER (WHERE st.cgpa >= 2.50 AND st.cgpa < 3.00)::int AS "lowerSecondClass",
+        COUNT(*) FILTER (WHERE st.cgpa >= 2.00 AND st.cgpa < 2.50)::int AS "passClass",
+        COUNT(*) FILTER (WHERE st.cgpa < 2.00)::int AS "academicWarningProbation",
         COUNT(*)::int AS "totalGradedStudents"
-      FROM students
-      WHERE status = 'active'
+      FROM students st
     `;
-    const result = await query(sql);
+    if (departmentId) {
+      sql += ` JOIN programs p ON p.id = st.program_id WHERE st.status = 'active' AND p.department_id = $1`;
+      params.push(departmentId);
+    } else {
+      sql += ` WHERE st.status = 'active'`;
+    }
+    const result = await query(sql, params);
     return result.rows[0];
   }
 

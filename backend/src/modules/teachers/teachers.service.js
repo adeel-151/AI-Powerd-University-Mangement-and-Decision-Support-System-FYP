@@ -58,32 +58,78 @@ class TeachersService {
   }
 
   static async createTeacher(data, currentUser, req) {
-    // 1. Verify user exists
-    const user = await UsersRepository.findById(data.userId);
-    if (!user) {
-      throw new NotFoundError(`User with ID ${data.userId} does not exist.`);
+    // 1. Department boundary enforcement for Department Admins
+    if (
+      currentUser &&
+      currentUser.roles?.includes(ROLES.DEPARTMENT_ADMIN) &&
+      !currentUser.roles?.includes(ROLES.SUPER_ADMIN)
+    ) {
+      if (currentUser.departmentId && Number(data.departmentId) !== Number(currentUser.departmentId)) {
+        throw new AuthorizationError('You are only authorized to onboard faculty within your assigned department.');
+      }
     }
 
-    // 2. Check if teacher profile already exists for this user
-    const existingByUser = await TeachersRepository.findByUserId(data.userId);
-    if (existingByUser) {
-      throw new ConflictError(`User ID ${data.userId} already has an active faculty profile.`);
-    }
-
-    // 3. Verify department exists
+    // 2. Verify department exists
     const department = await DepartmentsRepository.findById(data.departmentId);
     if (!department) {
       throw new NotFoundError(`Department with ID ${data.departmentId} does not exist.`);
     }
 
-    // 4. Verify uniqueness of employeeId
+    // 3. Verify uniqueness of employeeId
     const existingEmp = await TeachersRepository.findByEmployeeId(data.employeeId);
     if (existingEmp) {
       throw new ConflictError(`Teacher with employee ID "${data.employeeId}" already exists.`);
     }
 
-    // 5. Create profile
-    const created = await TeachersRepository.create(data);
+    // 4. Verify user / email uniqueness before starting transaction
+    if (!data.userId && data.email) {
+      const existingEmail = await UsersRepository.findByEmail(data.email);
+      if (existingEmail) {
+        throw new ConflictError(`A user with email "${data.email}" is already registered.`);
+      }
+    }
+
+    // 5. Execute atomic creation (linked user OR inline new user + teacher role)
+    const created = await withTransaction(async (client) => {
+      let targetUserId = data.userId;
+
+      if (targetUserId) {
+        const user = await UsersRepository.findById(targetUserId);
+        if (!user) {
+          throw new NotFoundError(`User with ID ${targetUserId} does not exist.`);
+        }
+        const existingByUser = await TeachersRepository.findByUserId(targetUserId);
+        if (existingByUser) {
+          throw new ConflictError(`User ID ${targetUserId} already has an active faculty profile.`);
+        }
+      } else {
+        const passwordHash = await hashPassword(data.password || 'Password123!');
+        const newUser = await UsersRepository.createUser(
+          {
+            email: data.email,
+            passwordHash,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            phoneNumber: data.phoneNumber || null,
+          },
+          client
+        );
+        targetUserId = newUser.id;
+
+        const teacherRoleId = await UsersRepository.findRoleIdByName(ROLES.TEACHER, client);
+        if (teacherRoleId) {
+          await UsersRepository.assignRole(newUser.id, teacherRoleId, currentUser?.id || null, client);
+        }
+      }
+
+      return TeachersRepository.create(
+        {
+          ...data,
+          userId: targetUserId,
+        },
+        client
+      );
+    });
 
     // 6. Audit log
     await AuditService.log({
@@ -92,7 +138,7 @@ class TeachersService {
       resource: 'teachers',
       resourceId: created.id,
       details: {
-        userId: data.userId,
+        userId: created.userId,
         employeeId: data.employeeId,
         departmentId: data.departmentId,
         designation: data.designation,

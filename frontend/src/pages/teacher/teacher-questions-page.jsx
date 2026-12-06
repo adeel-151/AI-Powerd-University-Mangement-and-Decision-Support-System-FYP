@@ -6,6 +6,9 @@ import { printElementById } from '../../lib/print-document';
 import { openAiCopilot } from '../../lib/copilot';
 import { BrandLogo } from '../../components/common/brand-logo';
 import { confirmAction } from '../../components/common/confirm-dialog';
+import { BLOOM_LEVELS } from '../../lib/teacher-constants';
+import { getErrorMessage } from '../../lib/error-utils';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   FileQuestion,
   Sparkles,
@@ -20,15 +23,6 @@ import {
   Zap,
   SlidersHorizontal,
 } from 'lucide-react';
-
-const BLOOM_LEVELS = [
-  { id: 'Remember', label: '1. Remember', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
-  { id: 'Understand', label: '2. Understand', color: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
-  { id: 'Apply', label: '3. Apply', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
-  { id: 'Analyze', label: '4. Analyze', color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
-  { id: 'Evaluate', label: '5. Evaluate', color: 'text-purple-400 bg-purple-500/10 border-purple-500/20' },
-  { id: 'Create', label: '6. Create', color: 'text-rose-400 bg-rose-500/10 border-rose-500/20' },
-];
 
 export default function TeacherQuestionsPage() {
   const queryClient = useQueryClient();
@@ -81,13 +75,14 @@ export default function TeacherQuestionsPage() {
 
   // 2. Fetch Question Bank Items
   const { data: questionsData, isLoading: isLoadingQuestions } = useQuery({
-    queryKey: ['questions-bank', selectedCourseId, selectedBloomFilter],
+    queryKey: [QUERY_KEYS.QUESTIONS_BANK, selectedCourseId, selectedBloomFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
+      params.append('limit', '100');
       if (selectedCourseId) params.append('courseId', selectedCourseId);
       if (selectedBloomFilter !== 'all') params.append('bloomTaxonomyLevel', selectedBloomFilter);
       const res = await api.get(`/questions?${params.toString()}`);
-      const list = res.data?.data || res.data || res;
+      const list = res?.data ?? res;
       return Array.isArray(list) ? list : [];
     },
   });
@@ -114,7 +109,7 @@ export default function TeacherQuestionsPage() {
       );
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to generate questions via AI');
+      toast.error(getErrorMessage(err, 'Failed to generate questions via AI'));
     },
   });
 
@@ -137,10 +132,10 @@ export default function TeacherQuestionsPage() {
     },
     onSuccess: () => {
       toast.success('Question added to institutional question bank!');
-      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.QUESTIONS_BANK] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to add question to bank');
+      toast.error(getErrorMessage(err, 'Failed to add question to bank'));
     },
   });
 
@@ -151,10 +146,10 @@ export default function TeacherQuestionsPage() {
     },
     onSuccess: (_res, vars) => {
       toast.success(`Question marked as ${vars.approvalStatus.replace('_', ' ')}`);
-      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.QUESTIONS_BANK] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update approval status');
+      toast.error(getErrorMessage(err, 'Failed to update approval status'));
     },
   });
 
@@ -165,10 +160,10 @@ export default function TeacherQuestionsPage() {
     },
     onSuccess: () => {
       toast.success('Question deleted from bank.');
-      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.QUESTIONS_BANK] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to delete question');
+      toast.error(getErrorMessage(err, 'Failed to delete question'));
     },
   });
 
@@ -199,13 +194,22 @@ export default function TeacherQuestionsPage() {
   }, [generatedBatch]);
 
   const activeExamQuestions = useMemo(() => {
-    if (examSettings.questionSource === 'batch' && generatedQuestions.length > 0) {
+    if (examSettings.questionSource === 'batch') {
       return generatedQuestions;
     }
     if (examSettings.questionSource === 'bank') {
       return filteredQuestions;
     }
-    return generatedQuestions.length > 0 ? generatedQuestions : filteredQuestions;
+    const seen = new Set();
+    const combined = [];
+    [...generatedQuestions, ...filteredQuestions].forEach((q) => {
+      const key = q.id ? `id:${q.id}` : `txt:${(q.questionText || '').trim().toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        combined.push(q);
+      }
+    });
+    return combined;
   }, [examSettings.questionSource, generatedQuestions, filteredQuestions]);
 
   const bloomDistribution = useMemo(() => {
@@ -270,7 +274,7 @@ export default function TeacherQuestionsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('generator')}
-          className={activeTab === 'generator' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'generator' ? 'btn-tab-active' : ''}`}
         >
           <BrainCircuit className="w-4 h-4" />
           <span>AI Synthesis Studio</span>
@@ -278,7 +282,7 @@ export default function TeacherQuestionsPage() {
 
         <button
           onClick={() => setActiveTab('bank')}
-          className={activeTab === 'bank' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'bank' ? 'btn-tab-active' : ''}`}
         >
           <FileQuestion className="w-4 h-4" />
           <span>Question Bank Catalog ({questions.length})</span>
@@ -286,14 +290,14 @@ export default function TeacherQuestionsPage() {
 
         <button
           onClick={() => setActiveTab('paper')}
-          className={activeTab === 'paper' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'paper' ? 'btn-tab-active' : ''}`}
         >
           <Printer className="w-4 h-4" />
           <span>Official Exam Paper Studio ({activeExamQuestions.length})</span>
         </button>
       </div>
 
-      {activeTab === 'generator' ? (
+      {activeTab === 'generator' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Config Panel (5 cols) */}
           <div className="lg:col-span-5 glass-card p-6 rounded-2xl space-y-5">
@@ -506,7 +510,9 @@ export default function TeacherQuestionsPage() {
             )}
           </div>
         </div>
-      ) : (
+      )}
+
+      {activeTab === 'bank' && (
         /* Question Bank Catalog View */
         <div className="space-y-4">
           <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
@@ -755,19 +761,23 @@ export default function TeacherQuestionsPage() {
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const text = activeExamQuestions
                       .map(
                         (q, i) =>
                           `Q${i + 1}. [${q.bloomTaxonomyLevel || q.bloomLevel || 'Apply'}] ${q.questionText}\n${(
                             q.options || []
                           )
-                            .map((o, idx) => `  (${String.fromCharCode(65 + idx)}) ${o}`)
+                            .map((o, idx) => `  (${String.fromCharCode(65 + idx)}) ${String(o).replace(/^[A-Da-d][).:]\s*/, '')}`)
                             .join('\n')}`
                       )
                       .join('\n\n');
-                    navigator.clipboard.writeText(text);
-                    toast.success('Exam paper text copied to clipboard!');
+                    try {
+                      await navigator.clipboard?.writeText(text);
+                      toast.success('Exam paper text copied to clipboard!');
+                    } catch {
+                      toast.error('Clipboard copy unavailable.');
+                    }
                   }}
                   className="w-full btn-secondary"
                 >
@@ -872,9 +882,9 @@ export default function TeacherQuestionsPage() {
                       {q.options && q.options.length > 0 && (
                         <div className="grid grid-cols-2 gap-2 pl-4 pt-1 text-slate-700 text-[11px]">
                           {q.options.map((opt, optIdx) => (
-                            <div key={optIdx} className="flex items-center gap-1.5">
+                            <div key={`${q.id || idx}-${optIdx}`} className="flex items-center gap-1.5">
                               <span className="font-bold font-mono">({String.fromCharCode(65 + optIdx)})</span>
-                              <span>{opt}</span>
+                              <span>{String(opt).replace(/^[A-Da-d][).:]\s*/, '')}</span>
                             </div>
                           ))}
                         </div>

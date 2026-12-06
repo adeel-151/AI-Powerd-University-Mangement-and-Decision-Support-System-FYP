@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDate } from '../../lib/formatters';
 import { printElementById } from '../../lib/print-document';
 import {
   ArrowLeft,
@@ -172,6 +174,33 @@ export default function StudentDetailPage() {
   const isDirty = initialData && JSON.stringify(formData) !== JSON.stringify(initialData);
 
   // Update Mutation
+  useEffect(() => {
+    const hasModal =
+      isRecordPaymentOpen ||
+      isCreateInvoiceOpen ||
+      isApplyScholarshipOpen ||
+      isIdCardModalOpen ||
+      isChallanModalOpen;
+    if (!hasModal) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsRecordPaymentOpen(false);
+        setIsCreateInvoiceOpen(false);
+        setIsApplyScholarshipOpen(false);
+        setIsIdCardModalOpen(false);
+        setIsChallanModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isRecordPaymentOpen,
+    isCreateInvoiceOpen,
+    isApplyScholarshipOpen,
+    isIdCardModalOpen,
+    isChallanModalOpen,
+  ]);
+
   const updateMutation = useMutation({
     mutationFn: async (payload) => {
       const res = await api.put(`/students/${id}`, payload);
@@ -180,11 +209,11 @@ export default function StudentDetailPage() {
     onSuccess: () => {
       toast.success('Student records updated successfully!');
       setInitialData({ ...formData });
-      queryClient.invalidateQueries(['student-detail', id]);
-      queryClient.invalidateQueries(['students-directory']);
+      queryClient.invalidateQueries({ queryKey: ['student-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['students-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to update student records.');
+      toast.error(getErrorMessage(err, 'Failed to update student records.'));
     },
   });
 
@@ -200,12 +229,32 @@ export default function StudentDetailPage() {
     }
 
     const payload = {
-      ...formData,
-      programId: Number(formData.programId),
+      firstName: formData.firstName.trim(),
+      lastName: formData.lastName.trim(),
+      email: formData.email.trim(),
+      phoneNumber: formData.phoneNumber?.trim() || null,
+      isActive: Boolean(formData.isActive),
+      rollNumber: formData.rollNumber?.trim() || undefined,
+      registrationNo: formData.registrationNo?.trim() || undefined,
+      programId: formData.programId ? Number(formData.programId) : undefined,
       currentSemester: Number(formData.currentSemester),
       cgpa: Number(formData.cgpa),
-      previousMarksPercentage: formData.previousMarksPercentage ? Number(formData.previousMarksPercentage) : null,
+      status: formData.status,
+      admissionQuota: formData.admissionQuota || undefined,
+      admissionDate: formData.admissionDate || undefined,
+      gender: formData.gender || null,
+      dateOfBirth: formData.dateOfBirth || null,
+      cnic: formData.cnic?.trim() || null,
+      fatherName: formData.fatherName?.trim() || null,
+      guardianPhone: formData.guardianPhone?.trim() || null,
+      address: formData.address?.trim() || null,
+      city: formData.city?.trim() || null,
+      previousDegree: formData.previousDegree?.trim() || null,
+      previousMarksPercentage: formData.previousMarksPercentage
+        ? Number(formData.previousMarksPercentage)
+        : null,
       previousGpa: formData.previousGpa ? Number(formData.previousGpa) : null,
+      previousInstitution: formData.previousInstitution?.trim() || null,
     };
 
     updateMutation.mutate(payload);
@@ -243,10 +292,10 @@ export default function StudentDetailPage() {
       toast.success('Fee payment recorded and invoice balance updated!');
       setIsRecordPaymentOpen(false);
       refetchFees();
-      queryClient.invalidateQueries(['student-fees', id]);
+      queryClient.invalidateQueries({ queryKey: ['student-fees', id] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to record fee payment.');
+      toast.error(getErrorMessage(err, 'Failed to record fee payment.'));
     },
   });
 
@@ -287,10 +336,10 @@ export default function StudentDetailPage() {
       toast.success('New fee invoice generated successfully!');
       setIsCreateInvoiceOpen(false);
       refetchFees();
-      queryClient.invalidateQueries(['student-fees', id]);
+      queryClient.invalidateQueries({ queryKey: ['student-fees', id] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to generate fee invoice.');
+      toast.error(getErrorMessage(err, 'Failed to generate fee invoice.'));
     },
   });
 
@@ -324,10 +373,10 @@ export default function StudentDetailPage() {
       toast.success('Invoice fee adjustment updated successfully!');
       setIsApplyScholarshipOpen(false);
       refetchFees();
-      queryClient.invalidateQueries(['student-fees', id]);
+      queryClient.invalidateQueries({ queryKey: ['student-fees', id] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to update fee adjustment.');
+      toast.error(getErrorMessage(err, 'Failed to update fee adjustment.'));
     },
   });
 
@@ -530,41 +579,45 @@ export default function StudentDetailPage() {
       {/* Tabs Bar */}
       <div className="flex border-b border-border/80 gap-1.5 pb-2 overflow-x-auto scrollbar-none">
         <button
+          type="button"
           onClick={() => setActiveTab('profile')}
-          className={activeTab === 'profile' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'profile' ? 'btn-tab-active' : ''}`}
         >
           <UserCheck className="w-4 h-4" />
-          <span>Profile & Identity</span>
+          <span>Profile &amp; Identity</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('academics')}
-          className={activeTab === 'academics' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'academics' ? 'btn-tab-active' : ''}`}
         >
           <GraduationCap className="w-4 h-4" />
-          <span>Academics & Enrollment</span>
+          <span>Academics &amp; Enrollment</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('fees')}
-          className={activeTab === 'fees' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'fees' ? 'btn-tab-active' : ''}`}
         >
           <CreditCard className="w-4 h-4" />
-          <span>Fee & Financial Records</span>
+          <span>Fee &amp; Financial Records</span>
           {Number(feeSummary.totalBalance) > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-500 text-[10px] font-bold font-mono">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold font-mono">
               Due
             </span>
           )}
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('courses')}
-          className={activeTab === 'courses' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'courses' ? 'btn-tab-active' : ''}`}
         >
           <BookOpen className="w-4 h-4" />
-          <span>Course Registrations & Results</span>
-          <span className="ml-1 px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground text-[10px] font-bold font-mono">
+          <span>Course Registrations &amp; Results</span>
+          <span className="ml-1 px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-bold font-mono">
             {enrollments.length}
           </span>
         </button>
@@ -1070,7 +1123,7 @@ export default function StudentDetailPage() {
                       const isExpanded = expandedInvoiceId === inv.id;
                       const hasPayments = inv.payments && inv.payments.length > 0;
                       return (
-                        <div key={inv.id} className="contents">
+                        <Fragment key={inv.id}>
                           <tr className="hover:bg-muted/30 transition-colors">
                             <td className="py-3 px-3 font-mono font-bold text-foreground">
                               {inv.invoiceNumber}
@@ -1079,7 +1132,7 @@ export default function StudentDetailPage() {
                               {inv.sessionName}
                             </td>
                             <td className="py-3 px-3 text-muted-foreground font-mono">
-                              {inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : 'N/A'}
+                              {safeFormatDate(inv.dueDate, 'N/A')}
                             </td>
                             <td className="py-3 px-3 text-right font-mono font-bold text-foreground">
                               PKR {Number(inv.payableAmount).toLocaleString()}
@@ -1172,8 +1225,8 @@ export default function StudentDetailPage() {
                                           </span>
                                         </div>
                                         <div className="text-muted-foreground text-[10px] flex items-center justify-between">
-                                          <span className="capitalize">{p.paymentMethod.replace('_', ' ')}</span>
-                                          <span>{p.paymentDate ? new Date(p.paymentDate).toLocaleDateString() : ''}</span>
+                                          <span className="capitalize">{(p.paymentMethod || 'N/A').replace(/_/g, ' ')}</span>
+                                          <span>{safeFormatDate(p.paymentDate, '')}</span>
                                         </div>
                                         {p.transactionReference && (
                                           <div className="text-[10px] text-muted-foreground font-mono truncate">
@@ -1187,7 +1240,7 @@ export default function StudentDetailPage() {
                               </td>
                             </tr>
                           )}
-                        </div>
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -1811,7 +1864,7 @@ export default function StudentDetailPage() {
                   <div className="space-y-1.5 border-b border-slate-300 pb-2">
                     <div className="flex items-center justify-between">
                       <span className="font-extrabold uppercase text-[10px] text-[#16345C]">UniSmart AI</span>
-                      <span className="font-mono text-[9px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.2 rounded">
+                      <span className="font-mono text-[9px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">
                         {copyType}
                       </span>
                     </div>

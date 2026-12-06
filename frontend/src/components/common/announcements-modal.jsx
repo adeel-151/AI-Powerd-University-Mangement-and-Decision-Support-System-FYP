@@ -3,6 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { useRealtimeStore } from '../../store/realtime.store';
+import { QUERY_KEYS } from '../../lib/query-keys';
+import { formatRelativeTime } from '../../lib/formatters';
+import { getErrorMessage } from '../../lib/error-utils';
 import { toast } from 'sonner';
 import {
   Megaphone,
@@ -22,24 +25,6 @@ import {
   Briefcase,
   RefreshCw,
 } from 'lucide-react';
-
-// Format relative timestamps
-function formatRelativeTime(dateString) {
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffInSeconds = Math.floor((now - date) / 1000);
-
-  if (diffInSeconds < 60) return 'Just now';
-  const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-  const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours}h ago`;
-  const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays}d ago`;
-
-  return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 export default function AnnouncementsModal({ isOpen, onClose }) {
   const queryClient = useQueryClient();
@@ -74,7 +59,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['announcements-list'],
+    queryKey: QUERY_KEYS.ANNOUNCEMENTS_LIST,
     queryFn: async () => {
       const res = await api.get('/announcements?limit=50');
       // Axios interceptor returns response.data
@@ -98,7 +83,8 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
     },
     onSuccess: () => {
       toast.success('Campus announcement published successfully to all portals!');
-      queryClient.invalidateQueries({ queryKey: ['announcements-list'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_LIST });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_TEACHER });
       setIsPublishing(false);
       setFormData({
         title: '',
@@ -108,7 +94,7 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
       });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to publish announcement.');
+      toast.error(getErrorMessage(err, 'Failed to publish announcement.'));
     },
   });
 
@@ -120,10 +106,11 @@ export default function AnnouncementsModal({ isOpen, onClose }) {
     onSuccess: () => {
       toast.success('Announcement removed.');
       setConfirmDeleteId(null);
-      queryClient.invalidateQueries({ queryKey: ['announcements-list'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_LIST });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ANNOUNCEMENTS_TEACHER });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to delete announcement.');
+      toast.error(getErrorMessage(err, 'Failed to delete announcement.'));
     },
   });
 

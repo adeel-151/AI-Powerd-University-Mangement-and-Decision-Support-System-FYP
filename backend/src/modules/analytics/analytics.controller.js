@@ -1,6 +1,18 @@
 const AnalyticsService = require('./analytics.service');
 const ApiResponse = require('../../utils/api-response');
 const asyncHandler = require('../../utils/async-handler');
+const { ROLES } = require('../../constants/roles');
+
+function resolveDepartmentId(req) {
+  if (
+    req.user &&
+    req.user.roles?.includes(ROLES.DEPARTMENT_ADMIN) &&
+    !req.user.roles?.includes(ROLES.SUPER_ADMIN)
+  ) {
+    return req.user.departmentId || req.query.departmentId;
+  }
+  return req.query.departmentId;
+}
 
 class AnalyticsController {
   static getOverview = asyncHandler(async (_req, res) => {
@@ -11,13 +23,14 @@ class AnalyticsController {
   static getAttendanceRisk = asyncHandler(async (req, res) => {
     const riskCohort = await AnalyticsService.getAttendanceRiskCohort(
       req.query.limit,
-      req.query.teacherId
+      req.query.teacherId,
+      resolveDepartmentId(req)
     );
     return ApiResponse.success(res, riskCohort, 'Students with attendance risk (< 75%) retrieved');
   });
 
-  static getGpaDistribution = asyncHandler(async (_req, res) => {
-    const distribution = await AnalyticsService.getGpaDistribution();
+  static getGpaDistribution = asyncHandler(async (req, res) => {
+    const distribution = await AnalyticsService.getGpaDistribution(resolveDepartmentId(req));
     return ApiResponse.success(res, distribution, 'Institutional GPA distribution retrieved');
   });
 

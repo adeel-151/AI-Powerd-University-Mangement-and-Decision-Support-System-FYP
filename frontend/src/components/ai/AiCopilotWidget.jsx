@@ -1,7 +1,7 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
-import { api } from '../../lib/api';
+import { api, refreshAccessToken } from '../../lib/api';
 import {
   Sparkles,
   Bot,
@@ -433,7 +433,7 @@ export default function AiCopilotWidget() {
       };
 
   // Initialize friendly greeting customized to role
-  const getGreeting = () => {
+  const getGreeting = useCallback(() => {
     const name = user?.firstName || user?.name || 'Scholar';
     if (isSuperAdmin) {
       return `Hello Administrator ${name}! 🏛️\n\nI am your **Executive Decision & Institutional Copilot**.\nI am operating with full institutional scope to fetch university KPIs, dropout risk trees, grievance SLA monitoring, and official regulations.\n\nHow may I assist your administration today?`;
@@ -446,20 +446,19 @@ export default function AiCopilotWidget() {
       return `Hello Professor ${name}! 👨‍🏫\n\nI am your **Academic Assessment & Teaching Copilot**.\nI can auto-generate Bloom's Revised Taxonomy MCQs, check class attendance at-risk cohorts for your sections, and clarify exam regulations.\n\nWhat would you like to prepare today?`;
     }
     return `Hello ${name}! 👋\n\nI am your **UniSmart Academic Copilot**.\nI can check your personal course attendance, fee dues and invoices, academic standing (CGPA), or explain university regulations.\n\n*Security Note: Your access is strictly isolated to your own academic profile.*\n\nHow can I help you today?`;
-  };
+  }, [user, isSuperAdmin, isDeptAdmin, isTeacher]);
 
-  useEffect(() => {
-    if (messages.length === 0) {
-      setMessages([
-        {
-          id: 'welcome',
-          senderRole: 'assistant',
-          content: getGreeting(),
-          sources: [],
-        },
-      ]);
-    }
-  }, [user]);
+  const displayedMessages = useMemo(() => {
+    if (messages.length > 0) return messages;
+    return [
+      {
+        id: 'welcome',
+        senderRole: 'assistant',
+        content: getGreeting(),
+        sources: [],
+      },
+    ];
+  }, [messages, getGreeting]);
 
   // Auto-scroll when messages change or loading
   useEffect(() => {
@@ -467,6 +466,14 @@ export default function AiCopilotWidget() {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isLoading, isOpen]);
+
+  // Isolate copilot state strictly per authenticated user account
+  useEffect(() => {
+    setConversationId(null);
+    setMessages([]);
+    setInputValue('');
+    setIsLoading(false);
+  }, [user?.id]);
 
   // Focus input when opened
   useEffect(() => {
@@ -501,27 +508,50 @@ export default function AiCopilotWidget() {
       content: text,
     };
 
+    const starterWelcome =
+      messages.length === 0
+        ? [
+            {
+              id: 'welcome',
+              senderRole: 'assistant',
+              content: getGreeting(),
+              sources: [],
+            },
+          ]
+        : [];
+
     const tempBotId = `stream-${Date.now()}`;
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, ...starterWelcome, userMsg]);
     setInputValue('');
     setIsLoading(true);
     setStreamStage('Retrieving grounded records...');
 
     try {
-      const token = localStorage.getItem('unismart_access_token');
       const baseURL = api.defaults.baseURL || '/api/v1';
-      const streamRes = await fetch(`${baseURL}/ai/chat/stream`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          conversationId: conversationId || undefined,
-          message: text,
-        }),
-      });
+      const executeStreamFetch = (jwtToken) =>
+        fetch(`${baseURL}/ai/chat/stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+            ...(jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {}),
+          },
+          body: JSON.stringify({
+            conversationId: conversationId || undefined,
+            message: text,
+          }),
+        });
+
+      let token = localStorage.getItem('unismart_access_token');
+      let streamRes = await executeStreamFetch(token);
+      if (streamRes.status === 401) {
+        try {
+          token = await refreshAccessToken();
+          streamRes = await executeStreamFetch(token);
+        } catch {
+          // Fall back to standard api.post below
+        }
+      }
 
       if (!streamRes.ok || !streamRes.body) {
         throw new Error('SSE stream unavailable');
@@ -746,12 +776,12 @@ export default function AiCopilotWidget() {
 
           {/* Messages Feed Area (Solid non-transparent background) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-background dashboard-scrollbar">
-            {messages.map((msg) => (
+            {displayedMessages.map((msg) => (
               <MessageBubble key={msg.id} msg={msg} onFeedback={handleFeedback} />
             ))}
 
             {/* Role-Specific Starter Questions */}
-            {messages.length === 1 && !isLoading && (
+            {displayedMessages.length === 1 && !isLoading && (
               <div className="pt-2 space-y-1.5">
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-1">
                   Role Quick Actions:

@@ -4,6 +4,8 @@ import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { CardGridSkeleton } from '../../components/common/skeleton-loaders';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDate } from '../../lib/formatters';
 import {
   CheckCircle2,
   Clock,
@@ -27,7 +29,6 @@ export default function StudentAssessmentsPage() {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
 
-  const [searchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'quiz' | 'assignment'
   const [selectedCourse, setSelectedCourse] = useState('all');
 
@@ -87,16 +88,9 @@ export default function StudentAssessmentsPage() {
     return assessmentsList.filter((item) => {
       if (typeFilter !== 'all' && item.assessmentType !== typeFilter) return false;
       if (selectedCourse !== 'all' && item.courseCode !== selectedCourse) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = (item.title || '').toLowerCase().includes(q);
-        const matchCourse = (item.courseCode || '').toLowerCase().includes(q);
-        const matchTopic = (item.topic || '').toLowerCase().includes(q);
-        if (!matchTitle && !matchCourse && !matchTopic) return false;
-      }
       return true;
     });
-  }, [assessmentsList, typeFilter, selectedCourse, searchQuery]);
+  }, [assessmentsList, typeFilter, selectedCourse]);
 
   // ==========================================
   // Live Quiz Countdown Timer Engine
@@ -127,13 +121,29 @@ export default function StudentAssessmentsPage() {
       const res = await api.post(`/assessments/${assessment.id}/attempt/start`);
       const data = res.data?.data || res.data;
 
+      const expiryMs = data.attempt?.expiresAt
+        ? new Date(data.attempt.expiresAt).getTime()
+        : Date.now() + (Number(assessment.durationMinutes) || 15) * 60000;
+      setRemainingSeconds(Math.max(1, Math.floor((expiryMs - Date.now()) / 1000)));
+
+      const restoredAnswers = {};
+      const existingSaved = data.savedAnswers || data.answers || data.attempt?.answers || [];
+      if (Array.isArray(existingSaved)) {
+        existingSaved.forEach((ans) => {
+          const qId = ans.assessmentQuestionId || ans.questionId;
+          if (qId && ans.selectedOption) {
+            restoredAnswers[qId] = ans.selectedOption;
+          }
+        });
+      }
+
       setActiveQuizSession({
         assessment,
         attempt: data.attempt,
         questions: data.questions || [],
       });
       setCurrentQuestionIndex(0);
-      setSelectedAnswers({});
+      setSelectedAnswers(restoredAnswers);
       setViolationCount(Number(data.attempt?.violationCount || 0));
       setActiveWarning(null);
 
@@ -147,7 +157,7 @@ export default function StudentAssessmentsPage() {
 
       toast.success(data.isResumed ? 'Resumed active quiz attempt!' : 'Quiz attempt started! Good luck.');
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Failed to start quiz attempt');
+      toast.error(getErrorMessage(err, 'Failed to start quiz attempt'));
     }
   };
 
@@ -305,7 +315,7 @@ export default function StudentAssessmentsPage() {
       setActiveQuizSession(null);
       queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Failed to submit quiz');
+      toast.error(getErrorMessage(err, 'Failed to submit quiz'));
     } finally {
       setIsSubmittingQuiz(false);
     }
@@ -323,7 +333,7 @@ export default function StudentAssessmentsPage() {
       const res = await api.get(`/assessments/attempts/${attemptId}/result`);
       setResultModalData(res.data?.data || res.data);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to fetch assessment result');
+      toast.error(getErrorMessage(err, 'Failed to fetch assessment result'));
     }
   };
 
@@ -331,8 +341,7 @@ export default function StudentAssessmentsPage() {
   const submitAssignmentMutation = useMutation({
     mutationFn: async () => {
       if (!activeAssignment) return;
-      return api.post(`/submissions`, {
-        assignmentId: activeAssignment.id,
+      return api.post(`/assessments/${activeAssignment.id}/submit-assignment`, {
         submissionText: submissionText.trim() || null,
         attachmentUrl: attachmentUrl.trim() || null,
       });
@@ -342,10 +351,11 @@ export default function StudentAssessmentsPage() {
       setSubmissionModalOpen(false);
       setSubmissionText('');
       setAttachmentUrl('');
+      setActiveAssignment(null);
       queryClient.invalidateQueries({ queryKey: ['student-assessments-all'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'Failed to submit assignment');
+      toast.error(getErrorMessage(err, 'Failed to submit assignment'));
     },
   });
 
@@ -409,7 +419,7 @@ export default function StudentAssessmentsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredAssessments.map((a) => {
             const isQuiz = a.assessmentType === 'quiz';
-            const isDue = new Date(a.dueDate) < new Date();
+            const isDue = a.dueDate ? new Date(a.dueDate) < new Date() : false;
 
             return (
               <div
@@ -448,7 +458,7 @@ export default function StudentAssessmentsPage() {
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>Deadline:</span>
                     <span className={`font-mono font-bold ${isDue ? 'text-rose-500' : 'text-foreground'}`}>
-                      {new Date(a.dueDate).toLocaleDateString()}
+                      {safeFormatDate(a.dueDate, 'TBA')}
                     </span>
                   </div>
 
@@ -586,8 +596,12 @@ export default function StudentAssessmentsPage() {
             <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6 select-none relative bg-card">
               {/* Question Canvas (Left 3 columns) */}
               <div className="md:col-span-3 space-y-5">
-                {activeQuizSession.questions.length > 0 && (() => {
-                  const currentQ = activeQuizSession.questions[currentQuestionIndex];
+                {activeQuizSession.questions.length === 0 ? (
+                  <div className="p-8 text-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
+                    No questions were found in this assessment. Contact your instructor before submitting.
+                  </div>
+                ) : (() => {
+                  const currentQ = activeQuizSession.questions[currentQuestionIndex] || activeQuizSession.questions[0];
                   const selected = selectedAnswers[currentQ.id];
 
                   return (
@@ -612,7 +626,7 @@ export default function StudentAssessmentsPage() {
                           const isChecked = selected === opt;
                           return (
                             <label
-                              key={oIdx}
+                              key={`${currentQ.id}-${oIdx}`}
                               onClick={() => handleSelectOption(currentQ.id, opt)}
                               className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-all ${
                                 isChecked
@@ -898,7 +912,7 @@ export default function StudentAssessmentsPage() {
                     <div className="flex items-center justify-between font-bold">
                       <span>Q{i + 1}: {ans.questionText}</span>
                       <span className={ans.isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                        {ans.isCorrect ? '+1.0 Mark' : '0.0 Marks'}
+                        {ans.isCorrect ? `+${Number(ans.marksAwarded ?? 1).toFixed(1)} Marks` : '0.0 Marks'}
                       </span>
                     </div>
 

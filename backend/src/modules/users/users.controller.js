@@ -71,7 +71,13 @@ class UsersController {
    * POST /api/v1/users/:id/roles
    */
   static assignRoles = asyncHandler(async (req, res) => {
-    const user = await UsersService.assignRoles(req.params.id, req.body.roles, req.user?.id, req);
+    const user = await UsersService.assignRoles(
+      req.params.id,
+      req.body.roles,
+      req.user?.id,
+      req,
+      req.body.departmentId
+    );
     return ApiResponse.success(res, user, StatusCodes.OK);
   });
 }

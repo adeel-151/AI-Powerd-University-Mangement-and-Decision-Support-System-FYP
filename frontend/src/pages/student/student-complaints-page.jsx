@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDateTime } from '../../lib/formatters';
 import {
   Sparkles,
   Send,
@@ -56,22 +58,24 @@ export default function StudentComplaintsPage() {
   const [aiPreview, setAiPreview] = useState(null);
 
   // 1. Fetch Student Grievances
-  const { data: complaintsData, isLoading: isLoadingComplaints } = useQuery({
+  const {
+    data: complaintsData,
+    isLoading: isLoadingComplaints,
+    isError: isComplaintsError,
+    error: complaintsError,
+    refetch: refetchComplaints,
+  } = useQuery({
     queryKey: ['student-complaints'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/complaints');
-        const raw = res?.data ?? res;
-        return Array.isArray(raw)
-          ? raw
-          : Array.isArray(raw?.data)
-          ? raw.data
-          : Array.isArray(raw?.complaints)
-          ? raw.complaints
-          : [];
-      } catch {
-        return [];
-      }
+      const res = await api.get('/complaints');
+      const raw = res?.data ?? res;
+      return Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.data)
+        ? raw.data
+        : Array.isArray(raw?.complaints)
+        ? raw.complaints
+        : [];
     },
   });
 
@@ -97,8 +101,7 @@ export default function StudentComplaintsPage() {
       setActiveTab('tickets');
     },
     onError: (err) => {
-      const msg = err.response?.data?.message || err.message || 'Failed to submit grievance';
-      toast.error(msg);
+      toast.error(getErrorMessage(err, 'Failed to submit grievance'));
     },
   });
 
@@ -114,7 +117,7 @@ export default function StudentComplaintsPage() {
       queryClient.invalidateQueries({ queryKey: ['student-complaints'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'Failed to submit feedback');
+      toast.error(getErrorMessage(err, 'Failed to submit feedback'));
     },
   });
 
@@ -152,7 +155,7 @@ export default function StudentComplaintsPage() {
         toast.success(`Attached evidence file: ${file.name}`);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Evidence upload failed.');
+      toast.error(getErrorMessage(err, 'Evidence upload failed.'));
     } finally {
       setIsUploadingEvidence(false);
     }
@@ -219,7 +222,7 @@ export default function StudentComplaintsPage() {
               Student Grievance Desk
             </span>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+              <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
               AI Automated Triage & Priority Routing
             </span>
           </div>
@@ -268,7 +271,7 @@ export default function StudentComplaintsPage() {
 
         <div className="glass-card p-4 rounded-2xl">
           <span className="text-xs font-medium text-muted-foreground">AI Triage SLA</span>
-          <p className="text-2xl font-black mt-2 tracking-tight text-purple-400">
+          <p className="text-2xl font-black mt-2 tracking-tight text-purple-600 dark:text-purple-400">
             &lt; 24h
           </p>
           <p className="text-[11px] text-muted-foreground mt-1">Standard Resolution Target</p>
@@ -279,7 +282,7 @@ export default function StudentComplaintsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('tickets')}
-          className={activeTab === 'tickets' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'tickets' ? 'btn-tab-active' : ''}`}
         >
           <MessageSquare className="w-4 h-4" />
           <span>My Tickets ({complaints.length})</span>
@@ -287,7 +290,7 @@ export default function StudentComplaintsPage() {
 
         <button
           onClick={() => setActiveTab('new')}
-          className={activeTab === 'new' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'new' ? 'btn-tab-active' : ''}`}
         >
           <Plus className="w-4 h-4" />
           <span>Lodge New Grievance</span>
@@ -316,7 +319,7 @@ export default function StudentComplaintsPage() {
                   <button
                     key={st}
                     onClick={() => setStatusFilter(st)}
-                    className={`capitalize ${statusFilter === st ? 'btn-tab-active' : 'btn-tab'}`}
+                    className={`btn-tab capitalize ${statusFilter === st ? 'btn-tab-active' : ''}`}
                   >
                     {st.replace('_', ' ')}
                   </button>
@@ -329,6 +332,14 @@ export default function StudentComplaintsPage() {
             <div className="glass-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
               <Loader2 className="w-8 h-8 text-primary animate-spin" />
               <p className="text-sm text-muted-foreground">Loading grievance tickets...</p>
+            </div>
+          ) : isComplaintsError ? (
+            <div className="glass-card rounded-2xl p-8 text-center space-y-2 border border-rose-500/30">
+              <p className="text-sm font-bold text-foreground">Unable to load grievance tickets</p>
+              <p className="text-xs text-muted-foreground">{getErrorMessage(complaintsError, 'Please try again.')}</p>
+              <button onClick={() => refetchComplaints()} className="btn-secondary btn-sm mx-auto">
+                Retry
+              </button>
             </div>
           ) : filteredComplaints.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center text-xs text-muted-foreground">
@@ -388,14 +399,14 @@ export default function StudentComplaintsPage() {
                     </div>
 
                     {tkt.resolutionNotes && (
-                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
+                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-400">
                         <span className="font-bold">Official Resolution: </span>
                         {tkt.resolutionNotes}
                       </div>
                     )}
 
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/60">
-                      <span>Lodged: {new Date(tkt.createdAt).toLocaleString()}</span>
+                      <span>Lodged: {safeFormatDateTime(tkt.createdAt, 'Recently')}</span>
                       <span className="text-primary font-semibold flex items-center gap-1 group-hover:underline">
                         <span>View Details</span>
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -572,7 +583,7 @@ export default function StudentComplaintsPage() {
           {/* AI Smart Triage Preview Card */}
           <div className="lg:col-span-5 space-y-4">
             <div className="glass-card p-6 rounded-2xl space-y-4 border-purple-500/20">
-              <div className="flex items-center gap-2 text-purple-400">
+              <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
                 <Sparkles className="w-5 h-5" />
                 <h3 className="font-bold text-sm">AI Automated Triage Assistant</h3>
               </div>
@@ -586,7 +597,7 @@ export default function StudentComplaintsPage() {
                   <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">Urgency Score:</span>
-                      <strong className="text-purple-400 font-mono font-bold">
+                      <strong className="text-purple-600 dark:text-purple-400 font-mono font-bold">
                         {((Number(aiPreview.urgencyScore) || 0.5) * 100).toFixed(0)}%
                       </strong>
                     </div>

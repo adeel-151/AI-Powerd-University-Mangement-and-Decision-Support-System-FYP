@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { exportToCsv, printTable } from '../../lib/export-table';
+import { getErrorMessage } from '../../lib/error-utils';
 
 /**
  * Universal Toolbar for Data Tables with Search, Density Toggle, and CSV/Print Export
@@ -45,7 +46,7 @@ export function DataTableProToolbar({
         toast.success(`Exported ${data.length} records to ${exportFilename}.csv`);
       }
     } catch (err) {
-      toast.error('Failed to export CSV: ' + err.message);
+      toast.error('Failed to export CSV: ' + getErrorMessage(err, 'Unknown error'));
     } finally {
       setIsExporting(false);
     }
@@ -95,14 +96,14 @@ export function DataTableProToolbar({
           <div className="flex items-center gap-1 bg-muted/40 rounded-xl p-0.5 border border-border">
             <button
               onClick={() => onDensityChange('comfortable')}
-              className={density === 'comfortable' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${density === 'comfortable' ? 'btn-tab-active' : ''}`}
               title="Comfortable spacing"
             >
               Comfortable
             </button>
             <button
               onClick={() => onDensityChange('compact')}
-              className={density === 'compact' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${density === 'compact' ? 'btn-tab-active' : ''}`}
               title="Compact rows"
             >
               Compact

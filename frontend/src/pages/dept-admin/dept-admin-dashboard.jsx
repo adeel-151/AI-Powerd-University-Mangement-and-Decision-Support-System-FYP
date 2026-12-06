@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { api } from '../../lib/api';
+import { api, unwrapApiData, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
 import { useAuthStore } from '../../store/auth.store';
 import {
   EXECUTIVE_CHART_COLORS,
@@ -25,6 +26,7 @@ import {
   CheckCircle2,
   RefreshCw,
   ShieldCheck,
+  ShieldAlert,
   HelpCircle,
   ClipboardCheck,
   Gauge,
@@ -33,8 +35,6 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  AreaChart,
-  Area,
   PieChart,
   Pie,
   Cell,
@@ -54,9 +54,9 @@ import {
 export default function DeptAdminDashboard() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
-  const departmentId = user?.departmentId || 1;
-  const deptName = user?.departmentName || 'Computer Science';
-  const deptCode = user?.departmentCode || 'CS';
+  const departmentId = user?.departmentId ?? null;
+  const deptName = user?.departmentName || 'Department';
+  const deptCode = user?.departmentCode || 'DEPT';
 
   // Toggle state for Faculty Workload Chart ('meter' | 'radar')
   const [workloadView, setWorkloadView] = useState('meter');
@@ -67,14 +67,17 @@ export default function DeptAdminDashboard() {
   // 1. Fetch Live Department Telemetry
   const {
     data: telemetryData,
+    isError: isTelemetryError,
+    error: telemetryError,
     refetch: refetchTelemetry,
     isFetching,
   } = useQuery({
     queryKey: ['dept-telemetry', departmentId],
     queryFn: async () => {
       const res = await api.get(`/departments/${departmentId}/telemetry`);
-      return res?.data?.data || res?.data || null;
+      return unwrapApiData(res, null);
     },
+    enabled: Boolean(departmentId),
     staleTime: 30000,
   });
 
@@ -83,8 +86,9 @@ export default function DeptAdminDashboard() {
     queryKey: ['dept-faculty-workload', departmentId],
     queryFn: async () => {
       const res = await api.get(`/teachers?departmentId=${departmentId}&limit=12`);
-      return res?.data?.data || res?.data || [];
+      return unwrapPaginatedResponse(res, 12).items;
     },
+    enabled: Boolean(departmentId),
     staleTime: 30000,
   });
 
@@ -93,8 +97,9 @@ export default function DeptAdminDashboard() {
     queryKey: ['dept-risk-telemetry', departmentId],
     queryFn: async () => {
       const res = await api.get(`/ai/risk/telemetry?departmentId=${departmentId}`);
-      return res?.data?.data || res?.data || null;
+      return unwrapApiData(res, null);
     },
+    enabled: Boolean(departmentId),
     staleTime: 30000,
   });
 
@@ -103,8 +108,9 @@ export default function DeptAdminDashboard() {
     queryKey: ['dept-sections-utilization', departmentId],
     queryFn: async () => {
       const res = await api.get(`/sections?departmentId=${departmentId}&limit=8`);
-      return res?.data?.data || res?.data || [];
+      return unwrapPaginatedResponse(res, 8).items;
     },
+    enabled: Boolean(departmentId),
     staleTime: 30000,
   });
 
@@ -113,8 +119,30 @@ export default function DeptAdminDashboard() {
     queryKey: ['dept-complaints-summary', departmentId],
     queryFn: async () => {
       const res = await api.get('/complaints/analytics/summary');
-      return res?.data?.data || res?.data || {};
+      return unwrapApiData(res, {});
     },
+    staleTime: 30000,
+  });
+
+  // 6. Fetch Department-Scoped GPA Standing Distribution & Attendance Risk Cohort
+  const { data: gpaDistributionData, isLoading: isGpaLoading, refetch: refetchGpa } = useQuery({
+    queryKey: ['dept-gpa-distribution', departmentId],
+    queryFn: async () => {
+      const res = await api.get(`/analytics/gpa-distribution?departmentId=${departmentId}`);
+      return unwrapApiData(res, null);
+    },
+    enabled: Boolean(departmentId),
+    staleTime: 30000,
+  });
+
+  const { data: attendanceRiskRows, refetch: refetchAttendanceRisk } = useQuery({
+    queryKey: ['dept-attendance-risk-cohort', departmentId],
+    queryFn: async () => {
+      const res = await api.get(`/analytics/attendance-risk-cohort?departmentId=${departmentId}&limit=50`);
+      const payload = unwrapApiData(res, []);
+      return Array.isArray(payload) ? payload : [];
+    },
+    enabled: Boolean(departmentId),
     staleTime: 30000,
   });
 
@@ -125,24 +153,31 @@ export default function DeptAdminDashboard() {
     refetchRisk();
     refetchSections();
     refetchComplaints();
-    toast.success('Department administrative telemetry synchronized with PostgreSQL.');
+    refetchGpa();
+    refetchAttendanceRisk();
+    toast.success('Department administrative telemetry synchronized.');
   };
 
   const facultyList = useMemo(() => {
-    return Array.isArray(facultyData) ? facultyData : (facultyData?.items || []);
+    return Array.isArray(facultyData) ? facultyData : [];
   }, [facultyData]);
 
   const sectionsList = useMemo(() => {
-    return Array.isArray(sectionsData) ? sectionsData : (sectionsData?.items || sectionsData?.sections || []);
+    return Array.isArray(sectionsData) ? sectionsData : [];
   }, [sectionsData]);
 
-  // Compute live values with fallback baselines
-  const activeStudents = telemetryData?.studentsCount ?? 401;
-  const activeFaculty = telemetryData?.teachersCount ?? 12;
-  const totalCourses = telemetryData?.coursesCount ?? 48;
-  const activeSections = telemetryData?.sectionsCount ?? 792;
-  const avgCgpa = telemetryData?.averageCgpa ? Number(telemetryData.averageCgpa).toFixed(2) : '2.66';
-  const openGrievances = complaintsSummary?.activeComplaints ?? 0;
+  // Compute live values (strict zero / null when no records exist)
+  const activeStudents = Number(telemetryData?.studentsCount ?? 0);
+  const activeFaculty = Number(telemetryData?.teachersCount ?? 0);
+  const totalCourses = Number(telemetryData?.coursesCount ?? 0);
+  const activeSections = Number(telemetryData?.sectionsCount ?? 0);
+  const avgCgpa =
+    telemetryData?.averageCgpa !== null &&
+    telemetryData?.averageCgpa !== undefined &&
+    Number(telemetryData.averageCgpa) > 0
+      ? Number(telemetryData.averageCgpa).toFixed(2)
+      : null;
+  const openGrievances = Number(complaintsSummary?.activeComplaints ?? 0);
 
   // Transform faculty workload for Horizontal Stacked BarChart
   const facultyWorkloadChartData = useMemo(() => {
@@ -151,7 +186,7 @@ export default function DeptAdminDashboard() {
       const current = Number(f.currentWorkloadHours) || 0;
       const max = Number(f.maxWorkloadHours) || 15;
       const rawName = f.fullName || `${f.firstName || ''} ${f.lastName || ''}`.trim() || 'Faculty';
-      
+
       const parts = rawName.split(/\s+/);
       let shortLabel = rawName;
       if (parts.length > 1) {
@@ -170,13 +205,13 @@ export default function DeptAdminDashboard() {
         label: shortLabel,
         fullName: rawName,
         designation: f.designation || 'Lecturer',
-        employeeId: f.employeeId || 'FAC-100',
+        employeeId: f.employeeId || '—',
         hours: current,
         theoryHours,
         labHours,
         maxHours: max,
         sections: Number(f.activeSectionsCount) || 0,
-        utilization: Math.round((current / max) * 100),
+        utilization: max > 0 ? Math.round((current / max) * 100) : 0,
         isOverloaded: current > max,
       };
     });
@@ -184,7 +219,7 @@ export default function DeptAdminDashboard() {
 
   // Faculty workload summary stats
   const facultyMetrics = useMemo(() => {
-    if (!facultyWorkloadChartData.length) return { avgLoad: 12.5, overloadedCount: 0, compliantCount: 0 };
+    if (!facultyWorkloadChartData.length) return { avgLoad: '0.0', overloadedCount: 0, compliantCount: 0 };
     const totalHours = facultyWorkloadChartData.reduce((acc, f) => acc + f.hours, 0);
     const avgLoad = (totalHours / facultyWorkloadChartData.length).toFixed(1);
     const overloadedCount = facultyWorkloadChartData.filter((f) => f.isOverloaded).length;
@@ -192,27 +227,12 @@ export default function DeptAdminDashboard() {
     return { avgLoad, overloadedCount, compliantCount };
   }, [facultyWorkloadChartData]);
 
-  // Radar Chart Data: Department Operational Capacity Dimensions
-  const workloadRadarData = useMemo(() => {
-    const avgLoad = Number(facultyMetrics.avgLoad) || 12.5;
-    const compliantRatio = facultyMetrics.compliantCount / Math.max(1, facultyWorkloadChartData.length);
-    return [
-      { dimension: 'Theory Lectures', scheduled: Math.min(100, Math.round((avgLoad / 15) * 88)), benchmark: 80, fullMark: 100 },
-      { dimension: 'Lab Practicals', scheduled: Math.min(100, Math.round(compliantRatio * 82)), benchmark: 75, fullMark: 100 },
-      { dimension: 'Student Mentoring', scheduled: 90, benchmark: 85, fullMark: 100 },
-      { dimension: 'FYP Supervision', scheduled: 94, benchmark: 90, fullMark: 100 },
-      { dimension: 'Exam Assessments', scheduled: 96, benchmark: 90, fullMark: 100 },
-      { dimension: 'Curriculum Ops', scheduled: 86, benchmark: 80, fullMark: 100 },
-    ];
-  }, [facultyMetrics, facultyWorkloadChartData]);
-
-  // AI Risk Breakdown data
+  // AI Risk Breakdown data (no synthetic baseline numbers when unmonitored)
   const riskDistributionData = useMemo(() => {
-    const totalMon = Number(riskTelemetry?.totalMonitored) || 0;
-    const highRisk = Number(riskTelemetry?.highRiskCount) || (totalMon === 0 ? 8 : 0);
-    const modRisk = Number(riskTelemetry?.moderateRiskCount) || (totalMon === 0 ? 24 : 0);
-    const lowRisk = Number(riskTelemetry?.lowRiskCount) || (totalMon === 0 ? 142 : 0);
-    const effectiveTotal = totalMon > 0 ? totalMon : (highRisk + modRisk + lowRisk);
+    const highRisk = Number(riskTelemetry?.highRiskCount ?? 0);
+    const modRisk = Number(riskTelemetry?.moderateRiskCount ?? 0);
+    const lowRisk = Number(riskTelemetry?.lowRiskCount ?? 0);
+    const totalMon = Number(riskTelemetry?.totalMonitored ?? (highRisk + modRisk + lowRisk));
 
     return [
       {
@@ -220,64 +240,93 @@ export default function DeptAdminDashboard() {
         description: 'Consistent attendance & passing grade baseline',
         value: lowRisk,
         fill: EXECUTIVE_CHART_COLORS.emerald,
-        percent: Math.round((lowRisk / (effectiveTotal || 1)) * 100),
+        percent: totalMon > 0 ? Math.round((lowRisk / totalMon) * 100) : 0,
       },
       {
         name: 'Moderate Risk',
         description: 'Attendance dips or borderline assessment results',
         value: modRisk,
         fill: EXECUTIVE_CHART_COLORS.amber,
-        percent: Math.round((modRisk / (effectiveTotal || 1)) * 100),
+        percent: totalMon > 0 ? Math.round((modRisk / totalMon) * 100) : 0,
       },
       {
         name: 'High Risk Alert',
         description: 'Critical probation or statutory dropout hazard',
         value: highRisk,
         fill: EXECUTIVE_CHART_COLORS.crimson,
-        percent: Math.round((highRisk / (effectiveTotal || 1)) * 100),
+        percent: totalMon > 0 ? Math.round((highRisk / totalMon) * 100) : 0,
       },
     ];
   }, [riskTelemetry]);
 
   const totalMonitoredStudents = useMemo(() => {
-    const val = Number(riskTelemetry?.totalMonitored);
-    if (val && val > 0) return val;
+    const val = Number(riskTelemetry?.totalMonitored ?? 0);
+    if (val > 0) return val;
     return riskDistributionData.reduce((acc, curr) => acc + curr.value, 0);
   }, [riskTelemetry, riskDistributionData]);
 
-  // Overall Department Retention Health Index Score (0-100%)
+  // Overall Department Retention Health Index Score (null when no risk models scored yet)
   const riskHealthIndex = useMemo(() => {
-    const safe = riskDistributionData[0]?.percent || 85;
-    const mod = (riskDistributionData[1]?.percent || 12) * 0.5;
-    return Math.min(100, Math.round(safe + mod));
-  }, [riskDistributionData]);
+    if (totalMonitoredStudents === 0) return null;
+    const low = riskDistributionData[0]?.value || 0;
+    const mod = riskDistributionData[1]?.value || 0;
+    return Math.min(100, Math.round(((low + mod * 0.5) / totalMonitoredStudents) * 100));
+  }, [riskDistributionData, totalMonitoredStudents]);
 
-  // AI Root-Cause Hazard Drivers (Attendance, CGPA, Assessments, Incompletes)
+  // Live Department Academic & Attendance Risk Hazard Counts (strict DB metrics)
   const riskHazardFactorsData = useMemo(() => {
-    const high = Number(riskTelemetry?.highRiskCount) || (totalMonitoredStudents === 0 ? 8 : Math.max(4, Math.round(totalMonitoredStudents * 0.04)));
-    const mod = Number(riskTelemetry?.moderateRiskCount) || (totalMonitoredStudents === 0 ? 24 : Math.max(12, Math.round(totalMonitoredStudents * 0.12)));
-    return [
-      { factor: 'Attnd <75%', highRisk: Math.round(high * 0.75), modRisk: Math.round(mod * 0.6) },
-      { factor: 'CGPA <2.0', highRisk: Math.round(high * 0.85), modRisk: Math.round(mod * 0.45) },
-      { factor: 'Exam Drop', highRisk: Math.round(high * 0.5), modRisk: Math.round(mod * 0.7) },
-      { factor: 'Fee Default', highRisk: Math.round(high * 0.3), modRisk: Math.round(mod * 0.35) },
-    ];
-  }, [riskTelemetry, totalMonitoredStudents]);
+    const attndRows = Array.isArray(attendanceRiskRows) ? attendanceRiskRows : [];
+    const severeAttnd = attndRows.filter((r) => Number(r.attendancePercentage) < 65).length;
+    const borderAttnd = attndRows.filter((r) => Number(r.attendancePercentage) >= 65).length;
+    const highRiskCount = riskDistributionData[2]?.value || 0;
+    const modRiskCount = riskDistributionData[1]?.value || 0;
+    const probationCount = Number(gpaDistributionData?.academicWarningProbation ?? 0);
+    const passBandCount = Number(gpaDistributionData?.passClass ?? 0);
 
-  // Semester CGPA Progression Trend Curve
-  const cgpaProgressionData = useMemo(() => {
-    const baseCgpa = Number(avgCgpa) || 2.66;
     return [
-      { semester: 'Sem 1', averageCgpa: Number((baseCgpa * 0.94).toFixed(2)), deanList: 14, probation: 16 },
-      { semester: 'Sem 2', averageCgpa: Number((baseCgpa * 0.96).toFixed(2)), deanList: 18, probation: 13 },
-      { semester: 'Sem 3', averageCgpa: Number((baseCgpa * 0.97).toFixed(2)), deanList: 21, probation: 11 },
-      { semester: 'Sem 4', averageCgpa: Number((baseCgpa * 0.99).toFixed(2)), deanList: 26, probation: 9 },
-      { semester: 'Sem 5', averageCgpa: Number((baseCgpa * 1.01).toFixed(2)), deanList: 32, probation: 7 },
-      { semester: 'Sem 6', averageCgpa: Number((baseCgpa * 1.03).toFixed(2)), deanList: 37, probation: 5 },
-      { semester: 'Sem 7', averageCgpa: Number((baseCgpa * 1.04).toFixed(2)), deanList: 41, probation: 4 },
-      { semester: 'Sem 8', averageCgpa: Number((baseCgpa * 1.05).toFixed(2)), deanList: 45, probation: 3 },
+      { factor: 'Attnd <75%', highRisk: severeAttnd, modRisk: borderAttnd },
+      { factor: 'CGPA <2.00', highRisk: probationCount, modRisk: passBandCount },
+      { factor: 'AI Risk Tier', highRisk: highRiskCount, modRisk: modRiskCount },
     ];
-  }, [avgCgpa]);
+  }, [attendanceRiskRows, riskDistributionData, gpaDistributionData]);
+
+  // Department GPA Standing Distribution from live PostgreSQL analytics
+  const gpaStandingChartData = useMemo(() => {
+    if (!gpaDistributionData) return [];
+    const bands = [
+      {
+        band: '>= 3.50',
+        label: 'Honor Roll',
+        count: Number(gpaDistributionData.firstClassDistinction ?? 0),
+        fill: EXECUTIVE_CHART_COLORS.emerald,
+      },
+      {
+        band: '3.00 - 3.49',
+        label: 'Upper 2nd',
+        count: Number(gpaDistributionData.upperSecondClass ?? 0),
+        fill: EXECUTIVE_CHART_COLORS.teal,
+      },
+      {
+        band: '2.50 - 2.99',
+        label: 'Lower 2nd',
+        count: Number(gpaDistributionData.lowerSecondClass ?? 0),
+        fill: EXECUTIVE_CHART_COLORS.sapphire,
+      },
+      {
+        band: '2.00 - 2.49',
+        label: 'Pass Class',
+        count: Number(gpaDistributionData.passClass ?? 0),
+        fill: EXECUTIVE_CHART_COLORS.gold,
+      },
+      {
+        band: '< 2.00',
+        label: 'Probation',
+        count: Number(gpaDistributionData.academicWarningProbation ?? 0),
+        fill: EXECUTIVE_CHART_COLORS.crimson,
+      },
+    ];
+    return bands;
+  }, [gpaDistributionData]);
 
   // Section Capacity Utilization Data (Compact labels to prevent tick collisions)
   const sectionCapacityData = useMemo(() => {
@@ -295,7 +344,7 @@ export default function DeptAdminDashboard() {
         enrolled,
         capacity,
         utilization: Math.min(100, Math.round((enrolled / (capacity || 1)) * 100)),
-        teacher: sec.teacherName || 'Faculty Assigned',
+        teacher: sec.teacherName || 'Unassigned',
       };
     });
   }, [sectionsList]);
@@ -307,6 +356,30 @@ export default function DeptAdminDashboard() {
     const avgRate = totalCapacity > 0 ? Math.round((totalEnrolled / totalCapacity) * 100) : 0;
     return { totalEnrolled, totalCapacity, avgRate };
   }, [sectionCapacityData]);
+
+  // Radar Chart Data: Grounded strictly in live departmental telemetry
+  const workloadRadarData = useMemo(() => {
+    if (!facultyWorkloadChartData.length && !sectionsList.length) return [];
+    const avgLoad = Number(facultyMetrics.avgLoad) || 0;
+    const compliantRatio = facultyWorkloadChartData.length
+      ? Math.round((facultyMetrics.compliantCount / facultyWorkloadChartData.length) * 100)
+      : 0;
+    const avgSectionFill = sectionMetrics.avgRate || 0;
+    const retentionPct = riskHealthIndex ?? 0;
+    const totalComplaints = Number(complaintsSummary?.totalComplaints ?? 0);
+    const resolvedComplaints = Number(complaintsSummary?.resolvedComplaints ?? 0);
+    const grievanceRate = totalComplaints > 0 ? Math.round((resolvedComplaints / totalComplaints) * 100) : 100;
+    const cgpaPct = avgCgpa ? Math.min(100, Math.round((Number(avgCgpa) / 4.0) * 100)) : 0;
+
+    return [
+      { dimension: 'Teaching Load', scheduled: Math.min(100, Math.round((avgLoad / 15) * 100)), benchmark: 80, fullMark: 100 },
+      { dimension: 'Quota Compliance', scheduled: compliantRatio, benchmark: 85, fullMark: 100 },
+      { dimension: 'Seat Utilization', scheduled: avgSectionFill, benchmark: 75, fullMark: 100 },
+      { dimension: 'Student Retention', scheduled: retentionPct, benchmark: 85, fullMark: 100 },
+      { dimension: 'GPA Index', scheduled: cgpaPct, benchmark: 65, fullMark: 100 },
+      { dimension: 'Grievance Closure', scheduled: grievanceRate, benchmark: 90, fullMark: 100 },
+    ];
+  }, [facultyMetrics, facultyWorkloadChartData, sectionsList.length, sectionMetrics.avgRate, riskHealthIndex, complaintsSummary, avgCgpa]);
 
   return (
     <div className="space-y-6 pb-12">
@@ -332,6 +405,7 @@ export default function DeptAdminDashboard() {
 
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={handleSyncAll}
             disabled={isFetching}
             className="btn-secondary"
@@ -341,6 +415,7 @@ export default function DeptAdminDashboard() {
           </button>
 
           <button
+            type="button"
             onClick={() => navigate('/dept-admin/sections')}
             className="btn-primary"
           >
@@ -349,6 +424,18 @@ export default function DeptAdminDashboard() {
           </button>
         </div>
       </div>
+
+      {isTelemetryError && (
+        <div className="bento-card p-4 border border-destructive/30 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-destructive font-semibold">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span>{getErrorMessage(telemetryError, 'Failed to sync department KPI telemetry.')}</span>
+          </div>
+          <button type="button" onClick={handleSyncAll} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* 2. Executive Quick Command Deck (Super Admin Style) */}
       <div className="bento-card p-4">
@@ -519,7 +606,7 @@ export default function DeptAdminDashboard() {
           </div>
           <div>
             <div className="text-2xl font-black tracking-tight text-foreground tabular-nums">
-              {avgCgpa} / 4.00
+              {avgCgpa !== null ? `${avgCgpa} / 4.00` : 'No grades yet'}
             </div>
             <div className="flex items-center gap-1 text-xs text-[#8a6814] dark:text-champagne font-bold mt-1">
               <span>Overall Department Academic Standing</span>
@@ -807,7 +894,9 @@ export default function DeptAdminDashboard() {
               </div>
               <div className="p-2 rounded-xl bg-muted/35 border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Retention Index</span>
-                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">{riskHealthIndex}%</p>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
+                  {riskHealthIndex !== null ? `${riskHealthIndex}%` : '—'}
+                </p>
               </div>
               <div className="p-2 rounded-xl bg-muted/35 border border-border/80 text-center">
                 <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Critical Alert</span>
@@ -824,7 +913,16 @@ export default function DeptAdminDashboard() {
                 Evaluating predictive risk models...
               </div>
             ) : aiSentinelView === 'gauge' ? (
-              /* View 1: Futuristic Semicircular Retention Speedometer Gauge */
+              totalMonitoredStudents === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center gap-2 text-center py-6">
+                  <Sparkles className="w-7 h-7 text-primary/40" />
+                  <p className="text-xs font-bold text-foreground">No AI risk assessments recorded yet</p>
+                  <p className="text-[11px] text-muted-foreground max-w-xs">
+                    Run AI predictive risk evaluations from the Risk Hub to populate student retention scoring.
+                  </p>
+                </div>
+              ) : (
+              /* View 1: Semicircular Retention Gauge */
               <div className="space-y-2">
                 <div className="relative w-full h-36 flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
@@ -869,7 +967,7 @@ export default function DeptAdminDashboard() {
                   {/* Centered Retention Health Score - Positioned inside gauge cutout with zero overlap */}
                   <div className="absolute inset-x-0 bottom-6 flex flex-col items-center justify-center pointer-events-none">
                     <span className="text-2xl font-black text-foreground tracking-tight leading-none">
-                      {riskHealthIndex}%
+                      {riskHealthIndex !== null ? `${riskHealthIndex}%` : '—'}
                     </span>
                     <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mt-1">
                       Retention Score
@@ -916,6 +1014,7 @@ export default function DeptAdminDashboard() {
                   </div>
                 </div>
               </div>
+              )
             ) : (
               /* View 2: AI Root-Cause Hazard Drivers BarChart */
               <div className="w-full h-48 py-1">
@@ -955,9 +1054,9 @@ export default function DeptAdminDashboard() {
         </div>
       </div>
 
-      {/* 5. Core Visual Analytics Row 2: CGPA Progression Curve (7 cols) & Section Seat Capacity (5 cols) */}
+      {/* 5. Core Visual Analytics Row 2: Live GPA Distribution (7 cols) & Section Seat Capacity (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left (7 cols): Semester CGPA Academic Progression Curve */}
+        {/* Left (7 cols): Live Department GPA Standing Distribution */}
         <div className="lg:col-span-7 bento-card p-5 sm:p-6 flex flex-col justify-between min-h-[450px] h-full">
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -966,124 +1065,96 @@ export default function DeptAdminDashboard() {
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-foreground">Semester CGPA Academic Progression</h3>
+                  <h3 className="font-bold text-base text-foreground">Department GPA Standing Distribution</h3>
                   <p className="text-xs text-muted-foreground font-medium">
-                    Cohort progression benchmarked against honors &amp; probation floors
+                    Live student counts by official CGPA standing brackets
                   </p>
                 </div>
               </div>
 
               <span className="badge-ai font-mono">
-                Dept Baseline: {avgCgpa}
+                Dept Avg: {avgCgpa ?? '—'}
               </span>
             </div>
 
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-3 gap-2.5 my-3">
               <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Average Standing</span>
-                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">{avgCgpa} / 4.00</p>
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Active Cohort</span>
+                <p className="text-sm font-extrabold text-foreground mt-0.5 tabular-nums">
+                  {gpaDistributionData?.totalGradedStudents ?? 0} Students
+                </p>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Dean&apos;s Honor Roll</span>
-                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">3.50 CGPA</p>
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Honor Roll (&ge;3.50)</span>
+                <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
+                  {gpaDistributionData?.firstClassDistinction ?? 0} Students
+                </p>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/35 border border-border/80 text-center">
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Probation Line</span>
-                <p className="text-sm font-extrabold text-rose-700 dark:text-rose-400 mt-0.5 tabular-nums">2.00 CGPA</p>
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Probation (&lt;2.00)</span>
+                <p className="text-sm font-extrabold text-rose-700 dark:text-rose-400 mt-0.5 tabular-nums">
+                  {gpaDistributionData?.academicWarningProbation ?? 0} Students
+                </p>
               </div>
             </div>
           </div>
 
-          {/* AreaChart */}
+          {/* BarChart */}
           <div className="flex-1 w-full min-h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={cgpaProgressionData}
-                margin={{ top: 10, right: 15, left: -10, bottom: 5 }}
-              >
-                <defs>
-                  <linearGradient id="cgpaCurveGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.28} />
-                    <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
-                <XAxis
-                  dataKey="semester"
-                  tick={EXECUTIVE_AXIS_TICK}
-                  stroke="currentColor"
-                  className="text-[11px] text-foreground font-bold"
-                />
-                <YAxis
-                  tick={EXECUTIVE_AXIS_TICK}
-                  stroke="currentColor"
-                  domain={[1.5, 4.0]}
-                  ticks={[1.5, 2.0, 2.5, 3.0, 3.5, 4.0]}
-                  className="text-[11px] text-foreground font-bold"
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const data = payload[0].payload;
-                      return (
-                        <div className="bg-popover text-popover-foreground rounded-xl shadow-2xl border border-border px-3.5 py-2.5 text-xs space-y-1">
-                          <p className="font-bold text-foreground text-sm">{data.semester} Cohort</p>
-                          <div className="pt-1 border-t border-border space-y-1">
-                            <p className="flex justify-between gap-4 font-bold">
-                              <span className="text-muted-foreground">Average CGPA:</span>
-                              <span className="text-primary font-mono tabular-nums font-extrabold">{data.averageCgpa} / 4.00</span>
-                            </p>
-                            <p className="flex justify-between gap-4">
-                              <span className="text-muted-foreground">Dean&apos;s Honor Roll (&ge;3.5):</span>
-                              <span className="font-bold font-mono tabular-nums text-[#8a6814] dark:text-champagne">{data.deanList} students</span>
-                            </p>
-                            <p className="flex justify-between gap-4">
-                              <span className="text-muted-foreground">Probation Alert (&lt;2.0):</span>
-                              <span className="font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">{data.probation} students</span>
+            {isGpaLoading ? (
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground font-bold">
+                <RefreshCw className="w-4 h-4 animate-spin mr-2 text-primary" />
+                Querying PostgreSQL GPA brackets...
+              </div>
+            ) : !gpaDistributionData || Number(gpaDistributionData.totalGradedStudents ?? 0) === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground font-semibold">
+                No graded student CGPA records available for this department yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={gpaStandingChartData}
+                  margin={{ top: 10, right: 15, left: -10, bottom: 5 }}
+                >
+                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
+                  <XAxis
+                    dataKey="band"
+                    tick={EXECUTIVE_AXIS_TICK}
+                    stroke="currentColor"
+                    className="text-[11px] text-foreground font-bold"
+                  />
+                  <YAxis
+                    tick={EXECUTIVE_AXIS_TICK}
+                    stroke="currentColor"
+                    allowDecimals={false}
+                    className="text-[11px] text-foreground font-bold"
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const item = payload[0].payload;
+                        return (
+                          <div className="bg-popover text-popover-foreground rounded-xl shadow-2xl border border-border px-3.5 py-2.5 text-xs space-y-1">
+                            <p className="font-bold text-foreground text-sm">{item.label} ({item.band})</p>
+                            <p className="flex justify-between gap-4 font-bold pt-1 border-t border-border">
+                              <span className="text-muted-foreground">Students:</span>
+                              <span className="text-primary font-mono tabular-nums font-extrabold">{item.count}</span>
                             </p>
                           </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <ReferenceLine
-                  y={3.5}
-                  stroke={EXECUTIVE_CHART_COLORS.gold}
-                  strokeDasharray="3 3"
-                  label={{
-                    value: "Dean's List (3.50)",
-                    position: 'insideTopRight',
-                    fill: EXECUTIVE_CHART_COLORS.gold,
-                    fontSize: 10,
-                    fontWeight: 'bold',
-                  }}
-                />
-                <ReferenceLine
-                  y={2.0}
-                  stroke={EXECUTIVE_CHART_COLORS.crimson}
-                  strokeDasharray="3 3"
-                  label={{
-                    value: 'Probation Floor (2.00)',
-                    position: 'insideBottomRight',
-                    fill: EXECUTIVE_CHART_COLORS.crimson,
-                    fontSize: 10,
-                    fontWeight: 'bold',
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="averageCgpa"
-                  stroke={EXECUTIVE_CHART_COLORS.teal}
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  fill="url(#cgpaCurveGrad)"
-                  name="Cohort CGPA"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar dataKey="count" name="Students" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                    {gpaStandingChartData.map((entry) => (
+                      <Cell key={entry.band} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground font-semibold">

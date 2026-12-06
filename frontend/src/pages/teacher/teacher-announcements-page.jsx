@@ -1,8 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { confirmAction } from '../../components/common/confirm-dialog';
+import { safeFormatDateTime } from '../../lib/formatters';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   Megaphone,
   Plus,
@@ -16,15 +19,25 @@ import {
 
 export default function TeacherAnnouncementsPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [audienceFilter, setAudienceFilter] = useState('all');
   const [showPublishModal, setShowPublishModal] = useState(false);
+
+  useEffect(() => {
+    if (!showPublishModal) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowPublishModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPublishModal]);
 
   const [formData, setFormData] = useState({
     title: '',
     content: '',
     targetAudience: 'students',
-    priority: 'normal',
+    priority: 'standard',
   });
 
   const { data: announcements = [], isLoading, refetch } = useQuery({
@@ -41,9 +54,9 @@ export default function TeacherAnnouncementsPage() {
     onSuccess: () => {
       toast.success('Course announcement published successfully.');
       setShowPublishModal(false);
-      setFormData({ title: '', content: '', targetAudience: 'students', priority: 'normal' });
+      setFormData({ title: '', content: '', targetAudience: 'students', priority: 'standard' });
       queryClient.invalidateQueries({ queryKey: ['teacher-announcements-page'] });
-      queryClient.invalidateQueries({ queryKey: ['announcements-list'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ANNOUNCEMENTS_LIST] });
     },
     onError: (err) => toast.error(err.response?.data?.message || err.message || 'Failed to publish announcement.'),
   });
@@ -97,7 +110,7 @@ export default function TeacherAnnouncementsPage() {
           <button type="button" onClick={() => refetch()} className="btn-icon" title="Refresh notices">
             <RefreshCw className="w-4 h-4" />
           </button>
-          <button type="button" onClick={() => setShowPublishModal(true)} className="btn-primary btn-md">
+          <button type="button" onClick={() => setShowPublishModal(true)} className="btn-primary">
             <Plus className="w-4 h-4" />
             <span>Publish Notice</span>
           </button>
@@ -149,38 +162,42 @@ export default function TeacherAnnouncementsPage() {
                           : 'bg-primary/10 text-primary border-primary/20'
                       }`}
                     >
-                      {notice.priority || 'normal'}
+                      {notice.priority || 'standard'}
                     </span>
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground flex items-center gap-1 capitalize">
                       <Users className="w-3 h-3" />
                       {notice.targetAudience || 'all'}
                     </span>
                     <span className="text-[11px] text-muted-foreground">
-                      Posted {new Date(notice.createdAt).toLocaleString()}
+                      Posted {safeFormatDateTime(notice.createdAt, 'Recently')}
                       {notice.authorName ? ` · by ${notice.authorName}` : ''}
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-foreground">{notice.title}</h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (
-                      await confirmAction({
-                        title: 'Delete Announcement',
-                        description: 'Permanently delete this announcement from the noticeboard?',
-                        confirmText: 'Delete',
-                        variant: 'danger',
-                      })
-                    ) {
-                      deleteMutation.mutate(notice.id);
-                    }
-                  }}
-                  className="btn-icon-sm hover:!text-destructive hover:!bg-destructive/10"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {(String(notice.authorId) === String(user?.id) ||
+                  user?.roles?.some((r) => ['super_admin', 'department_admin'].includes(r))) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (
+                        await confirmAction({
+                          title: 'Delete Announcement',
+                          description: 'Permanently delete this announcement from the noticeboard?',
+                          confirmText: 'Delete',
+                          variant: 'danger',
+                        })
+                      ) {
+                        deleteMutation.mutate(notice.id);
+                      }
+                    }}
+                    className="btn-icon-sm hover:!text-destructive hover:!bg-destructive/10"
+                    aria-label="Delete announcement"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
               <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
                 {notice.content}
@@ -192,8 +209,17 @@ export default function TeacherAnnouncementsPage() {
 
       {/* Publish Modal */}
       {showPublishModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="modal-surface w-full max-w-lg overflow-hidden">
+        <div
+          onClick={() => setShowPublishModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Publish Official Announcement"
+            className="modal-surface w-full max-w-lg overflow-hidden"
+          >
             <div className="modal-header px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
@@ -246,7 +272,8 @@ export default function TeacherAnnouncementsPage() {
                     onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
                     className="input-pro"
                   >
-                    <option value="normal">Normal</option>
+                    <option value="low">Low</option>
+                    <option value="standard">Standard (Normal)</option>
                     <option value="high">High</option>
                     <option value="urgent">Urgent</option>
                   </select>
@@ -266,10 +293,10 @@ export default function TeacherAnnouncementsPage() {
               </div>
 
               <div className="modal-footer pt-3 flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setShowPublishModal(false)} className="btn-secondary btn-md">
+                <button type="button" onClick={() => setShowPublishModal(false)} className="btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" disabled={publishMutation.isPending} className="btn-primary btn-md">
+                <button type="submit" disabled={publishMutation.isPending} className="btn-primary">
                   <Send className="w-3.5 h-3.5" />
                   <span>{publishMutation.isPending ? 'Publishing...' : 'Publish Now'}</span>
                 </button>

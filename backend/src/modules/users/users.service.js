@@ -56,6 +56,7 @@ class UsersService {
           firstName: data.firstName,
           lastName: data.lastName,
           phoneNumber: data.phoneNumber,
+          departmentId: data.departmentId ? Number(data.departmentId) : null,
         },
         client
       );
@@ -114,7 +115,7 @@ class UsersService {
   /**
    * Assign or replace security roles for a user
    */
-  static async assignRoles(id, roles, actorId = null, req = null) {
+  static async assignRoles(id, roles, actorId = null, req = null, departmentId = undefined) {
     const existing = await UsersRepository.findById(id);
     if (!existing) {
       throw new NotFoundError('User');
@@ -129,6 +130,13 @@ class UsersService {
           throw new BadRequestError(`Invalid role specified: ${roleName}`);
         }
         await UsersRepository.assignRole(id, roleId, actorId, client);
+      }
+
+      if (departmentId !== undefined) {
+        await client.query(
+          `UPDATE users SET department_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+          [id, departmentId ? Number(departmentId) : null]
+        );
       }
 
       await AuditService.log({

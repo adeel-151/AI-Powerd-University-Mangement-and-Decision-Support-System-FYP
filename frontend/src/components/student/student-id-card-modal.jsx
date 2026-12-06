@@ -19,14 +19,14 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
 
   if (!isOpen) return null;
 
-  const rollNumber = student?.rollNumber || 'BSCS-F22-001';
-  const registrationNo = student?.registrationNo || 'REG-2022-CS-001';
-  const fullName = student?.fullName || 'Adeel Ahmad';
-  const programName = student?.programName || 'Bachelor of Science in Computer Science';
-  const currentSemester = student?.currentSemester || 5;
-  const batch = '2022 - 2026';
-  const validThru = '30-JUN-2026';
-  const bloodGroup = student?.bloodGroup || 'B+';
+  const rollNumber = student?.rollNumber || 'N/A';
+  const registrationNo = student?.registrationNo || 'N/A';
+  const fullName = student?.fullName || 'Student';
+  const programName = student?.programName || 'Degree Program';
+  const currentSemester = student?.currentSemester || '—';
+  const batch = student?.batch || 'Current Batch';
+  const validThru = student?.validThru || 'Active';
+  const bloodGroup = student?.bloodGroup || 'N/A';
   const emergencyPhone = '+92 (51) 111-864-762';
   const campusAddress = 'Main Academic Avenue, Sector H-9/4, Islamabad, Pakistan';
 
@@ -35,9 +35,15 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
+    >
       {/* Modal Dialog Shell */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Student Institutional ID Card"
         className="modal-surface rounded-3xl w-full max-w-4xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -319,9 +325,9 @@ export default function StudentIdCardModal({ isOpen, onClose, student }) {
         </div>
 
         {/* 3. Modal Footer Bar */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600 shrink-0 no-print">
+        <div className="modal-footer p-4 flex items-center justify-between text-xs text-muted-foreground shrink-0 no-print">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>Digital Signature Verified by Examination & Registrar Directorate</span>
           </div>
           <button

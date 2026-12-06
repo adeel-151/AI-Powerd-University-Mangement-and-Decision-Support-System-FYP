@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '../../lib/api';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import api, { unwrapApiData, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { exportToCsv, parseCsvString } from '../../lib/export-table';
+import { getLocalDateString } from '../../lib/formatters';
 import {
   Users,
   Search,
@@ -115,10 +118,27 @@ export default function StudentsPage() {
       if (selectedStatus) params.append('status', selectedStatus);
 
       const res = await api.get(`/students?${params.toString()}`);
-      return res;
+      return unwrapPaginatedResponse(res, 10);
     },
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    const hasOpenModal =
+      isDetailsOpen || isEnrollModalOpen || isBulkImportOpen || isBulkStatusModalOpen || isBulkAssignModalOpen;
+    if (!hasOpenModal) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsDetailsOpen(false);
+        setIsEnrollModalOpen(false);
+        setIsBulkImportOpen(false);
+        setIsBulkStatusModalOpen(false);
+        setIsBulkAssignModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDetailsOpen, isEnrollModalOpen, isBulkImportOpen, isBulkStatusModalOpen, isBulkAssignModalOpen]);
 
   // Query Departments for cascaded hierarchy filter
   const { data: departmentsData } = useQuery({
@@ -149,7 +169,7 @@ export default function StudentsPage() {
     enabled: Boolean(selectedStudent?.id && isDetailsOpen),
   });
 
-  const studentsList = responseData?.data || [];
+  const studentsList = responseData?.items || [];
   const pagination = responseData?.pagination || { total: 0, totalPages: 1 };
   const departments = departmentsData || [];
   const programs = programsData || [];
@@ -205,14 +225,16 @@ export default function StudentsPage() {
       'self_finance', 'A-Levels Science'
     ];
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), sample1.join(','), sample2.join(','), sample3.join(',')].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers.join(','), sample1.join(','), sample2.join(','), sample3.join(',')].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.href = url;
     link.setAttribute('download', 'unismart_students_bulk_import_template.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.info('Sample import template downloaded!');
   };
 
@@ -227,71 +249,26 @@ export default function StudentsPage() {
       return;
     }
 
-    const headers = ['Roll Number', 'Registration No', 'Full Name', 'Email', 'Phone', 'Program', 'Semester', 'CGPA', 'Status', 'Admission Quota', 'City'];
-    const rows = targetStudents.map((s) => [
-      `"${s.rollNumber || ''}"`,
-      `"${s.registrationNo || ''}"`,
-      `"${s.fullName || `${s.firstName} ${s.lastName}`}"`,
-      `"${s.email || ''}"`,
-      `"${s.phoneNumber || ''}"`,
-      `"${s.programName || s.programCode || ''}"`,
-      s.currentSemester || 1,
-      s.cgpa || '0.00',
-      `"${s.status || 'active'}"`,
-      `"${s.admissionQuota || 'merit'}"`,
-      `"${s.city || ''}"`,
-    ]);
+    const columns = [
+      { header: 'Roll Number', accessor: (s) => s.rollNumber || '' },
+      { header: 'Registration No', accessor: (s) => s.registrationNo || '' },
+      { header: 'Full Name', accessor: (s) => s.fullName || `${s.firstName || ''} ${s.lastName || ''}`.trim() },
+      { header: 'Email', accessor: (s) => s.email || '' },
+      { header: 'Phone', accessor: (s) => s.phoneNumber || '' },
+      { header: 'Program', accessor: (s) => s.programName || s.programCode || '' },
+      { header: 'Semester', accessor: (s) => s.currentSemester || 1 },
+      { header: 'CGPA', accessor: (s) => s.cgpa ?? '0.00' },
+      { header: 'Status', accessor: (s) => s.status || 'active' },
+      { header: 'Admission Quota', accessor: (s) => s.admissionQuota || 'merit' },
+      { header: 'City', accessor: (s) => s.city || '' },
+    ];
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `unismart_students_export_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv(
+      targetStudents,
+      columns,
+      `unismart_students_export_${getLocalDateString()}.csv`
+    );
     toast.success(`Exported ${targetStudents.length} student records to CSV!`);
-  };
-
-  // Robust CSV String Parser
-  const parseCsvString = (text) => {
-    const lines = text.split(/\r\n|\n/).filter((line) => line.trim().length > 0);
-    if (lines.length < 2) return [];
-
-    const parseLine = (line) => {
-      const result = [];
-      let cur = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (c === '"') {
-          inQuotes = !inQuotes;
-        } else if (c === ',' && !inQuotes) {
-          result.push(cur.trim());
-          cur = '';
-        } else {
-          cur += c;
-        }
-      }
-      result.push(cur.trim());
-      return result;
-    };
-
-    const headers = parseLine(lines[0]).map((h) => h.replace(/^["']|["']$/g, '').trim());
-    const rows = [];
-
-    for (let i = 1; i < lines.length; i++) {
-      const values = parseLine(lines[i]).map((v) => v.replace(/^["']|["']$/g, '').trim());
-      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
-
-      const rowObj = {};
-      headers.forEach((h, hIdx) => {
-        rowObj[h] = values[hIdx] !== undefined ? values[hIdx] : '';
-      });
-      rows.push(rowObj);
-    }
-
-    return rows;
   };
 
   // Bulk Mutations
@@ -309,7 +286,7 @@ export default function StudentsPage() {
       }
     },
     onError: (err) => {
-      toast.error(err.message || 'Validation failed. Check CSV formatting.');
+      toast.error(getErrorMessage(err, 'Validation failed. Check CSV formatting.'));
     },
   });
 
@@ -324,10 +301,10 @@ export default function StudentsPage() {
       setValidationReport(null);
       setBulkCsvText('');
       setBulkImportFileName('');
-      queryClient.invalidateQueries(['students-directory']);
+      queryClient.invalidateQueries({ queryKey: ['students-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to import student records.');
+      toast.error(getErrorMessage(err, 'Failed to import student records.'));
     },
   });
 
@@ -340,10 +317,10 @@ export default function StudentsPage() {
       toast.success(data.message || 'Academic status updated for selected students!');
       setIsBulkStatusModalOpen(false);
       setSelectedStudentIds([]);
-      queryClient.invalidateQueries(['students-directory']);
+      queryClient.invalidateQueries({ queryKey: ['students-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to update student status.');
+      toast.error(getErrorMessage(err, 'Failed to update student status.'));
     },
   });
 
@@ -356,10 +333,10 @@ export default function StudentsPage() {
       toast.success(data.message || 'Batch assignment completed!');
       setIsBulkAssignModalOpen(false);
       setSelectedStudentIds([]);
-      queryClient.invalidateQueries(['students-directory']);
+      queryClient.invalidateQueries({ queryKey: ['students-directory'] });
     },
     onError: (err) => {
-      toast.error(err.message || 'Failed to execute batch assignment.');
+      toast.error(getErrorMessage(err, 'Failed to execute batch assignment.'));
     },
   });
 
@@ -419,8 +396,9 @@ export default function StudentsPage() {
         },
       });
 
-      if (res.data?.data) {
-        const { rollNumber, registrationNo, departmentCode, nextSequence, currentMaxSequence } = res.data.data;
+      const payload = unwrapApiData(res, null);
+      if (payload?.rollNumber) {
+        const { rollNumber, registrationNo, departmentCode, nextSequence, currentMaxSequence } = payload;
         setFormData((prev) => ({
           ...prev,
           programId: Number(targetProgId),
@@ -435,8 +413,7 @@ export default function StudentsPage() {
         toast.success(`Generated ${rollNumber} (Dept: ${departmentCode}, Seq: #${nextSequence})`);
       }
     } catch (err) {
-      console.error('Failed to generate roll number:', err);
-      toast.error('Unable to fetch sequential roll number from server.');
+      toast.error(getErrorMessage(err, 'Unable to fetch sequential roll number from server.'));
     } finally {
       setIsGeneratingRoll(false);
     }
@@ -490,6 +467,12 @@ export default function StudentsPage() {
       }
     }
 
+    if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.email.trim()) {
+      toast.error('First Name, Last Name, and Email Address are required.');
+      setActiveEnrollTab('personal');
+      return;
+    }
+
     if (!formData.cnic.trim()) {
       toast.error('CNIC / B-Form number is required.');
       setActiveEnrollTab('personal');
@@ -504,6 +487,12 @@ export default function StudentsPage() {
 
     if (!formData.rollNumber.trim() || !formData.registrationNo.trim()) {
       toast.error('Roll Number and Registration Number are required.');
+      setActiveEnrollTab('academic');
+      return;
+    }
+
+    if (!formData.programId) {
+      toast.error('Please select a degree program.');
       setActiveEnrollTab('academic');
       return;
     }
@@ -544,10 +533,9 @@ export default function StudentsPage() {
       setIsEnrollModalOpen(false);
       setFormData(initialFormData);
       setActiveEnrollTab('personal');
-      queryClient.invalidateQueries(['students-directory']);
+      queryClient.invalidateQueries({ queryKey: ['students-directory'] });
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to admit student.';
-      toast.error(msg);
+      toast.error(getErrorMessage(err, 'Failed to admit student.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -559,7 +547,7 @@ export default function StudentsPage() {
 
     if (sem === 1 && val === 0) {
       return (
-        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 font-mono shadow-2xs">
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 font-mono shadow-2xs">
           Fresh (0.00)
         </span>
       );
@@ -1213,25 +1201,25 @@ export default function StudentsPage() {
               <button
                 type="button"
                 onClick={() => setActiveEnrollTab('personal')}
-                className={activeEnrollTab === 'personal' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${activeEnrollTab === 'personal' ? 'btn-tab-active' : ''}`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
-                <span>1. Personal & Identity</span>
+                <span>1. Personal &amp; Identity</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveEnrollTab('guardian')}
-                className={activeEnrollTab === 'guardian' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${activeEnrollTab === 'guardian' ? 'btn-tab-active' : ''}`}
               >
                 <MapPin className="w-3.5 h-3.5" />
-                <span>2. Guardian & Residence</span>
+                <span>2. Guardian &amp; Residence</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveEnrollTab('academic')}
-                className={activeEnrollTab === 'academic' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${activeEnrollTab === 'academic' ? 'btn-tab-active' : ''}`}
               >
                 <Award className="w-3.5 h-3.5" />
                 <span>3. Academic & Standing</span>
@@ -1831,14 +1819,14 @@ export default function StudentsPage() {
               <button
                 type="button"
                 onClick={() => setImportInputMode('file')}
-                className={importInputMode === 'file' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${importInputMode === 'file' ? 'btn-tab-active' : ''}`}
               >
                 Upload CSV File
               </button>
               <button
                 type="button"
                 onClick={() => setImportInputMode('paste')}
-                className={importInputMode === 'paste' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${importInputMode === 'paste' ? 'btn-tab-active' : ''}`}
               >
                 Paste CSV Text
               </button>
@@ -1968,7 +1956,7 @@ export default function StudentsPage() {
                     <button
                       type="button"
                       onClick={() => setBulkPreviewFilter('all')}
-                      className={bulkPreviewFilter === 'all' ? 'btn-tab-active' : 'btn-tab'}
+                      className={`btn-tab ${bulkPreviewFilter === 'all' ? 'btn-tab-active' : ''}`}
                     >
                       All ({validationReport.results.length})
                     </button>

@@ -3,6 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
+import { safeFormatDateTime } from '../../lib/formatters';
+import { getErrorMessage } from '../../lib/error-utils';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   Bell,
   CheckCheck,
@@ -39,7 +42,7 @@ export default function StudentNotificationsPage() {
   const navigate = useNavigate();
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'unread'
 
-  const { data: notifications = [], isLoading, refetch } = useQuery({
+  const { data: notifications = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['student-notifications-page'],
     queryFn: async () => {
       const res = await api.get('/notifications?limit=50');
@@ -52,8 +55,9 @@ export default function StudentNotificationsPage() {
     mutationFn: async (id) => api.patch(`/notifications/${id}/read`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student-notifications-page'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.NOTIFICATIONS_USER] });
     },
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to mark notification as read')),
   });
 
   const markAllMutation = useMutation({
@@ -61,8 +65,9 @@ export default function StudentNotificationsPage() {
     onSuccess: () => {
       toast.success('All notifications marked as read.');
       queryClient.invalidateQueries({ queryKey: ['student-notifications-page'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.NOTIFICATIONS_USER] });
     },
+    onError: (err) => toast.error(getErrorMessage(err, 'Failed to mark notifications as read')),
   });
 
   const filtered = useMemo(() => {
@@ -101,7 +106,7 @@ export default function StudentNotificationsPage() {
               type="button"
               onClick={() => markAllMutation.mutate()}
               disabled={markAllMutation.isPending}
-              className="btn-primary btn-md"
+              className="btn-primary"
             >
               <CheckCheck className="w-4 h-4" />
               <span>Mark All Read ({unreadCount})</span>
@@ -115,14 +120,14 @@ export default function StudentNotificationsPage() {
         <button
           type="button"
           onClick={() => setFilterMode('all')}
-          className={filterMode === 'all' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${filterMode === 'all' ? 'btn-tab-active' : ''}`}
         >
           <span>All Notifications ({notifications.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setFilterMode('unread')}
-          className={filterMode === 'unread' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${filterMode === 'unread' ? 'btn-tab-active' : ''}`}
         >
           <span>Unread ({unreadCount})</span>
         </button>
@@ -131,6 +136,15 @@ export default function StudentNotificationsPage() {
       {isLoading ? (
         <div className="bento-card p-12 text-center text-xs text-muted-foreground">
           Loading notification feed...
+        </div>
+      ) : isError ? (
+        <div className="bento-card p-12 text-center space-y-2 border border-rose-500/30">
+          <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
+          <p className="text-sm font-semibold text-foreground">Unable to load notifications</p>
+          <p className="text-xs text-muted-foreground">{getErrorMessage(error, 'Please try again.')}</p>
+          <button type="button" onClick={() => refetch()} className="btn-secondary btn-sm mx-auto">
+            Retry
+          </button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="bento-card p-12 text-center space-y-2">
@@ -167,7 +181,7 @@ export default function StudentNotificationsPage() {
                         </span>
                       )}
                       <span className="text-[11px] text-muted-foreground">
-                        {new Date(item.createdAt).toLocaleString()}
+                        {safeFormatDateTime(item.createdAt, 'Recently')}
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-foreground">{item.title}</h3>

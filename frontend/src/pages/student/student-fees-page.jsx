@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { openAiCopilot } from '../../lib/copilot';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
+import { safeFormatDate } from '../../lib/formatters';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   CreditCard,
   Landmark,
@@ -36,28 +38,46 @@ export default function StudentFeesPage() {
 
   // Copy state helper
   const [copiedInvoiceNo, setCopiedInvoiceNo] = useState(null);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!viewReceiptsInvoice) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setViewReceiptsInvoice(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewReceiptsInvoice]);
 
   // 1. Fetch Student Fees & Telemetry
   const {
     data: feesData,
     isLoading,
+    isError,
+    error,
     refetch,
     isFetching,
   } = useQuery({
     queryKey: ['my-fees-data'],
     queryFn: async () => {
       const res = await api.get('/fees/my-fees');
-      return res?.data?.data || res?.data || null;
+      return res?.data || null;
     },
     staleTime: 30000,
   });
 
   const student = feesData?.student || {
-    id: user?.studentId || user?.id || 1,
-    rollNumber: user?.rollNumber || 'US-2023-CS-00041',
-    fullName: user ? `${user.firstName} ${user.lastName}` : 'Adeel Ahmad',
-    programName: 'BS Computer Science',
-    currentSemester: 5,
+    id: user?.studentId || null,
+    rollNumber: user?.rollNumber || 'N/A',
+    fullName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Student' : 'Student',
+    programName: 'N/A',
+    currentSemester: null,
   };
 
   const summary = feesData?.summary || {
@@ -71,18 +91,18 @@ export default function StudentFeesPage() {
     unpaidCount: 0,
     partialCount: 0,
     financialClearance: {
-      isCleared: true,
-      status: 'Fully Cleared',
+      isCleared: false,
+      status: isLoading ? 'Syncing Ledger...' : 'Pending Verification',
       holdPlaced: false,
-      remarks: 'All semester dues are fully settled. Account in good standing.',
+      remarks: isLoading ? 'Loading your semester fee standing...' : 'No ledger records returned yet.',
     },
   };
 
   const clearance = summary.financialClearance || {
-    isCleared: true,
-    status: 'Fully Cleared',
+    isCleared: false,
+    status: 'Pending Verification',
     holdPlaced: false,
-    remarks: 'All semester dues are fully settled.',
+    remarks: 'Financial status is awaiting verification.',
   };
 
   const invoices = feesData?.invoices || [];
@@ -92,11 +112,16 @@ export default function StudentFeesPage() {
     setIsChallanModalOpen(true);
   };
 
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopiedInvoiceNo(text);
-    toast.success('Challan / Invoice number copied to clipboard!');
-    setTimeout(() => setCopiedInvoiceNo(null), 2000);
+  const handleCopy = async (text) => {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedInvoiceNo(text);
+      toast.success('Challan / Invoice number copied to clipboard!');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedInvoiceNo(null), 2000);
+    } catch {
+      toast.error('Clipboard copy unavailable.');
+    }
   };
 
   // Filter Invoices
@@ -213,15 +238,15 @@ export default function StudentFeesPage() {
         {/* Scholarships / Concessions */}
         <div className="p-5 rounded-2xl bg-card border border-border shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-purple-400">
+            <p className="text-xs font-semibold uppercase tracking-wider text-purple-600 dark:text-purple-400">
               Scholarship &amp; Aid
             </p>
-            <h3 className="text-2xl font-extrabold text-purple-400 mt-1">
+            <h3 className="text-2xl font-extrabold text-purple-600 dark:text-purple-400 mt-1">
               PKR {Number(summary.totalScholarships).toLocaleString()}
             </h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">Merit &amp; HEC fee deductions</p>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+          <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400">
             <Sparkles className="w-6 h-6" />
           </div>
         </div>
@@ -295,7 +320,7 @@ export default function StudentFeesPage() {
             <button
               key={st.id}
               onClick={() => setStatusFilter(st.id)}
-              className={`capitalize ${statusFilter === st.id ? 'btn-tab-active' : 'btn-tab'}`}
+              className={`btn-tab capitalize ${statusFilter === st.id ? 'btn-tab-active' : ''}`}
             >
               {st.label}
             </button>
@@ -306,6 +331,17 @@ export default function StudentFeesPage() {
       {/* 5. Invoices & Vouchers Ledger Table */}
       {isLoading ? (
         <TableSkeleton rows={6} cols={6} />
+      ) : isError ? (
+        <div className="p-12 rounded-2xl bg-card border border-rose-500/30 text-center space-y-2">
+          <BadgeAlert className="w-10 h-10 text-rose-500 mx-auto" />
+          <h3 className="text-base font-bold text-foreground">Unable to Load Fee Ledger</h3>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {getErrorMessage(error, 'Could not fetch semester fee invoices.')}
+          </p>
+          <button onClick={() => refetch()} className="btn-secondary btn-sm mx-auto">
+            Retry
+          </button>
+        </div>
       ) : filteredInvoices.length === 0 ? (
         <div className="p-12 rounded-2xl bg-card border border-border text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto mb-3" />
@@ -375,9 +411,7 @@ export default function StudentFeesPage() {
                         <div className="text-[11px]">
                           <span className="text-muted-foreground">Issued: </span>
                           <span className="font-medium text-foreground">
-                            {inv.issueDate
-                              ? new Date(inv.issueDate).toLocaleDateString()
-                              : '15 Oct 2026'}
+                            {safeFormatDate(inv.issueDate, '—')}
                           </span>
                         </div>
                         <div className="text-[11px] mt-0.5 flex items-center gap-1">
@@ -387,10 +421,10 @@ export default function StudentFeesPage() {
                               isOverdue ? 'text-rose-500' : 'text-foreground'
                             }`}
                           >
-                            {inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '30 Oct 2026'}
+                            {safeFormatDate(inv.dueDate, '—')}
                           </span>
                           {isOverdue && (
-                            <span className="px-1.5 py-0.2 rounded-md bg-rose-500/10 text-rose-500 text-[9px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-500 text-[9px] font-bold">
                               Overdue
                             </span>
                           )}
@@ -492,8 +526,17 @@ export default function StudentFeesPage() {
 
       {/* 7. Receipts Ledger Drawer / Modal */}
       {viewReceiptsInvoice && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="modal-surface w-full max-w-lg rounded-3xl overflow-hidden my-8">
+        <div
+          onClick={() => setViewReceiptsInvoice(null)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Payment Audit Ledger"
+            className="modal-surface w-full max-w-lg rounded-3xl overflow-hidden my-8"
+          >
             <div className="modal-header p-5 flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">

@@ -112,6 +112,10 @@ class AssessmentsController {
     );
     return ApiResponse.success(res, updated, 'Anti-cheat status updated successfully');
   });
+  static submitAssignment = asyncHandler(async (req, res) => {
+    const result = await AssessmentsService.submitAssignment(req.params.id, req.body, req.user, req);
+    return ApiResponse.success(res, result, 'Assignment submitted successfully');
+  });
 }
 
 module.exports = AssessmentsController;

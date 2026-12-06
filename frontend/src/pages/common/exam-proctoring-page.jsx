@@ -1,7 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '../../lib/api';
+import { useAuthStore } from '../../store/auth.store';
 import { useRealtimeStore } from '../../store/realtime.store';
+import { getErrorMessage } from '../../lib/error-utils';
 import { openAiCopilot } from '../../lib/copilot';
 import { printElementById } from '../../lib/print-document';
 import {
@@ -217,24 +220,81 @@ const INITIAL_CANDIDATES = [
 ];
 
 export default function ExamProctoringPage() {
-  const [selectedExamId, setSelectedExamId] = useState(101);
+  const { user } = useAuthStore();
+  const userRoles = user?.roles || [];
+  const isDeptAdmin = userRoles.includes('department_admin') && !userRoles.includes('super_admin');
+  const departmentId = user?.departmentId || '';
+
+  const { data: liveExams = [] } = useQuery({
+    queryKey: ['proctoring-live-exams', isDeptAdmin ? departmentId : 'all'],
+    queryFn: async () => {
+      const params = new URLSearchParams({ limit: '50' });
+      if (isDeptAdmin && departmentId) params.append('departmentId', String(departmentId));
+      const res = await api.get(`/exams?${params.toString()}`);
+      return Array.isArray(res?.data) ? res.data : [];
+    },
+    staleTime: 30000,
+  });
+
+  const examSessions = useMemo(() => {
+    if (liveExams.length > 0) {
+      return liveExams.map((ex) => ({
+        id: ex.id,
+        title: `${ex.courseCode || 'EXAM'}: ${ex.title || ex.courseTitle || 'Examination Session'}`,
+        courseCode: ex.courseCode || 'EXAM',
+        department: ex.departmentName || user?.departmentName || 'University',
+        totalEnrolled: Number(ex.enrolledCount || ex.roomCapacity || 40),
+        room: ex.roomNumber ? `${ex.roomNumber}${ex.building ? ` (${ex.building})` : ''}` : 'Online / Hall TBA',
+        durationMinutes: Number(ex.durationMinutes || 90),
+        startTime: ex.startTime || '09:00',
+        endTime: ex.endTime || '12:00',
+        isLiveDb: true,
+      }));
+    }
+    if (isDeptAdmin && departmentId) {
+      return MOCK_EXAM_SESSIONS.filter((m) =>
+        (user?.departmentName || '').toLowerCase().includes('software')
+          ? m.department === 'Software Engineering'
+          : m.department === 'Computer Science'
+      );
+    }
+    return MOCK_EXAM_SESSIONS;
+  }, [liveExams, isDeptAdmin, departmentId, user?.departmentName]);
+
+  const [selectedExamId, setSelectedExamId] = useState(null);
   const [candidates, setCandidates] = useState(INITIAL_CANDIDATES);
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'critical' | 'warning' | 'clean'
   const [searchQuery, setSearchQuery] = useState('');
-  const [inspectCandidate, setInspectCandidate] = useState(null);
+  const [inspectCandidateId, setInspectCandidateId] = useState(null);
   const [warningMessage, setWarningMessage] = useState('');
-  const [, setIsWarningSent] = useState(false);
+
+  const effectiveExamId = selectedExamId ?? examSessions[0]?.id ?? 101;
+  const inspectCandidate = useMemo(
+    () => candidates.find((c) => c.id === inspectCandidateId) || null,
+    [candidates, inspectCandidateId]
+  );
 
   // Live WebSocket Proctoring Telemetry integration
   const isWsConnected = useRealtimeStore((s) => s.isWsConnected);
   const liveProctoringAlerts = useRealtimeStore((s) => s.liveProctoringAlerts);
   const [isSimulatingEvent, setIsSimulatingEvent] = useState(false);
 
+  // Escape handler for Dossier Modal
+  useEffect(() => {
+    if (!inspectCandidateId) return;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setInspectCandidateId(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [inspectCandidateId]);
+
   // Update candidate cards instantaneously whenever real-time proctoring_alert WS events arrive
   useEffect(() => {
     const handleLiveAlert = (ev) => {
       const alert = ev?.detail;
       if (!alert) return;
+      if (alert.exam_id && Number(alert.exam_id) !== Number(effectiveExamId)) return;
       const candidateId = Number(alert.student_id);
       const firstViolation = alert.violations?.[0];
       setCandidates((prev) =>
@@ -251,6 +311,7 @@ export default function ExamProctoringPage() {
             lastEventTime: 'Just now (Live WS)',
             violations: [
               {
+                id: `ws-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: firstViolation?.category || 'telemetry_alert',
                 text: firstViolation?.description || alert.audit_verdict,
@@ -265,14 +326,15 @@ export default function ExamProctoringPage() {
 
     window.addEventListener('unismart:proctoring-alert', handleLiveAlert);
     return () => window.removeEventListener('unismart:proctoring-alert', handleLiveAlert);
-  }, []);
+  }, [effectiveExamId]);
 
   const handleTriggerLiveTelemetryTest = async () => {
     setIsSimulatingEvent(true);
     try {
+      const targetStudentId = inspectCandidate?.id || candidates[0]?.id || 3;
       await api.post('/ai/exams/proctoring-score', {
-        examId: Number(selectedExamId),
-        studentId: 3,
+        examId: Number(effectiveExamId),
+        studentId: Number(targetStudentId),
         examDurationMinutes: 60,
         events: [
           {
@@ -291,7 +353,7 @@ export default function ExamProctoringPage() {
       });
       toast.success('Proctoring telemetry scored and pushed via WebSocket.');
     } catch (err) {
-      toast.error(err.message || 'Unable to dispatch live proctoring telemetry.');
+      toast.error(getErrorMessage(err, 'Unable to dispatch live proctoring telemetry.'));
     } finally {
       setIsSimulatingEvent(false);
     }
@@ -315,28 +377,35 @@ export default function ExamProctoringPage() {
   };
 
   const activeExam = useMemo(() => {
-    return MOCK_EXAM_SESSIONS.find((s) => s.id === Number(selectedExamId)) || MOCK_EXAM_SESSIONS[0];
-  }, [selectedExamId]);
+    return examSessions.find((s) => Number(s.id) === Number(effectiveExamId)) || examSessions[0] || MOCK_EXAM_SESSIONS[0];
+  }, [examSessions, effectiveExamId]);
 
   // Aggregate Integrity Metrics
   const integrityStats = useMemo(() => {
-    const total = candidates.length;
+    const rawTotal = candidates.length;
+    const total = rawTotal || 1;
     const clean = candidates.filter((c) => c.status === 'clean').length;
     const warning = candidates.filter((c) => c.status === 'warning').length;
     const critical = candidates.filter((c) => c.status === 'critical').length;
-    const avgScore = Math.round(candidates.reduce((acc, c) => acc + c.integrityScore, 0) / total);
+    const avgScore = rawTotal > 0 ? Math.round(candidates.reduce((acc, c) => acc + c.integrityScore, 0) / total) : 0;
+    const totalTabSwitches = candidates.reduce((acc, c) => acc + Number(c.tabSwitches || 0), 0);
+    const totalPasteAttempts = candidates.reduce((acc, c) => acc + Number(c.copyPasteAttempts || 0), 0);
+    const totalViolations = candidates.reduce((acc, c) => acc + (c.violations?.length || 0), 0);
 
     return {
-      total,
+      total: rawTotal,
       clean,
       warning,
       critical,
       avgScore,
-      cleanPct: Math.round((clean / total) * 100),
-      warningPct: Math.round((warning / total) * 100),
-      criticalPct: Math.round((critical / total) * 100),
+      totalTabSwitches,
+      totalPasteAttempts,
+      totalViolations: totalViolations + liveProctoringAlerts.length,
+      cleanPct: rawTotal > 0 ? Math.round((clean / total) * 100) : 0,
+      warningPct: rawTotal > 0 ? Math.round((warning / total) * 100) : 0,
+      criticalPct: rawTotal > 0 ? Math.round((critical / total) * 100) : 0,
     };
-  }, [candidates]);
+  }, [candidates, liveProctoringAlerts.length]);
 
   // Donut Chart Data
   const chartData = [
@@ -368,6 +437,7 @@ export default function ExamProctoringPage() {
             violations: [
               ...c.violations,
               {
+                id: `warn-${Date.now()}`,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'official_warning',
                 text: `Invigilator Notice: "${msg}"`,
@@ -381,7 +451,6 @@ export default function ExamProctoringPage() {
     );
     toast.warning(`Official proctoring warning dispatched to ${inspectCandidate?.name}!`);
     setWarningMessage('');
-    setIsWarningSent(true);
   };
 
   // Action: Debar / Invalidate Candidate
@@ -397,6 +466,7 @@ export default function ExamProctoringPage() {
             violations: [
               ...c.violations,
               {
+                id: `debar-${Date.now()}`,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'debarment',
                 text: 'EXAMINATION DEBARRED: Flagged for Malpractice Committee hearing.',
@@ -409,13 +479,6 @@ export default function ExamProctoringPage() {
       })
     );
     toast.error(`Examinee ${inspectCandidate?.name} disqualified and debarred from examination!`);
-    if (inspectCandidate && inspectCandidate.id === candidateId) {
-      setInspectCandidate((prev) => ({
-        ...prev,
-        status: 'critical',
-        integrityScore: 0,
-      }));
-    }
   };
 
   // Action: Clear Anomaly / False Positive
@@ -430,6 +493,7 @@ export default function ExamProctoringPage() {
             violations: [
               ...c.violations,
               {
+                id: `clear-${Date.now()}`,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'cleared',
                 text: 'Anomaly cleared by Invigilator (verified environmental lighting / accidental blur).',
@@ -442,13 +506,6 @@ export default function ExamProctoringPage() {
       })
     );
     toast.success(`Cleared flagged anomaly for ${inspectCandidate?.name}. Integrity score recalibrated.`);
-    if (inspectCandidate && inspectCandidate.id === candidateId) {
-      setInspectCandidate((prev) => ({
-        ...prev,
-        status: 'clean',
-        integrityScore: Math.min(100, prev.integrityScore + 25),
-      }));
-    }
   };
 
   return (
@@ -476,11 +533,11 @@ export default function ExamProctoringPage() {
         {/* Exam Session Dropdown & Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
           <select
-            value={selectedExamId}
+            value={effectiveExamId}
             onChange={(e) => setSelectedExamId(Number(e.target.value))}
-            className="px-3 py-2 rounded-xl bg-card border border-border text-xs font-semibold outline-none focus:ring-1 focus:ring-primary cursor-pointer truncate max-w-[280px]"
+            className="input-pro !w-auto max-w-[280px] text-xs font-semibold"
           >
-            {MOCK_EXAM_SESSIONS.map((s) => (
+            {examSessions.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.courseCode}: {s.title}
               </option>
@@ -572,7 +629,9 @@ export default function ExamProctoringPage() {
               {candidates.length} / {activeExam.totalEnrolled} Online
             </div>
             <p className="text-xs text-emerald-500 font-medium mt-1">
-              93.3% Candidate Attendance
+              {activeExam.totalEnrolled > 0
+                ? `${Math.min(100, Math.round((candidates.length / activeExam.totalEnrolled) * 100))}% Telemetry Coverage`
+                : 'Live Telemetry Active'}
             </p>
           </div>
         </div>
@@ -666,8 +725,8 @@ export default function ExamProctoringPage() {
                     outerRadius={80}
                     paddingAngle={3}
                   >
-                    {chartData.map((entry, idx) => (
-                      <Cell key={`donut-${idx}`} fill={entry.color} stroke="transparent" />
+                    {chartData.map((entry) => (
+                      <Cell key={`donut-${entry.name}`} fill={entry.color} stroke="transparent" />
                     ))}
                   </Pie>
                   <Tooltip
@@ -686,8 +745,8 @@ export default function ExamProctoringPage() {
 
           {/* Breakdown legend */}
           <div className="space-y-1.5 text-xs">
-            {chartData.map((item, idx) => (
-              <div key={idx} className="p-2 rounded-lg bg-muted/40 border border-border flex items-center justify-between">
+            {chartData.map((item) => (
+              <div key={item.name} className="p-2 rounded-lg bg-muted/40 border border-border flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                   <span className="font-medium text-foreground">{item.name}</span>
@@ -712,7 +771,7 @@ export default function ExamProctoringPage() {
                 </p>
               </div>
               <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                14 Total Incidents
+                {integrityStats.totalViolations} Total Incidents
               </span>
             </div>
 
@@ -720,26 +779,26 @@ export default function ExamProctoringPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-3 text-center text-xs">
               <div className="p-2.5 rounded-xl bg-muted/30 border border-border/60">
                 <span className="text-[10px] text-muted-foreground uppercase">Tab Switches</span>
-                <p className="font-bold text-amber-500 text-sm mt-0.5">14 Events</p>
+                <p className="font-bold text-amber-500 text-sm mt-0.5">{integrityStats.totalTabSwitches} Events</p>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/30 border border-border/60">
-                <span className="text-[10px] text-muted-foreground uppercase">Face Missing</span>
-                <p className="font-bold text-amber-500 text-sm mt-0.5">8 Events</p>
+                <span className="text-[10px] text-muted-foreground uppercase">Critical Rooms</span>
+                <p className="font-bold text-amber-500 text-sm mt-0.5">{integrityStats.critical} Flagged</p>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/30 border border-border/60">
-                <span className="text-[10px] text-muted-foreground uppercase">Multiple Faces</span>
-                <p className="font-bold text-rose-500 text-sm mt-0.5">2 Critical</p>
+                <span className="text-[10px] text-muted-foreground uppercase">WS Alerts</span>
+                <p className="font-bold text-rose-500 text-sm mt-0.5">{liveProctoringAlerts.length} Live</p>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/30 border border-border/60">
                 <span className="text-[10px] text-muted-foreground uppercase">Blocked Pastes</span>
-                <p className="font-bold text-purple-500 text-sm mt-0.5">4 Blocked</p>
+                <p className="font-bold text-purple-600 dark:text-purple-400 text-sm mt-0.5">{integrityStats.totalPasteAttempts} Blocked</p>
               </div>
             </div>
 
             {/* Incident Chronological Ticker */}
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1 dashboard-scrollbar">
-              {liveProctoringAlerts.map((alert, idx) => (
-                <div key={`ws-${idx}`} className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-start gap-2.5 text-xs">
+              {liveProctoringAlerts.map((alert) => (
+                <div key={alert.id || `${alert.exam_id}-${alert.student_id}-${alert.timestamp || alert.audit_verdict}`} className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-start gap-2.5 text-xs">
                   <Activity className="w-4 h-4 text-rose-500 shrink-0 mt-0.5 animate-pulse" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
@@ -829,24 +888,28 @@ export default function ExamProctoringPage() {
 
             <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => setFilterStatus('all')}
-                className={filterStatus === 'all' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${filterStatus === 'all' ? 'btn-tab-active' : ''}`}
               >
                 All ({candidates.length})
               </button>
               <button
+                type="button"
                 onClick={() => setFilterStatus('critical')}
                 className={filterStatus === 'critical' ? 'btn-danger btn-sm' : 'btn-tab'}
               >
                 Critical ({integrityStats.critical})
               </button>
               <button
+                type="button"
                 onClick={() => setFilterStatus('warning')}
                 className={filterStatus === 'warning' ? 'btn-gold btn-sm' : 'btn-tab'}
               >
                 Warning ({integrityStats.warning})
               </button>
               <button
+                type="button"
                 onClick={() => setFilterStatus('clean')}
                 className={filterStatus === 'clean' ? 'btn-success btn-sm' : 'btn-tab'}
               >
@@ -865,7 +928,15 @@ export default function ExamProctoringPage() {
             return (
               <div
                 key={candidate.id}
-                onClick={() => setInspectCandidate(candidate)}
+                onClick={() => setInspectCandidateId(candidate.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setInspectCandidateId(candidate.id);
+                  }
+                }}
                 className={`p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group hover:scale-[1.01] ${
                   isCritical
                     ? 'bg-rose-500/5 border-rose-500/40 hover:border-rose-500 shadow-sm shadow-rose-500/10'
@@ -952,13 +1023,19 @@ export default function ExamProctoringPage() {
       {/* CANDIDATE PROCTORING AUDIT & ACTION MODAL                         */}
       {/* ================================================================= */}
       {inspectCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+          onClick={() => setInspectCandidateId(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Proctoring Candidate Dossier"
+        >
           <div
-            className="bg-white dark:bg-[#0f1c30] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
+            className="modal-surface rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#162742] shrink-0">
+            <div className="modal-header flex items-center justify-between px-5 py-4 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="relative">
                   <img
@@ -974,14 +1051,14 @@ export default function ExamProctoringPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                    <h3 className="font-bold text-base text-foreground">
                       {inspectCandidate.name}
                     </h3>
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    <span className="font-mono text-xs text-muted-foreground">
                       ({inspectCandidate.rollNumber})
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     Live Examinee Proctoring Dossier • Exam: {activeExam.courseCode}
                   </p>
                 </div>
@@ -1000,8 +1077,10 @@ export default function ExamProctoringPage() {
                   Score: {inspectCandidate.integrityScore}/100
                 </span>
                 <button
-                  onClick={() => setInspectCandidate(null)}
-                  className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => setInspectCandidateId(null)}
+                  className="btn-icon-sm"
+                  aria-label="Close Proctoring Dossier"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1009,23 +1088,23 @@ export default function ExamProctoringPage() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-[#0a121e] dashboard-scrollbar">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-background dashboard-scrollbar">
               {/* Telemetry Overview Strip */}
               <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                <div className="p-3 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold">Tab Blurs</span>
-                  <p className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                <div className="p-3 rounded-xl bg-card border border-border shadow-xs">
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold">Tab Blurs</span>
+                  <p className="text-base font-extrabold text-foreground mt-0.5">
                     {inspectCandidate.tabSwitches} Times
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold">Clipboard Paste</span>
-                  <p className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                <div className="p-3 rounded-xl bg-card border border-border shadow-xs">
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold">Clipboard Paste</span>
+                  <p className="text-base font-extrabold text-foreground mt-0.5">
                     {inspectCandidate.copyPasteAttempts} Intercepted
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold">Webcam Stream</span>
+                <div className="p-3 rounded-xl bg-card border border-border shadow-xs">
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold">Webcam Stream</span>
                   <p className={`text-base font-extrabold mt-0.5 ${inspectCandidate.cameraActive ? 'text-emerald-500' : 'text-rose-500'}`}>
                     {inspectCandidate.cameraActive ? 'Active Live' : 'Disconnected'}
                   </p>
@@ -1033,13 +1112,13 @@ export default function ExamProctoringPage() {
               </div>
 
               {/* Printable Hearing Dossier Container */}
-              <div id="malpractice-dossier" className="p-4 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 shadow-xs space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-teal-600" />
+              <div id="malpractice-dossier" className="p-4 rounded-xl bg-card border border-border shadow-xs space-y-3">
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <span className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-primary" />
                     Chronological Proctoring Incident Log
                   </span>
-                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                  <span className="text-[10px] font-mono text-muted-foreground">
                     Cryptographic Audit Trail
                   </span>
                 </div>
@@ -1047,13 +1126,13 @@ export default function ExamProctoringPage() {
                 <div className="space-y-2">
                   {inspectCandidate.violations.map((v, vIdx) => (
                     <div
-                      key={vIdx}
+                      key={v.id || `${v.time}-${v.type}-${vIdx}`}
                       className={`p-2.5 rounded-lg border text-xs flex items-start gap-2.5 ${
                         v.severity === 'critical'
                           ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
                           : v.severity === 'warning'
                           ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                          : 'bg-slate-100 dark:bg-[#0a121e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          : 'bg-secondary border-border text-foreground'
                       }`}
                     >
                       <span className="font-mono text-[10px] font-bold shrink-0 mt-0.5">[{v.time}]</span>
@@ -1064,8 +1143,8 @@ export default function ExamProctoringPage() {
               </div>
 
               {/* Disciplinary Warning Action Box */}
-              <div className="p-4 rounded-xl bg-white dark:bg-[#162742] border border-slate-200 dark:border-slate-700 shadow-xs space-y-2.5">
-                <label className="block text-xs font-bold text-slate-900 dark:text-white">
+              <div className="p-4 rounded-xl bg-card border border-border shadow-xs space-y-2.5">
+                <label className="block text-xs font-bold text-foreground">
                   Send Targeted Warning Message to Student Device:
                 </label>
                 <div className="flex items-center gap-2">
@@ -1074,11 +1153,12 @@ export default function ExamProctoringPage() {
                     value={warningMessage}
                     onChange={(e) => setWarningMessage(e.target.value)}
                     placeholder="e.g. Please face your screen and do not look away from your camera."
-                    className="flex-1 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0a121e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-teal-500 font-medium"
+                    className="input-pro flex-1"
                   />
                   <button
+                    type="button"
                     onClick={() => handleIssueWarning(inspectCandidate.id)}
-                    className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="btn-gold shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send Warning</span>
@@ -1120,13 +1200,13 @@ export default function ExamProctoringPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1c30] shrink-0 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">
+            <div className="modal-footer flex items-center justify-between px-5 py-3 shrink-0 text-xs">
+              <span className="text-muted-foreground">
                 Statutory Authority: Controller of Examinations Disciplinary Ordinance.
               </span>
               <button
                 type="button"
-                onClick={() => setInspectCandidate(null)}
+                onClick={() => setInspectCandidateId(null)}
                 className="btn-secondary"
               >
                 Close Dossier

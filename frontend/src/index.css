@@ -1,2 +1,0 @@
-/* Re-export canonical stylesheet to avoid duplicate token drift */
-@import "./styles/index.css";

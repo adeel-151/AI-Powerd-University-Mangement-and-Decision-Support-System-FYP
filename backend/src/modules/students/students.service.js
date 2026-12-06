@@ -290,7 +290,9 @@ class StudentsService {
     if (data.firstName !== undefined) userFields.firstName = data.firstName;
     if (data.lastName !== undefined) userFields.lastName = data.lastName;
     if (data.email !== undefined) userFields.email = data.email;
-    if (data.phoneNumber !== undefined) userFields.phoneNumber = data.phoneNumber;
+    if (data.phoneNumber !== undefined) {
+      userFields.phoneNumber = data.phoneNumber === '' ? null : data.phoneNumber;
+    }
     if (data.isActive !== undefined) userFields.isActive = data.isActive;
 
     const studentFields = { ...data };
@@ -299,6 +301,31 @@ class StudentsService {
     delete studentFields.email;
     delete studentFields.phoneNumber;
     delete studentFields.isActive;
+
+    if (studentFields.admissionDate === '' || studentFields.admissionDate === null) {
+      delete studentFields.admissionDate;
+    }
+    if (studentFields.admissionQuota === '' || studentFields.admissionQuota === null) {
+      delete studentFields.admissionQuota;
+    }
+    const nullableOptionalKeys = [
+      'gender',
+      'dateOfBirth',
+      'cnic',
+      'fatherName',
+      'guardianPhone',
+      'address',
+      'city',
+      'previousDegree',
+      'previousMarksPercentage',
+      'previousGpa',
+      'previousInstitution',
+    ];
+    for (const key of nullableOptionalKeys) {
+      if (studentFields[key] === '') {
+        studentFields[key] = null;
+      }
+    }
 
     // Execute atomic update
     await withTransaction(async (client) => {

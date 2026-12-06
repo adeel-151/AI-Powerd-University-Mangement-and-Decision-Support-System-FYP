@@ -9,6 +9,7 @@ const {
   queryAssessmentsSchema,
   recordViolationSchema,
   overrideAntiCheatSchema,
+  submitAssignmentSchema,
 } = require('./assessments.validation');
 const authenticate = require('../../middleware/authenticate');
 const authorizeRole = require('../../middleware/authorize-role');
@@ -130,6 +131,13 @@ router.post(
   authorizeRole(ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.TEACHER),
   validateRequest(overrideAntiCheatSchema),
   AssessmentsController.overrideAntiCheat
+);
+
+router.post(
+  '/:id/submit-assignment',
+  authorizeRole(ROLES.STUDENT),
+  validateRequest(submitAssignmentSchema),
+  AssessmentsController.submitAssignment
 );
 
 module.exports = router;

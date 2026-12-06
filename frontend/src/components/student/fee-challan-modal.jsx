@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import {
@@ -15,63 +15,37 @@ import {
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { BrandLogo } from '../common/brand-logo';
-
-// Helper: Convert Pakistani Rupee numeric amount to words
-export function numberToWordsRupees(amount) {
-  const num = Math.round(Number(amount) || 0);
-  if (num === 0) return 'Zero Rupees Only';
-
-  const ones = [
-    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
-    'Seventeen', 'Eighteen', 'Nineteen'
-  ];
-  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-  function convertBelowThousand(n) {
-    let str = '';
-    if (n >= 100) {
-      str += ones[Math.floor(n / 100)] + ' Hundred ';
-      n %= 100;
-    }
-    if (n >= 20) {
-      str += tens[Math.floor(n / 10)] + ' ';
-      n %= 10;
-    }
-    if (n > 0) {
-      str += ones[n] + ' ';
-    }
-    return str.trim();
-  }
-
-  let result = '';
-  const crore = Math.floor(num / 10000000);
-  let rem = num % 10000000;
-  const lakh = Math.floor(rem / 100000);
-  rem %= 100000;
-  const thousand = Math.floor(rem / 1000);
-  rem %= 1000;
-  const rest = rem;
-
-  if (crore > 0) result += convertBelowThousand(crore) + ' Crore ';
-  if (lakh > 0) result += convertBelowThousand(lakh) + ' Lakh ';
-  if (thousand > 0) result += convertBelowThousand(thousand) + ' Thousand ';
-  if (rest > 0) result += convertBelowThousand(rest) + ' ';
-
-  return (result.trim() + ' Rupees Only');
-}
+import { numberToWordsRupees } from '../../lib/formatters';
 
 export default function FeeChallanModal({ isOpen, onClose, student: initialStudent, invoice: initialInvoice }) {
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'bank', 'institute', 'student'
+  const challanTimerRef = useRef(null);
+  const consumerTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (challanTimerRef.current) clearTimeout(challanTimerRef.current);
+      if (consumerTimerRef.current) clearTimeout(consumerTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
   const [hasCopiedChallan, setHasCopiedChallan] = useState(false);
   const [hasCopiedConsumer, setHasCopiedConsumer] = useState(false);
 
   // If no invoice passed, fetch live student fee data automatically
-  const { data: feesData, isLoading } = useQuery({
+  const { data: feesData, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-fees-data'],
     queryFn: async () => {
       const res = await api.get('/fees/my-fees');
-      return res?.data?.data || res?.data || null;
+      return res?.data || null;
     },
     enabled: isOpen && !initialInvoice,
     staleTime: 30000,
@@ -91,11 +65,11 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
     if (feesData?.student) return feesData.student;
     if (initialStudent) return initialStudent;
     return {
-      fullName: 'Adeel Ahmad',
-      rollNumber: 'US-2022-CS-00001',
-      registrationNo: 'REG-2022-CS-00001',
-      programName: 'Bachelor of Science in Computer Science',
-      currentSemester: 5,
+      fullName: 'N/A',
+      rollNumber: 'N/A',
+      registrationNo: 'N/A',
+      programName: 'N/A',
+      currentSemester: null,
     };
   }, [feesData, initialStudent]);
 
@@ -113,11 +87,11 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
   const sessionTitle = invoice?.sessionName || 'Fall 2026 Semester';
 
   // Real-Time Financial Figures
-  const baseTotal = invoice?.totalAmount ? Number(invoice.totalAmount) : 89283;
+  const baseTotal = invoice?.totalAmount !== undefined ? Number(invoice.totalAmount) : 0;
   const scholarship = invoice?.scholarshipAmount ? Number(invoice.scholarshipAmount) : 0;
   const alreadyPaid = invoice?.amountPaid ? Number(invoice.amountPaid) : 0;
-  const balanceDue = invoice?.balanceAmount !== undefined ? Number(invoice.balanceAmount) : (baseTotal - scholarship - alreadyPaid);
-  const payableAmount = balanceDue > 0 ? balanceDue : (invoice?.payableAmount ? Number(invoice.payableAmount) : baseTotal);
+  const balanceDue = invoice?.balanceAmount !== undefined ? Number(invoice.balanceAmount) : Math.max(0, baseTotal - scholarship - alreadyPaid);
+  const payableAmount = balanceDue > 0 ? balanceDue : 0;
 
   // Dynamic Fee Heads Breakdown
   const tuitionPortion = Math.round(baseTotal * 0.70);
@@ -141,45 +115,46 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
       id: 'bank',
       label: 'BANK COPY',
       tagBadge: 'bg-blue-600 text-white',
-      borderTone: 'border-blue-400',
-      headerBg: 'bg-blue-50 text-blue-950',
       note: 'To be retained by receiving bank branch cashier',
-      recipient: 'Authorized Bank Branch Records',
     },
     {
       id: 'institute',
       label: 'INSTITUTE COPY',
       tagBadge: 'bg-purple-700 text-white',
-      borderTone: 'border-purple-400',
-      headerBg: 'bg-purple-50 text-purple-950',
       note: 'To be submitted by student to Accounts & Finance Desk',
-      recipient: 'Directorate of Finance & Accounts',
     },
     {
       id: 'student',
       label: 'STUDENT COPY',
       tagBadge: 'bg-emerald-700 text-white',
-      borderTone: 'border-emerald-400',
-      headerBg: 'bg-emerald-50 text-emerald-950',
       note: 'To be retained permanently by student as official proof',
-      recipient: 'Student Personal Proof',
     },
   ];
 
   const filteredCopies = activeTab === 'all' ? copyTypes : copyTypes.filter((c) => c.id === activeTab);
 
-  const handleCopyChallan = () => {
-    navigator.clipboard.writeText(challanNo);
-    setHasCopiedChallan(true);
-    toast.success(`Challan # ${challanNo} copied to clipboard!`);
-    setTimeout(() => setHasCopiedChallan(false), 2000);
+  const handleCopyChallan = async () => {
+    try {
+      await navigator.clipboard?.writeText(challanNo);
+      setHasCopiedChallan(true);
+      toast.success(`Challan # ${challanNo} copied to clipboard!`);
+      if (challanTimerRef.current) clearTimeout(challanTimerRef.current);
+      challanTimerRef.current = setTimeout(() => setHasCopiedChallan(false), 2000);
+    } catch {
+      toast.error('Clipboard copy unavailable.');
+    }
   };
 
-  const handleCopyConsumerId = () => {
-    navigator.clipboard.writeText(consumerId);
-    setHasCopiedConsumer(true);
-    toast.success(`1Bill Consumer ID ${consumerId} copied to clipboard!`);
-    setTimeout(() => setHasCopiedConsumer(false), 2000);
+  const handleCopyConsumerId = async () => {
+    try {
+      await navigator.clipboard?.writeText(consumerId);
+      setHasCopiedConsumer(true);
+      toast.success(`1Bill Consumer ID ${consumerId} copied to clipboard!`);
+      if (consumerTimerRef.current) clearTimeout(consumerTimerRef.current);
+      consumerTimerRef.current = setTimeout(() => setHasCopiedConsumer(false), 2000);
+    } catch {
+      toast.error('Clipboard copy unavailable.');
+    }
   };
 
   const handlePrint = () => {
@@ -187,9 +162,15 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
+    >
       {/* Modal Dialog Container */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Official Semester Fee Challan"
         className="modal-surface rounded-3xl w-full max-w-6xl relative my-auto flex flex-col max-h-[95vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -322,6 +303,20 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
                 Syncing real-time semester fee ledger from database...
               </p>
             </div>
+          ) : isError ? (
+            <div className="p-12 text-center space-y-3 bg-card rounded-2xl border border-rose-500/30">
+              <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+              <p className="text-sm font-bold text-foreground">Unable to load fee challan</p>
+              <p className="text-xs text-muted-foreground">{error?.message || 'Please try again.'}</p>
+              <button onClick={() => refetch()} className="btn-secondary mx-auto">
+                Retry
+              </button>
+            </div>
+          ) : !invoice ? (
+            <div className="p-12 text-center space-y-2 bg-card rounded-2xl border border-border">
+              <p className="text-sm font-bold text-foreground">No Fee Challan Available</p>
+              <p className="text-xs text-muted-foreground">No semester fee invoice has been generated for your account yet.</p>
+            </div>
           ) : (
             <div
               className={`grid gap-5 ${
@@ -381,22 +376,24 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
                       </div>
                       <div>
                         <span className="text-slate-500 text-[9px] uppercase font-bold block">Roll Number:</span>
-                        <span className="font-mono font-extrabold text-slate-900">{student.rollNumber}</span>
+                        <span className="font-mono font-extrabold text-slate-900">{student?.rollNumber || 'N/A'}</span>
                       </div>
                     </div>
 
                     <div className="pt-2 border-t border-slate-200 space-y-0.5 text-xs">
                       <div className="flex justify-between">
                         <span className="text-slate-500 text-[11px]">Student Name:</span>
-                        <span className="font-bold text-slate-900">{student.fullName}</span>
+                        <span className="font-bold text-slate-900">{student?.fullName || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-500 text-[11px]">Degree Program:</span>
-                        <span className="font-semibold text-slate-800">{student.programName}</span>
+                        <span className="font-semibold text-slate-800">{student?.programName || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-500 text-[11px]">Academic Term:</span>
-                        <span className="font-semibold text-slate-800">Semester {student.currentSemester || 5} • {sessionTitle}</span>
+                        <span className="font-semibold text-slate-800">
+                          {student?.currentSemester ? `Semester ${student.currentSemester} • ` : ''}{sessionTitle}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -530,11 +527,11 @@ export default function FeeChallanModal({ isOpen, onClose, student: initialStude
                     <div>Challan No: <strong style={{ color: '#1d4ed8', fontFamily: 'monospace' }}>{challanNo}</strong></div>
                     <div>Due Date: <strong style={{ color: '#e11d48' }}>{dueDate}</strong></div>
                     <div>Issue Date: <strong>{issueDate}</strong></div>
-                    <div>Roll No: <strong style={{ fontFamily: 'monospace' }}>{student.rollNumber}</strong></div>
+                    <div>Roll No: <strong style={{ fontFamily: 'monospace' }}>{student?.rollNumber || 'N/A'}</strong></div>
                   </div>
                   <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '3px' }}>
-                    <div>Student: <strong>{student.fullName}</strong></div>
-                    <div>Program: {student.programName} (Sem {student.currentSemester || 5})</div>
+                    <div>Student: <strong>{student?.fullName || 'N/A'}</strong></div>
+                    <div>Program: {student?.programName || 'N/A'}{student?.currentSemester ? ` (Sem ${student.currentSemester})` : ''}</div>
                   </div>
                 </div>
 

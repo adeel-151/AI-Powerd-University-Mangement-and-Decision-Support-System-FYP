@@ -1,8 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { printElementById } from '../../lib/print-document';
+import { exportMatrixToCsv } from '../../lib/export-table';
+import { TEACHER_TIMETABLE_SLOTS } from '../../lib/teacher-constants';
+import { useTeacherProfileAndSections, useTeacherCascadingSections } from '../../hooks/use-teacher-sections';
 import { toast } from 'sonner';
 import {
   ClipboardCheck,
@@ -26,50 +30,13 @@ import {
   Layers,
 } from 'lucide-react';
 
-// Timetable Slot definitions
-const TIMETABLE_SLOTS = [
-  { slot: 1, label: 'Slot 1 (08:30 - 10:00 AM)', time: '08:30 - 10:00 AM' },
-  { slot: 2, label: 'Slot 2 (10:00 - 11:30 AM)', time: '10:00 - 11:30 AM' },
-  { slot: 3, label: 'Slot 3 (11:30 - 01:00 PM)', time: '11:30 - 01:00 PM' },
-  { slot: 4, label: 'Slot 4 (01:00 - 02:30 PM)', time: '01:00 - 02:30 PM' },
-  { slot: 5, label: 'Slot 5 (02:30 - 04:00 PM)', time: '02:30 - 04:00 PM' },
-  { slot: 6, label: 'Slot 6 (04:00 - 05:30 PM)', time: '04:00 - 05:30 PM' },
-];
-
-// Universal CSV Exporter
-function exportToCSV(filename, rows) {
-  const processRow = (row) =>
-    row
-      .map((val) => {
-        let str = val === null || val === undefined ? '' : String(val);
-        str = str.replace(/"/g, '""');
-        if (str.search(/("|,|\n)/g) >= 0) str = `"${str}"`;
-        return str;
-      })
-      .join(',');
-  const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + rows.map(processRow).join('\r\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
 export default function TeacherAttendancePage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const [searchParams] = useSearchParams();
 
   // Active Main Tab
   const [activeTab, setActiveTab] = useState('sheet'); // 'sheet' | 'history'
-
-  // Cascading Selection State
-  const [selectedDeptId, setSelectedDeptId] = useState('');
-  const [selectedSemester, setSelectedSemester] = useState('');
-  const [selectedSectionName, setSelectedSectionName] = useState('');
-  const [selectedCourseId, setSelectedCourseId] = useState('');
-  const [selectedSectionId, setSelectedSectionId] = useState('');
 
   // Session Parameters
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -82,163 +49,41 @@ export default function TeacherAttendancePage() {
 
   // Modals & Report States
   const [isClassRegisterOpen, setIsClassRegisterOpen] = useState(false);
+  const [pendingAutoPrint, setPendingAutoPrint] = useState(false);
   const [isSectionReportOpen, setIsSectionReportOpen] = useState(false);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [correctionReason, setCorrectionReason] = useState('');
   const [viewHistorySessionId, setViewHistorySessionId] = useState(null);
 
-  // 1. Fetch Teacher Profile
-  const { data: teacherProfile } = useQuery({
-    queryKey: ['teacher-me'],
-    queryFn: async () => {
-      try {
-        const res = await api.get('/teachers/me');
-        return res.data?.data || res.data || res || {};
-      } catch {
-        return { id: 61, departmentName: 'Computer Science', employeeId: 'EMP-FAC-101' };
-      }
-    },
-  });
+  // 1 & 2. Fetch Teacher Profile & Assigned Sections
+  const { teacherProfile, teacherId, sections } = useTeacherProfileAndSections('teacher');
 
-  const teacherId = teacherProfile?.id || 61;
-
-  // 2. Fetch Teacher's Assigned Sections
-  const { data: sectionsData } = useQuery({
-    queryKey: ['teacher-sections', teacherId],
-    queryFn: async () => {
-      const res = await api.get(`/teachers/${teacherId}/sections`);
-      const list = res.data?.data || res.data || res;
-      return Array.isArray(list) ? list : [];
-    },
-    enabled: Boolean(teacherId),
-  });
-
-  const sections = useMemo(() => (Array.isArray(sectionsData) ? sectionsData : []), [sectionsData]);
-
-  // ==========================================
-  // Cascading Dropdowns Logic
-  // ==========================================
-
-  // Step 1: Distinct Departments
-  const departments = useMemo(() => {
-    const map = new Map();
-    sections.forEach((sec) => {
-      const id = String(sec.departmentId || sec.departmentName);
-      if (id && !map.has(id)) {
-        map.set(id, {
-          id,
-          name: sec.departmentName || 'General Department',
-          code: sec.departmentCode || 'DEPT',
-        });
-      }
-    });
-    return Array.from(map.values());
-  }, [sections]);
-
-  // Auto-init Department
-  useEffect(() => {
-    if (departments.length > 0 && !selectedDeptId) {
-      setSelectedDeptId(departments[0].id);
-    }
-  }, [departments, selectedDeptId]);
-
-  // Step 2: Distinct Semesters for selected department
-  const availableSemesters = useMemo(() => {
-    if (!selectedDeptId) return [];
-    const set = new Set();
-    sections
-      .filter((s) => String(s.departmentId || s.departmentName) === String(selectedDeptId))
-      .forEach((s) => {
-        if (s.semester) set.add(Number(s.semester));
-      });
-    return Array.from(set).sort((a, b) => a - b);
-  }, [sections, selectedDeptId]);
-
-  // Auto-init Semester
-  useEffect(() => {
-    if (availableSemesters.length > 0) {
-      if (!selectedSemester || !availableSemesters.includes(Number(selectedSemester))) {
-        setSelectedSemester(String(availableSemesters[0]));
-      }
-    } else {
-      setSelectedSemester('');
-    }
-  }, [availableSemesters, selectedSemester]);
-
-  // Step 3: Distinct Sections for selected department & semester
-  const availableSectionNames = useMemo(() => {
-    if (!selectedDeptId || !selectedSemester) return [];
-    const set = new Set();
-    sections
-      .filter(
-        (s) =>
-          String(s.departmentId || s.departmentName) === String(selectedDeptId) &&
-          Number(s.semester) === Number(selectedSemester)
-      )
-      .forEach((s) => {
-        if (s.sectionName) set.add(s.sectionName);
-      });
-    return Array.from(set).sort();
-  }, [sections, selectedDeptId, selectedSemester]);
-
-  // Auto-init Section Name
-  useEffect(() => {
-    if (availableSectionNames.length > 0) {
-      if (!selectedSectionName || !availableSectionNames.includes(selectedSectionName)) {
-        setSelectedSectionName(availableSectionNames[0]);
-      }
-    } else {
-      setSelectedSectionName('');
-    }
-  }, [availableSectionNames, selectedSectionName]);
-
-  // Step 4: Distinct Courses for selected department, semester, & section name
-  const availableCourses = useMemo(() => {
-    if (!selectedDeptId || !selectedSemester || !selectedSectionName) return [];
-    return sections.filter(
-      (s) =>
-        String(s.departmentId || s.departmentName) === String(selectedDeptId) &&
-        Number(s.semester) === Number(selectedSemester) &&
-        s.sectionName === selectedSectionName
-    );
-  }, [sections, selectedDeptId, selectedSemester, selectedSectionName]);
-
-  // Auto-init Course & resolve selectedSectionId
-  useEffect(() => {
-    if (availableCourses.length > 0) {
-      const match = availableCourses.find((c) => String(c.courseId) === String(selectedCourseId)) || availableCourses[0];
-      setSelectedCourseId(String(match.courseId));
-      setSelectedSectionId(String(match.id || match.sectionId));
-    } else {
-      setSelectedCourseId('');
-      setSelectedSectionId('');
-    }
-  }, [availableCourses, selectedCourseId]);
-
-  // Direct Quick Switcher Handler (synchronizes all 4 cascading selectors at once)
-  const handleQuickSectionSelect = (secId) => {
-    const target = sections.find((s) => String(s.id || s.sectionId) === String(secId));
-    if (target) {
-      setSelectedDeptId(String(target.departmentId || target.departmentName));
-      setSelectedSemester(String(target.semester || 1));
-      setSelectedSectionName(target.sectionName);
-      setSelectedCourseId(String(target.courseId));
-      setSelectedSectionId(String(target.id || target.sectionId));
-    }
-  };
-
-  // Currently Active Resolved Section
-  const selectedSection = useMemo(() => {
-    return sections.find((s) => String(s.id || s.sectionId) === String(selectedSectionId)) || sections[0] || null;
-  }, [sections, selectedSectionId]);
+  // Cascading Section Selection
+  const {
+    selectedDeptId,
+    setSelectedDeptId,
+    selectedSemester,
+    setSelectedSemester,
+    selectedSectionName,
+    setSelectedSectionName,
+    selectedCourseId,
+    setSelectedCourseId,
+    selectedSectionId,
+    departments,
+    availableSemesters,
+    availableSectionNames,
+    availableCourses,
+    selectedSection,
+    handleQuickSectionSelect,
+  } = useTeacherCascadingSections(sections, searchParams.get('sectionId') || '');
 
   // 3. Fetch Enrolled Students for Selected Section
   const { data: enrollmentsData = [], isLoading: isLoadingStudents } = useQuery({
     queryKey: ['section-enrollments', selectedSectionId],
     queryFn: async () => {
       if (!selectedSectionId) return [];
-      const res = await api.get(`/enrollments?sectionId=${selectedSectionId}&status=enrolled`);
-      const list = res.data?.data || res.data || res;
+      const res = await api.get(`/enrollments?sectionId=${selectedSectionId}&status=enrolled&limit=100`);
+      const list = res?.data ?? res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(selectedSectionId),
@@ -268,24 +113,17 @@ export default function TeacherAttendancePage() {
     );
   }, [pastSessions, sessionDate, slotNumber]);
 
-  // Prepopulate attendance state with 'present' by default whenever students load
+  // Reset and prepopulate attendance state cleanly whenever section, date, slot, or roster changes
   useEffect(() => {
-    if (enrollments.length > 0) {
-      setAttendanceState((prev) => {
-        const next = { ...prev };
-        enrollments.forEach((e) => {
-          const sid = e.studentId || e.id;
-          if (!next[sid]) {
-            next[sid] = {
-              status: 'present',
-              remarks: '',
-            };
-          }
-        });
-        return next;
-      });
-    }
-  }, [enrollments]);
+    const next = {};
+    enrollments.forEach((e) => {
+      const sid = e.studentId || e.id;
+      if (sid) {
+        next[sid] = { status: 'present', remarks: '' };
+      }
+    });
+    setAttendanceState(next);
+  }, [enrollments, selectedSectionId, sessionDate, slotNumber]);
 
   // If existing session is detected and teacher clicks "Load Existing Session", or on initial slot detection:
   const loadExistingSessionRecords = async (sessionId) => {
@@ -585,7 +423,7 @@ export default function TeacherAttendancePage() {
       ['Excused Count', s.summary?.excusedCount || 0],
       ['Attendance Rate', `${s.summary?.attendancePercentage || 0}%`],
     ];
-    exportToCSV(`Attendance_Register_${s.courseCode}_Sec${s.sectionName}_${s.sessionDate}.csv`, rows);
+    exportMatrixToCsv(`Attendance_Register_${s.courseCode}_Sec${s.sectionName}_${s.sessionDate}.csv`, rows);
   };
 
   // ==========================================
@@ -596,10 +434,17 @@ export default function TeacherAttendancePage() {
     queryFn: async () => {
       if (!selectedSectionId) return null;
       const res = await api.get(`/attendance/sections/${selectedSectionId}/daily-report?date=${sessionDate}`);
-      return res.data?.data || res.data;
+      return res?.data ?? res;
     },
     enabled: Boolean(selectedSectionId && isSectionReportOpen),
   });
+
+  useEffect(() => {
+    if (!pendingAutoPrint || !isClassRegisterOpen) return;
+    if (activeSessionIdForSheet && !sessionSheetData) return;
+    setPendingAutoPrint(false);
+    printElementById('class-register-print-doc', 'Daily Class Attendance Register');
+  }, [pendingAutoPrint, isClassRegisterOpen, activeSessionIdForSheet, sessionSheetData]);
 
   const handleExportSectionDailyCSV = () => {
     if (!sectionDailyReportData) return;
@@ -644,7 +489,7 @@ export default function TeacherAttendancePage() {
       headerRow,
       ...studentRows,
     ];
-    exportToCSV(`Section_Daily_Attendance_${rep.section?.sectionName}_${rep.date}.csv`, rows);
+    exportMatrixToCsv(`Section_Daily_Attendance_${rep.section?.sectionName}_${rep.date}.csv`, rows);
   };
 
   return (
@@ -703,9 +548,7 @@ export default function TeacherAttendancePage() {
             onClick={() => {
               setViewHistorySessionId(null);
               setIsClassRegisterOpen(true);
-              setTimeout(() => {
-                printElementById('class-register-print-doc', 'Daily Class Attendance Register');
-              }, 400);
+              setPendingAutoPrint(true);
             }}
             className="btn-primary"
           >
@@ -858,7 +701,7 @@ export default function TeacherAttendancePage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('sheet')}
-          className={activeTab === 'sheet' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'sheet' ? 'btn-tab-active' : ''}`}
         >
           <ClipboardCheck className="w-4 h-4" />
           <span>Interactive Roll Call</span>
@@ -866,7 +709,7 @@ export default function TeacherAttendancePage() {
 
         <button
           onClick={() => setActiveTab('history')}
-          className={activeTab === 'history' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'history' ? 'btn-tab-active' : ''}`}
         >
           <History className="w-4 h-4" />
           <span>Section History & Past Sheets ({pastSessions.length})</span>
@@ -901,7 +744,7 @@ export default function TeacherAttendancePage() {
                 onChange={(e) => setSlotNumber(Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold"
               >
-                {TIMETABLE_SLOTS.map((t) => (
+                {TEACHER_TIMETABLE_SLOTS.map((t) => (
                   <option key={t.slot} value={t.slot}>
                     {t.label}
                   </option>
@@ -1104,7 +947,7 @@ export default function TeacherAttendancePage() {
                               <button
                                 type="button"
                                 onClick={() => handleStatusChange(sid, 'excused')}
-                                className={current.status === 'excused' ? 'btn-tab-active' : 'btn-tab'}
+                                className={`btn-tab ${current.status === 'excused' ? 'btn-tab-active' : ''}`}
                               >
                                 Excused
                               </button>

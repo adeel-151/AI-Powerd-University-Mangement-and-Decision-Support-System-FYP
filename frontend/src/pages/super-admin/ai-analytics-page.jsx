@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { api, unwrapApiData } from '../../lib/api';
+import { QUERY_KEYS } from '../../lib/query-keys';
+import { getErrorMessage } from '../../lib/error-utils';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../store/auth.store';
 import { printElementById } from '../../lib/print-document';
@@ -41,24 +43,32 @@ export default function AiAnalyticsPage() {
 
   // Filters & State
   const [selectedRiskBand, setSelectedRiskBand] = useState('all'); // 'all' | 'high' | 'moderate' | 'low'
-  const [selectedDept, setSelectedDept] = useState(deptAdminDeptId);
+  const [selectedDept, setSelectedDept] = useState('');
   const [selectedSession, setSelectedSession] = useState('');
   const [selectedFlagged, setSelectedFlagged] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('risk'); // 'risk' | 'copilot' | 'gpa' | 'triage'
+  const effectiveDept = isDeptAdmin ? deptAdminDeptId : selectedDept;
 
-  useEffect(() => {
-    if (isDeptAdmin && user?.departmentId && selectedDept !== String(user.departmentId)) {
-      setSelectedDept(String(user.departmentId));
-    }
-  }, [isDeptAdmin, user?.departmentId]);
-  
   // Modals State
   const [warningModalItem, setWarningModalItem] = useState(null);
   const [customWarningMsg, setCustomWarningMsg] = useState('');
   const [detailModalItem, setDetailModalItem] = useState(null);
   const [counselingModalItem, setCounselingModalItem] = useState(null);
   const [counselingNotes, setCounselingNotes] = useState('');
+
+  useEffect(() => {
+    if (!warningModalItem && !detailModalItem && !counselingModalItem) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setWarningModalItem(null);
+        setDetailModalItem(null);
+        setCounselingModalItem(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [warningModalItem, detailModalItem, counselingModalItem]);
 
   // Copilot Chat State
   const [activeConversationId, setActiveConversationId] = useState(null);
@@ -85,18 +95,18 @@ export default function AiAnalyticsPage() {
     data: riskResponseData,
     isLoading: isLoadingRisk,
   } = useQuery({
-    queryKey: ['ai-risk-assessments', selectedRiskBand, selectedDept, selectedSession, selectedFlagged, searchQuery],
+    queryKey: [QUERY_KEYS.AI_RISK_ASSESSMENTS, selectedRiskBand, effectiveDept, selectedSession, selectedFlagged, searchQuery],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (selectedRiskBand && selectedRiskBand !== 'all') params.append('riskBand', selectedRiskBand);
-      if (selectedDept) params.append('departmentId', selectedDept);
+      if (effectiveDept) params.append('departmentId', effectiveDept);
       if (selectedSession) params.append('sessionId', selectedSession);
       if (selectedFlagged !== '') params.append('isFlagged', selectedFlagged);
       if (searchQuery) params.append('searchQuery', searchQuery);
       params.append('limit', '100');
 
       const res = await api.get(`/ai/risk-assessments?${params.toString()}`);
-      return res.data?.data || res.data || {};
+      return unwrapApiData(res, {});
     },
   });
 
@@ -105,33 +115,39 @@ export default function AiAnalyticsPage() {
     queryKey: ['departments-all'],
     queryFn: async () => {
       const res = await api.get('/departments');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const items = unwrapApiData(res, []);
+      return Array.isArray(items) ? items : items?.items || [];
     },
+    enabled: !isDeptAdmin,
   });
 
   const { data: sessionsData } = useQuery({
     queryKey: ['sessions-all'],
     queryFn: async () => {
       const res = await api.get('/academic-sessions');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const items = unwrapApiData(res, []);
+      return Array.isArray(items) ? items : items?.items || [];
     },
   });
 
-  // 3. Fetch Institutional GPA Distribution
+  // 3. Fetch Institutional or Department GPA Distribution
   const { data: gpaData } = useQuery({
-    queryKey: ['analytics-gpa'],
+    queryKey: ['analytics-gpa', effectiveDept],
     queryFn: async () => {
-      const res = await api.get('/analytics/gpa-distribution');
-      return res.data || res || {};
+      const qs = effectiveDept ? `?departmentId=${effectiveDept}` : '';
+      const res = await api.get(`/analytics/gpa-distribution${qs}`);
+      return unwrapApiData(res, {});
     },
   });
 
   // 4. Fetch Attendance Risk Cohort
   const { data: attendanceRiskData } = useQuery({
-    queryKey: ['analytics-attendance-risk'],
+    queryKey: ['analytics-attendance-risk', effectiveDept],
     queryFn: async () => {
-      const res = await api.get('/analytics/attendance-risk');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      const qs = effectiveDept ? `?departmentId=${effectiveDept}` : '';
+      const res = await api.get(`/analytics/attendance-risk${qs}`);
+      const list = unwrapApiData(res, []);
+      return Array.isArray(list) ? list : [];
     },
   });
 
@@ -149,25 +165,23 @@ export default function AiAnalyticsPage() {
   // Recalculate Risks Mutation
   const recalculateMutation = useMutation({
     mutationFn: async () => {
-      const deptIdToUse = isDeptAdmin && user?.departmentId
-        ? Number(user.departmentId)
-        : (selectedDept ? Number(selectedDept) : undefined);
       const payload = {
-        departmentId: deptIdToUse,
+        departmentId: effectiveDept ? Number(effectiveDept) : undefined,
         sessionId: selectedSession ? Number(selectedSession) : undefined,
         limit: 200,
       };
       return api.post('/ai/risk/recalculate', payload);
     },
     onSuccess: (res) => {
-      const summary = res.data?.data?.summary || {};
+      const payload = unwrapApiData(res, {});
+      const summary = payload?.summary || res?.summary || {};
       toast.success(
         `Risk Telemetry Sync Complete: Evaluated ${summary.totalEvaluated || 0} students (${summary.highRiskCount || 0} High, ${summary.moderateRiskCount || 0} Moderate).`
       );
-      queryClient.invalidateQueries({ queryKey: ['ai-risk-assessments'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.AI_RISK_ASSESSMENTS] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to recompute risk telemetry');
+      toast.error(getErrorMessage(err, 'Failed to recompute risk telemetry'));
     },
   });
 
@@ -178,12 +192,12 @@ export default function AiAnalyticsPage() {
     },
     onSuccess: () => {
       toast.success('Official low-attendance warning notice dispatched to student portal!');
-      queryClient.invalidateQueries({ queryKey: ['ai-risk-assessments'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.AI_RISK_ASSESSMENTS] });
       setWarningModalItem(null);
       setCustomWarningMsg('');
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to dispatch warning notice');
+      toast.error(getErrorMessage(err, 'Failed to dispatch warning notice'));
     },
   });
 
@@ -194,12 +208,12 @@ export default function AiAnalyticsPage() {
     },
     onSuccess: () => {
       toast.success('Academic counseling status updated successfully.');
-      queryClient.invalidateQueries({ queryKey: ['ai-risk-assessments'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.AI_RISK_ASSESSMENTS] });
       setCounselingModalItem(null);
       setCounselingNotes('');
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update flag');
+      toast.error(getErrorMessage(err, 'Failed to update flag'));
     },
   });
 
@@ -396,7 +410,7 @@ export default function AiAnalyticsPage() {
             {totalMonitored}
           </p>
           <p className="text-[11px] text-muted-foreground mt-1">
-            Avg Attendance: <strong className="text-foreground">{telemetry.avgAttendanceRate || 78.9}%</strong>
+            Avg Attendance: <strong className="text-foreground">{telemetry.avgAttendanceRate ?? 0}%</strong>
           </p>
         </div>
       </div>
@@ -404,40 +418,45 @@ export default function AiAnalyticsPage() {
       {/* Tabs Switcher */}
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <button
+          type="button"
           onClick={() => setActiveTab('risk')}
-          className={activeTab === 'risk' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'risk' ? 'btn-tab-active' : ''}`}
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Early Warning Risk Cohort ({riskAssessments.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('copilot')}
-          className={activeTab === 'copilot' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'copilot' ? 'btn-tab-active' : ''}`}
         >
           <BrainCircuit className="w-4 h-4" />
           <span>AI Institutional Copilot</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('gpa')}
-          className={activeTab === 'gpa' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'gpa' ? 'btn-tab-active' : ''}`}
         >
           <BarChart3 className="w-4 h-4" />
           <span>University GPA Distribution</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('triage')}
-          className={activeTab === 'triage' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'triage' ? 'btn-tab-active' : ''}`}
         >
           <Zap className="w-4 h-4" />
           <span>NLP Grievance Triage Classifier</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('governance')}
-          className={activeTab === 'governance' ? 'btn-tab-active' : 'btn-tab'}
+          className={`btn-tab ${activeTab === 'governance' ? 'btn-tab-active' : ''}`}
         >
           <Activity className="w-4 h-4" />
           <span>AI Governance &amp; Telemetry</span>
@@ -470,9 +489,10 @@ export default function AiAnalyticsPage() {
                   { id: 'low', label: 'Low Risk' },
                 ].map((band) => (
                   <button
+                    type="button"
                     key={band.id}
                     onClick={() => setSelectedRiskBand(band.id)}
-                    className={selectedRiskBand === band.id ? 'btn-tab-active' : 'btn-tab'}
+                    className={`btn-tab ${selectedRiskBand === band.id ? 'btn-tab-active' : ''}`}
                   >
                     {band.label}
                   </button>
@@ -487,7 +507,7 @@ export default function AiAnalyticsPage() {
                   Department {isDeptAdmin && '(Scoped to your department)'}
                 </label>
                 <select
-                  value={selectedDept}
+                  value={effectiveDept}
                   onChange={(e) => setSelectedDept(e.target.value)}
                   disabled={isDeptAdmin}
                   className={`w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 ${
@@ -746,9 +766,10 @@ export default function AiAnalyticsPage() {
               'What are the HEC 4.0 grading criteria and CGPA calculation rules?',
               'Generate an academic remediation summary for probation students.',
               'How are course prerequisites enforced during enrollment?',
-            ].map((prompt, i) => (
+            ].map((prompt) => (
               <button
-                key={i}
+                type="button"
+                key={prompt}
                 onClick={() => handleQuickPrompt(prompt)}
                 className="px-3 py-1.5 rounded-xl bg-muted/60 hover:bg-muted text-foreground text-xs whitespace-nowrap border border-border transition-all cursor-pointer"
               >
@@ -761,7 +782,7 @@ export default function AiAnalyticsPage() {
           <div className="h-96 overflow-y-auto space-y-4 p-4 rounded-xl bg-background/50 border border-border">
             {chatMessages.map((msg, index) => (
               <div
-                key={index}
+                key={`${msg.role}-${msg.timestamp || 'msg'}-${index}`}
                 className={`flex gap-3 ${
                   msg.role === 'user' ? 'justify-end' : 'justify-start'
                 }`}
@@ -972,7 +993,7 @@ export default function AiAnalyticsPage() {
               ) : (
                 attendanceRisks.slice(0, 5).map((stu, i) => (
                   <div
-                    key={i}
+                    key={`${stu.studentId ?? stu.rollNumber}-${stu.courseCode ?? i}`}
                     className="p-3 rounded-xl border border-border bg-background/50 flex items-center justify-between"
                   >
                     <div>
@@ -983,7 +1004,7 @@ export default function AiAnalyticsPage() {
                     </div>
                     <div className="text-right">
                       <div className="font-bold font-mono text-rose-500 text-xs">
-                        {stu.attendanceRate}%
+                        {stu.attendancePercentage ?? stu.attendanceRate ?? 0}%
                       </div>
                       <span className="text-[10px] text-rose-500 font-semibold">
                         Barred Warning

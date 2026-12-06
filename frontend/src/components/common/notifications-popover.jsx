@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useRealtimeStore } from '../../store/realtime.store';
+import { QUERY_KEYS } from '../../lib/query-keys';
+import { formatRelativeTime } from '../../lib/formatters';
 import { toast } from 'sonner';
 import {
   Bell,
@@ -45,24 +47,6 @@ function playNotificationChime() {
   } catch {
     // AudioContext blocked by browser policy until interaction
   }
-}
-
-// Format relative timestamps cleanly
-function formatRelativeTime(dateString) {
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffInSeconds = Math.floor((now - date) / 1000);
-
-  if (diffInSeconds < 60) return 'Just now';
-  const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-  const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours}h ago`;
-  const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays}d ago`;
-
-  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
 // Map notification type to icon and theme colors
@@ -133,7 +117,7 @@ export default function NotificationsPopover() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['notifications-user'],
+    queryKey: QUERY_KEYS.NOTIFICATIONS_USER,
     queryFn: async () => {
       const res = await api.get('/notifications?limit=30');
       const list = Array.isArray(res?.data)
@@ -170,7 +154,8 @@ export default function NotificationsPopover() {
     },
     onSuccess: () => {
       toast.success('All notifications marked as read.');
-      queryClient.invalidateQueries({ queryKey: ['notifications-user'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_USER });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_PAGE });
     },
     onError: (err) => {
       toast.error(err.message || 'Failed to mark all as read.');
@@ -183,7 +168,8 @@ export default function NotificationsPopover() {
       return api.patch(`/notifications/${id}/read`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-user'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_USER });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS_PAGE });
     },
     onError: (err) => {
       toast.error(err.message || 'Failed to update notification status.');
@@ -322,7 +308,7 @@ export default function NotificationsPopover() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={activeTab === tab.id ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${activeTab === tab.id ? 'btn-tab-active' : ''}`}
               >
                 {tab.label}
               </button>

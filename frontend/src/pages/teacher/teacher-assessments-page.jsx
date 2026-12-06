@@ -1,13 +1,17 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
+import { exportMatrixToCsv } from '../../lib/export-table';
 import { openAiCopilot } from '../../lib/copilot';
 import { BrandLogo } from '../../components/common/brand-logo';
 import { confirmAction } from '../../components/common/confirm-dialog';
+import { useTeacherProfileAndSections, useTeacherCascadingSections } from '../../hooks/use-teacher-sections';
+import { getErrorMessage } from '../../lib/error-utils';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   Award,
   BookOpen,
@@ -37,40 +41,14 @@ import {
   History,
 } from 'lucide-react';
 
-function exportToCSV(filename, rows) {
-  const processRow = (row) =>
-    row
-      .map((val) => {
-        let str = val === null || val === undefined ? '' : String(val);
-        str = str.replace(/"/g, '""');
-        if (str.search(/("|,|\n)/g) >= 0) str = `"${str}"`;
-        return str;
-      })
-      .join(',');
-  const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + rows.map(processRow).join('\r\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
 export default function TeacherAssessmentsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuthStore();
 
   // 5 Main Tabs
   const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'assessments' | 'grading' | 'gradebook' | 'bank'
-
-  // Cascading Selection State
-  const [selectedDeptId, setSelectedDeptId] = useState('');
-  const [selectedSemester, setSelectedSemester] = useState('');
-  const [selectedSectionName, setSelectedSectionName] = useState('');
-  const [selectedCourseId, setSelectedCourseId] = useState('');
-  const [selectedSectionId, setSelectedSectionId] = useState('');
 
   // AI Generator Form State
   const [aiForm, setAiForm] = useState({
@@ -90,11 +68,12 @@ export default function TeacherAssessmentsPage() {
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [isWeightsModalOpen, setIsWeightsModalOpen] = useState(false);
   const [gradeWeights, setGradeWeights] = useState({
-    quizzes: 15,
-    assignments: 10,
-    midterm: 25,
-    finalExam: 40,
-    classParticipation: 10,
+    quizzesWeight: 15,
+    assignmentsWeight: 20,
+    midtermWeight: 25,
+    finalWeight: 40,
+    passingMarksPercent: 50,
+    isPublished: false,
   });
   const [activeGradingAssessment, setActiveGradingAssessment] = useState(null);
   const [gradingDrawerData, setGradingDrawerData] = useState(null); // student attempt/submission
@@ -112,126 +91,30 @@ export default function TeacherAssessmentsPage() {
     allowLateSubmissions: false,
   });
 
-  // 1. Fetch Teacher Profile
-  const { data: teacherProfile } = useQuery({
-    queryKey: ['teacher-me'],
-    queryFn: async () => {
-      try {
-        const res = await api.get('/teachers/me');
-        return res.data?.data || res.data || res || {};
-      } catch {
-        return { id: 61, departmentName: 'Computer Science', employeeId: 'EMP-FAC-101' };
-      }
-    },
-  });
+  // 1 & 2. Fetch Teacher Profile & Assigned Sections
+  const { teacherId, sections } = useTeacherProfileAndSections('teacher');
 
-  const teacherId = teacherProfile?.id || 61;
+  const {
+    selectedDeptId,
+    setSelectedDeptId,
+    selectedSemester,
+    setSelectedSemester,
+    selectedSectionName,
+    setSelectedSectionName,
+    selectedCourseId,
+    setSelectedCourseId,
+    selectedSectionId,
+    departments,
+    availableSemesters,
+    availableSectionNames,
+    availableCourses,
+    selectedSection,
+  } = useTeacherCascadingSections(sections, searchParams.get('sectionId') || '');
 
-  // 2. Fetch Teacher's Assigned Sections
-  const { data: sectionsData = [] } = useQuery({
-    queryKey: ['teacher-sections', teacherId],
-    queryFn: async () => {
-      const res = await api.get(`/teachers/${teacherId}/sections`);
-      const list = res.data?.data || res.data || res;
-      return Array.isArray(list) ? list : [];
-    },
-    enabled: Boolean(teacherId),
-  });
-
-  const sections = useMemo(() => (Array.isArray(sectionsData) ? sectionsData : []), [sectionsData]);
-
-  // Cascading Selection Logic
-  const departments = useMemo(() => {
-    const map = new Map();
-    sections.forEach((sec) => {
-      const id = String(sec.departmentId || sec.departmentName);
-      if (id && !map.has(id)) {
-        map.set(id, {
-          id,
-          name: sec.departmentName || 'General Department',
-          code: sec.departmentCode || 'DEPT',
-        });
-      }
-    });
-    return Array.from(map.values());
-  }, [sections]);
-
+  // Reset active grading assessment when section switches
   useEffect(() => {
-    if (departments.length > 0 && !selectedDeptId) {
-      setSelectedDeptId(departments[0].id);
-    }
-  }, [departments, selectedDeptId]);
-
-  const availableSemesters = useMemo(() => {
-    if (!selectedDeptId) return [];
-    const set = new Set();
-    sections
-      .filter((s) => String(s.departmentId || s.departmentName) === String(selectedDeptId))
-      .forEach((s) => {
-        if (s.semester) set.add(Number(s.semester));
-      });
-    return Array.from(set).sort((a, b) => a - b);
-  }, [sections, selectedDeptId]);
-
-  useEffect(() => {
-    if (availableSemesters.length > 0) {
-      if (!selectedSemester || !availableSemesters.includes(Number(selectedSemester))) {
-        setSelectedSemester(String(availableSemesters[0]));
-      }
-    } else {
-      setSelectedSemester('');
-    }
-  }, [availableSemesters, selectedSemester]);
-
-  const availableSectionNames = useMemo(() => {
-    if (!selectedDeptId || !selectedSemester) return [];
-    const set = new Set();
-    sections
-      .filter(
-        (s) =>
-          String(s.departmentId || s.departmentName) === String(selectedDeptId) &&
-          Number(s.semester) === Number(selectedSemester)
-      )
-      .forEach((s) => {
-        if (s.sectionName) set.add(s.sectionName);
-      });
-    return Array.from(set).sort();
-  }, [sections, selectedDeptId, selectedSemester]);
-
-  useEffect(() => {
-    if (availableSectionNames.length > 0) {
-      if (!selectedSectionName || !availableSectionNames.includes(selectedSectionName)) {
-        setSelectedSectionName(availableSectionNames[0]);
-      }
-    } else {
-      setSelectedSectionName('');
-    }
-  }, [availableSectionNames, selectedSectionName]);
-
-  const availableCourses = useMemo(() => {
-    if (!selectedDeptId || !selectedSemester || !selectedSectionName) return [];
-    return sections.filter(
-      (s) =>
-        String(s.departmentId || s.departmentName) === String(selectedDeptId) &&
-        Number(s.semester) === Number(selectedSemester) &&
-        s.sectionName === selectedSectionName
-    );
-  }, [sections, selectedDeptId, selectedSemester, selectedSectionName]);
-
-  useEffect(() => {
-    if (availableCourses.length > 0) {
-      const match = availableCourses.find((c) => String(c.courseId) === String(selectedCourseId)) || availableCourses[0];
-      setSelectedCourseId(String(match.courseId));
-      setSelectedSectionId(String(match.id || match.sectionId));
-    } else {
-      setSelectedCourseId('');
-      setSelectedSectionId('');
-    }
-  }, [availableCourses, selectedCourseId]);
-
-  const selectedSection = useMemo(() => {
-    return sections.find((s) => String(s.id || s.sectionId) === String(selectedSectionId)) || sections[0] || null;
-  }, [sections, selectedSectionId]);
+    setActiveGradingAssessment(null);
+  }, [selectedSectionId]);
 
   // 3. Fetch Assessments for Section / Teacher
   const { data: assessmentsData, isLoading: isLoadingAssessments } = useQuery({
@@ -241,9 +124,10 @@ export default function TeacherAssessmentsPage() {
       if (selectedSectionId) params.append('sectionId', selectedSectionId);
       else if (teacherId) params.append('teacherId', String(teacherId));
       const res = await api.get(`/assessments?${params.toString()}`);
-      const raw = res.data?.data || res.data || res;
+      const raw = res?.data ?? res;
       return Array.isArray(raw?.assessments) ? raw.assessments : Array.isArray(raw) ? raw : [];
     },
+    enabled: Boolean(selectedSectionId || teacherId),
   });
 
   const assessments = useMemo(() => (Array.isArray(assessmentsData) ? assessmentsData : []), [assessmentsData]);
@@ -324,16 +208,46 @@ export default function TeacherAssessmentsPage() {
 
   // 6. Fetch Question Bank Items
   const { data: questionBankData, isLoading: isLoadingBank } = useQuery({
-    queryKey: ['question-bank', selectedCourseId],
+    queryKey: [QUERY_KEYS.QUESTIONS_BANK, selectedCourseId || 'all'],
     queryFn: async () => {
       const cid = selectedCourseId || selectedSection?.courseId;
-      if (!cid) return [];
-      const res = await api.get(`/questions?courseId=${cid}&limit=100`);
-      const raw = res.data?.data || res.data || res;
+      const url = cid ? `/questions?courseId=${cid}&limit=100` : '/questions?limit=100';
+      const res = await api.get(url);
+      const raw = res?.data ?? res;
       return Array.isArray(raw?.questions) ? raw.questions : Array.isArray(raw) ? raw : [];
     },
     enabled: Boolean(activeTab === 'bank'),
   });
+
+  const saveWeightsMutation = useMutation({
+    mutationFn: async (weightsPayload) => {
+      if (!selectedSectionId) throw new Error('Please select a section first.');
+      return api.put(`/assessments/sections/${selectedSectionId}/gradebook/weights`, weightsPayload);
+    },
+    onSuccess: () => {
+      toast.success('Gradebook weighting policy saved to database!');
+      queryClient.invalidateQueries({ queryKey: ['section-gradebook', selectedSectionId] });
+      setIsWeightsModalOpen(false);
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to save gradebook weights'));
+    },
+  });
+
+  const handleOpenWeightsModal = () => {
+    const w = gradebookData?.weights;
+    if (w) {
+      setGradeWeights({
+        quizzesWeight: Number(w.quizzesWeight ?? 15),
+        assignmentsWeight: Number(w.assignmentsWeight ?? 20),
+        midtermWeight: Number(w.midtermWeight ?? 25),
+        finalWeight: Number(w.finalWeight ?? 40),
+        passingMarksPercent: Number(w.passingMarksPercent ?? 50),
+        isPublished: Boolean(w.isPublished),
+      });
+    }
+    setIsWeightsModalOpen(true);
+  };
 
   const questionBank = Array.isArray(questionBankData) ? questionBankData : [];
 
@@ -357,17 +271,22 @@ export default function TeacherAssessmentsPage() {
       };
 
       const res = await api.post('/ai/generate-questions', payload);
-      return res.data?.data || res.data;
+      return res?.data ?? res;
     },
     onSuccess: (data) => {
       if (data && Array.isArray(data.questions)) {
-        setDraftQuestions(data.questions);
+        setDraftQuestions(
+          data.questions.map((q, idx) => ({
+            ...q,
+            _uid: q.id || `${Date.now()}-${idx}`,
+          }))
+        );
         setAssessmentTitle(`${aiForm.topic} ${aiForm.assessmentType === 'quiz' ? 'Quiz' : 'Assignment'}`);
         toast.success(`Successfully generated ${data.questions.length} Bloom's aligned questions!`);
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'AI generation failed');
+      toast.error(getErrorMessage(err, 'AI generation failed'));
     },
   });
 
@@ -383,9 +302,12 @@ export default function TeacherAssessmentsPage() {
   const handleUpdateDraftOption = (qIndex, oIndex, value) => {
     setDraftQuestions((prev) => {
       const updated = [...prev];
-      const newOpts = [...(updated[qIndex].options || [])];
+      const current = updated[qIndex];
+      const oldOptionValue = (current.options || [])[oIndex];
+      const newOpts = [...(current.options || [])];
       newOpts[oIndex] = value;
-      updated[qIndex] = { ...updated[qIndex], options: newOpts };
+      const updatedCorrect = current.correctAnswer === oldOptionValue ? value : current.correctAnswer;
+      updated[qIndex] = { ...current, options: newOpts, correctAnswer: updatedCorrect };
       return updated;
     });
   };
@@ -412,9 +334,9 @@ export default function TeacherAssessmentsPage() {
         approvalStatus: 'approved',
       });
       toast.success('Question saved to permanent Question Bank!');
-      queryClient.invalidateQueries({ queryKey: ['question-bank'] });
-    } catch {
-      toast.error('Failed to save question to bank');
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.QUESTIONS_BANK] });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to save question to bank'));
     }
   };
 
@@ -514,7 +436,7 @@ export default function TeacherAssessmentsPage() {
       headerRow,
       ...studentRows,
     ];
-    exportToCSV(`Gradebook_${section?.courseCode}_Sec${section?.sectionName}.csv`, rows);
+    exportMatrixToCsv(`Gradebook_${section?.courseCode}_Sec${section?.sectionName}.csv`, rows);
   };
 
   return (
@@ -882,7 +804,7 @@ export default function TeacherAssessmentsPage() {
               <div className="space-y-4">
                 {draftQuestions.map((q, idx) => (
                   <div
-                    key={idx}
+                    key={q._uid || q.id || idx}
                     className="p-4 rounded-xl bg-background border border-border hover:border-primary/40 transition-all space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -946,7 +868,7 @@ export default function TeacherAssessmentsPage() {
                           >
                             <input
                               type="radio"
-                              name={`correct-answer-${idx}`}
+                              name={`correct-answer-${q._uid || idx}`}
                               checked={isCorrect}
                               onChange={() => handleUpdateDraftQuestion(idx, 'correctAnswer', opt)}
                               className="accent-emerald-600 cursor-pointer"
@@ -1376,7 +1298,7 @@ export default function TeacherAssessmentsPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      const record = (antiCheatData?.incidents || []).find((r) => String(r.attemptId) === String(stu.attemptId));
+                                      const record = (antiCheatData?.records || []).find((r) => String(r.attemptId) === String(stu.attemptId));
                                       setAntiCheatModalData(
                                         record || {
                                           attemptId: stu.attemptId,
@@ -1435,7 +1357,7 @@ export default function TeacherAssessmentsPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
-                onClick={() => setIsWeightsModalOpen(true)}
+                onClick={handleOpenWeightsModal}
                 className="btn-secondary"
               >
                 <Sliders className="w-4 h-4 text-primary" />
@@ -1728,7 +1650,10 @@ export default function TeacherAssessmentsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setDraftQuestions((prev) => [...prev, q]);
+                        setDraftQuestions((prev) => [
+                          ...prev,
+                          { ...q, _uid: q.id || `${Date.now()}-${prev.length}` },
+                        ]);
                         toast.success('Question added to active quiz draft!');
                         setActiveTab('generator');
                       }}
@@ -2173,8 +2098,8 @@ export default function TeacherAssessmentsPage() {
                     type="number"
                     min="0"
                     max="100"
-                    value={gradeWeights.quizzes}
-                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, quizzes: Number(e.target.value) }))}
+                    value={gradeWeights.quizzesWeight}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, quizzesWeight: Number(e.target.value) }))}
                     className="input-pro w-16 px-2.5 text-center font-bold font-mono"
                   />
                   <span className="font-bold text-muted-foreground">%</span>
@@ -2188,8 +2113,8 @@ export default function TeacherAssessmentsPage() {
                     type="number"
                     min="0"
                     max="100"
-                    value={gradeWeights.assignments}
-                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, assignments: Number(e.target.value) }))}
+                    value={gradeWeights.assignmentsWeight}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, assignmentsWeight: Number(e.target.value) }))}
                     className="input-pro w-16 px-2.5 text-center font-bold font-mono"
                   />
                   <span className="font-bold text-muted-foreground">%</span>
@@ -2203,8 +2128,8 @@ export default function TeacherAssessmentsPage() {
                     type="number"
                     min="0"
                     max="100"
-                    value={gradeWeights.midterm}
-                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, midterm: Number(e.target.value) }))}
+                    value={gradeWeights.midtermWeight}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, midtermWeight: Number(e.target.value) }))}
                     className="input-pro w-16 px-2.5 text-center font-bold font-mono"
                   />
                   <span className="font-bold text-muted-foreground">%</span>
@@ -2218,8 +2143,8 @@ export default function TeacherAssessmentsPage() {
                     type="number"
                     min="0"
                     max="100"
-                    value={gradeWeights.finalExam}
-                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, finalExam: Number(e.target.value) }))}
+                    value={gradeWeights.finalWeight}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, finalWeight: Number(e.target.value) }))}
                     className="input-pro w-16 px-2.5 text-center font-bold font-mono"
                   />
                   <span className="font-bold text-muted-foreground">%</span>
@@ -2227,14 +2152,14 @@ export default function TeacherAssessmentsPage() {
               </div>
 
               <div className="flex items-center justify-between">
-                <label className="font-semibold text-foreground">Class Participation & Attendance</label>
+                <label className="font-semibold text-foreground">Passing Threshold</label>
                 <div className="flex items-center gap-1">
                   <input
                     type="number"
-                    min="0"
-                    max="100"
-                    value={gradeWeights.classParticipation}
-                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, classParticipation: Number(e.target.value) }))}
+                    min="30"
+                    max="80"
+                    value={gradeWeights.passingMarksPercent}
+                    onChange={(e) => setGradeWeights((prev) => ({ ...prev, passingMarksPercent: Number(e.target.value) }))}
                     className="input-pro w-16 px-2.5 text-center font-bold font-mono"
                   />
                   <span className="font-bold text-muted-foreground">%</span>
@@ -2244,11 +2169,11 @@ export default function TeacherAssessmentsPage() {
               <div className="modal-well p-3 flex items-center justify-between font-bold">
                 <span className="text-foreground">Total Aggregate Weightage:</span>
                 <span className={`font-mono text-sm ${
-                  gradeWeights.quizzes + gradeWeights.assignments + gradeWeights.midterm + gradeWeights.finalExam + gradeWeights.classParticipation === 100
+                  gradeWeights.quizzesWeight + gradeWeights.assignmentsWeight + gradeWeights.midtermWeight + gradeWeights.finalWeight === 100
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}>
-                  {gradeWeights.quizzes + gradeWeights.assignments + gradeWeights.midterm + gradeWeights.finalExam + gradeWeights.classParticipation}%
+                  {gradeWeights.quizzesWeight + gradeWeights.assignmentsWeight + gradeWeights.midtermWeight + gradeWeights.finalWeight}%
                 </span>
               </div>
             </div>
@@ -2263,18 +2188,22 @@ export default function TeacherAssessmentsPage() {
               </button>
               <button
                 type="button"
+                disabled={saveWeightsMutation.isPending}
                 onClick={() => {
-                  const total = gradeWeights.quizzes + gradeWeights.assignments + gradeWeights.midterm + gradeWeights.finalExam + gradeWeights.classParticipation;
+                  const total =
+                    gradeWeights.quizzesWeight +
+                    gradeWeights.assignmentsWeight +
+                    gradeWeights.midtermWeight +
+                    gradeWeights.finalWeight;
                   if (total !== 100) {
                     toast.error(`Weights must sum to 100%. Current sum: ${total}%`);
                     return;
                   }
-                  toast.success('Gradebook weighting schema updated successfully!');
-                  setIsWeightsModalOpen(false);
+                  saveWeightsMutation.mutate(gradeWeights);
                 }}
                 className="btn-primary"
               >
-                Save Policy
+                {saveWeightsMutation.isPending ? 'Saving...' : 'Save Policy'}
               </button>
             </div>
           </div>

@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import api from '../lib/api';
+import api, { registerAuthHandlers } from '../lib/api';
+import queryClient from '../app/query-client';
+
+function clearStoredSession() {
+  localStorage.removeItem('unismart_access_token');
+  localStorage.removeItem('unismart_refresh_token');
+  localStorage.removeItem('unismart_user');
+}
 
 export const useAuthStore = create((set, get) => ({
   user: null,
@@ -16,8 +23,12 @@ export const useAuthStore = create((set, get) => ({
       const storedUser = localStorage.getItem('unismart_user');
 
       if (storedToken && storedUser) {
+        const parsedUser = JSON.parse(storedUser);
+        if (!parsedUser || typeof parsedUser !== 'object') {
+          throw new Error('Invalid user payload');
+        }
         set({
-          user: JSON.parse(storedUser),
+          user: parsedUser,
           accessToken: storedToken,
           refreshToken: storedRefreshToken,
           isAuthenticated: true,
@@ -27,11 +38,49 @@ export const useAuthStore = create((set, get) => ({
         set({ isLoading: false });
       }
     } catch {
-      localStorage.removeItem('unismart_access_token');
-      localStorage.removeItem('unismart_refresh_token');
-      localStorage.removeItem('unismart_user');
-      set({ user: null, isAuthenticated: false, isLoading: false });
+      clearStoredSession();
+      set({
+        user: null,
+        accessToken: null,
+        refreshToken: null,
+        isAuthenticated: false,
+        isLoading: false,
+      });
     }
+  },
+
+  // Update authenticated user snapshot safely (e.g. after profile edits)
+  setUser: (nextUser) => {
+    if (!nextUser || typeof nextUser !== 'object') return;
+    localStorage.setItem('unismart_user', JSON.stringify(nextUser));
+    set({ user: nextUser });
+  },
+
+  // Synchronize refreshed tokens from Axios interceptor
+  updateTokens: ({ accessToken, refreshToken }) => {
+    if (accessToken) {
+      localStorage.setItem('unismart_access_token', accessToken);
+    }
+    if (refreshToken) {
+      localStorage.setItem('unismart_refresh_token', refreshToken);
+    }
+    set((state) => ({
+      accessToken: accessToken || state.accessToken,
+      refreshToken: refreshToken || state.refreshToken,
+    }));
+  },
+
+  // Clear local auth session immediately
+  clearAuth: () => {
+    clearStoredSession();
+    queryClient.clear();
+    set({
+      user: null,
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isLoading: false,
+    });
   },
 
   // Authenticate user with credentials
@@ -54,6 +103,7 @@ export const useAuthStore = create((set, get) => ({
 
       const { user, accessToken, refreshToken } = data;
 
+      queryClient.clear();
       localStorage.setItem('unismart_access_token', accessToken);
       if (refreshToken) {
         localStorage.setItem('unismart_refresh_token', refreshToken);
@@ -82,6 +132,7 @@ export const useAuthStore = create((set, get) => ({
       const response = await api.post('/auth/verify-2fa', { challengeToken, otpCode });
       const { user, accessToken, refreshToken } = response.data;
 
+      queryClient.clear();
       localStorage.setItem('unismart_access_token', accessToken);
       if (refreshToken) {
         localStorage.setItem('unismart_refresh_token', refreshToken);
@@ -106,15 +157,13 @@ export const useAuthStore = create((set, get) => ({
   // Terminate session
   logout: async () => {
     try {
-      const refreshToken = get().refreshToken;
+      const refreshToken = get().refreshToken || localStorage.getItem('unismart_refresh_token');
       if (refreshToken) {
         await api.post('/auth/logout', { refreshToken }).catch(() => {});
       }
     } finally {
-      localStorage.removeItem('unismart_access_token');
-      localStorage.removeItem('unismart_refresh_token');
-      localStorage.removeItem('unismart_user');
-
+      clearStoredSession();
+      queryClient.clear();
       set({
         user: null,
         accessToken: null,
@@ -137,3 +186,18 @@ export const useAuthStore = create((set, get) => ({
     return permissions.includes(perm);
   },
 }));
+
+registerAuthHandlers({
+  onRefresh: ({ accessToken, refreshToken }) => {
+    useAuthStore.getState().updateTokens({ accessToken, refreshToken });
+  },
+  onClear: () => {
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isLoading: false,
+    });
+  },
+});

@@ -1,7 +1,7 @@
 const { query } = require('../../database/pool');
 
 class AnnouncementsRepository {
-  static async listAll({ limit, offset, targetAudience, priority, search, activeOnly = true } = {}) {
+  static async listAll({ limit, offset, targetAudience, authorId, priority, search, activeOnly = true } = {}) {
     let sql = `
       SELECT 
         a.id,
@@ -27,7 +27,10 @@ class AnnouncementsRepository {
     if (activeOnly) {
       sql += ` AND a.is_published = true AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)`;
     }
-    if (targetAudience) {
+    if (targetAudience && authorId) {
+      sql += ` AND (a.target_audience = 'all' OR a.target_audience = $${paramIndex++} OR a.author_id = $${paramIndex++})`;
+      params.push(targetAudience, authorId);
+    } else if (targetAudience) {
       sql += ` AND (a.target_audience = 'all' OR a.target_audience = $${paramIndex++})`;
       params.push(targetAudience);
     }
@@ -56,7 +59,7 @@ class AnnouncementsRepository {
     return result.rows;
   }
 
-  static async countAll({ targetAudience, priority, search, activeOnly = true } = {}) {
+  static async countAll({ targetAudience, authorId, priority, search, activeOnly = true } = {}) {
     let sql = `
       SELECT COUNT(a.id)::int AS total
       FROM announcements a
@@ -68,7 +71,10 @@ class AnnouncementsRepository {
     if (activeOnly) {
       sql += ` AND a.is_published = true AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)`;
     }
-    if (targetAudience) {
+    if (targetAudience && authorId) {
+      sql += ` AND (a.target_audience = 'all' OR a.target_audience = $${paramIndex++} OR a.author_id = $${paramIndex++})`;
+      params.push(targetAudience, authorId);
+    } else if (targetAudience) {
       sql += ` AND (a.target_audience = 'all' OR a.target_audience = $${paramIndex++})`;
       params.push(targetAudience);
     }

@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useState, useEffect } from 'react';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { api, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDateTime } from '../../lib/formatters';
 import {
   ShieldCheck,
+  ShieldAlert,
   Eye,
   User,
   Activity,
@@ -16,7 +19,7 @@ import { DataTableProToolbar, TableEmptyState } from '../../components/common/da
 
 const EXPORT_COLUMNS = [
   { header: 'Event ID', key: 'id' },
-  { header: 'Timestamp', accessor: (l) => new Date(l.createdAt).toLocaleString() },
+  { header: 'Timestamp', accessor: (l) => safeFormatDateTime(l.createdAt, '—') },
   { header: 'Action', key: 'action' },
   { header: 'Entity Name', key: 'entityName' },
   { header: 'Entity ID', key: 'entityId' },
@@ -28,29 +31,44 @@ const EXPORT_COLUMNS = [
 export default function AuditLogsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [actionFilter, setActionFilter] = useState('all');
+  const [page, setPage] = useState(1);
   const [density, setDensity] = useState('comfortable'); // 'comfortable' | 'compact'
   const [selectedLog, setSelectedLog] = useState(null);
 
-  // 1. Fetch Audit Logs
+  // 1. Fetch Audit Logs with real server pagination
   const {
     data: auditData,
     isLoading,
+    isError,
+    error,
     refetch,
   } = useQuery({
-    queryKey: ['audit-logs-all', actionFilter],
+    queryKey: ['audit-logs-all', actionFilter, page],
     queryFn: async () => {
-      try {
-        const params = new URLSearchParams({ limit: '50' });
-        if (actionFilter !== 'all') params.append('action', actionFilter);
-        const res = await api.get(`/audit-logs?${params.toString()}`);
-        return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
-      } catch {
-        return [];
-      }
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '25',
+      });
+      if (actionFilter !== 'all') params.append('action', actionFilter);
+      const res = await api.get(`/audit-logs?${params.toString()}`);
+      return unwrapPaginatedResponse(res, 25);
     },
+    placeholderData: keepPreviousData,
   });
 
-  const logs = auditData || [];
+  useEffect(() => {
+    if (!selectedLog) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedLog(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedLog]);
+
+  const logs = auditData?.items || [];
+  const pagination = auditData?.pagination || { page: 1, limit: 25, total: logs.length, totalPages: 1 };
 
   const filteredLogs = logs.filter((log) => {
     if (!searchQuery) return true;
@@ -118,7 +136,7 @@ export default function AuditLogsPage() {
               <Activity className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl font-black mt-2 tracking-tight text-foreground">{logs.length}</p>
+          <p className="text-2xl font-black mt-2 tracking-tight text-foreground">{pagination.total}</p>
           <p className="text-[11px] text-muted-foreground mt-1">Stored in PostgreSQL 3NF</p>
         </div>
 
@@ -165,7 +183,7 @@ export default function AuditLogsPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         placeholder="Search action, actor email, entity name, or IP address..."
-        totalRecords={logs.length}
+        totalRecords={pagination.total}
         filteredRecordsCount={filteredLogs.length}
         density={density}
         onDensityChange={setDensity}
@@ -177,13 +195,13 @@ export default function AuditLogsPage() {
         <div className="flex flex-wrap items-center gap-1.5 mr-2">
           {['all', 'CREATE', 'UPDATE', 'DELETE', 'ATTENDANCE', 'TIMETABLE'].map((filter) => (
             <button
+              type="button"
               key={filter}
-              onClick={() => setActionFilter(filter)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                actionFilter === filter
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-              }`}
+              onClick={() => {
+                setActionFilter(filter);
+                setPage(1);
+              }}
+              className={`btn-tab capitalize ${actionFilter === filter ? 'btn-tab-active' : ''}`}
             >
               {filter}
             </button>
@@ -194,6 +212,17 @@ export default function AuditLogsPage() {
       {/* Audit Logs Table */}
       {isLoading ? (
         <TableSkeleton rows={8} cols={6} />
+      ) : isError ? (
+        <div className="glass-card p-10 rounded-2xl border border-destructive/30 text-center space-y-3">
+          <ShieldAlert className="w-8 h-8 text-destructive mx-auto" />
+          <p className="text-sm font-bold text-foreground">Unable to Load Audit Logs</p>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {getErrorMessage(error, 'Failed to fetch system security audit logs.')}
+          </p>
+          <button type="button" onClick={() => refetch()} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
       ) : filteredLogs.length === 0 ? (
         <TableEmptyState
           title="No audit events found"
@@ -221,13 +250,7 @@ export default function AuditLogsPage() {
                 {filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-muted/30 transition-colors">
                     <td className={`${density === 'compact' ? 'py-2 px-3' : 'p-3.5'} text-muted-foreground font-mono`}>
-                      {new Date(log.createdAt).toLocaleString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                      })}
+                      {safeFormatDateTime(log.createdAt, '—')}
                     </td>
                     <td className={density === 'compact' ? 'py-2 px-3' : 'p-3.5'}>
                       <span
@@ -274,14 +297,46 @@ export default function AuditLogsPage() {
               </tbody>
             </table>
           </div>
+          {pagination.totalPages > 1 && (
+            <div className="p-3.5 border-t border-border bg-muted/20 flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} events)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  className="btn-secondary btn-sm"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                  disabled={page >= pagination.totalPages}
+                  className="btn-secondary btn-sm"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Payload Inspection Modal */}
       {selectedLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="modal-surface rounded-2xl w-full max-w-lg p-6 relative">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => setSelectedLog(null)}
+        >
+          <div
+            className="modal-surface rounded-2xl w-full max-w-lg p-6 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
+              type="button"
               onClick={() => setSelectedLog(null)}
               className="btn-icon-sm absolute top-4 right-4"
             >
@@ -318,7 +373,7 @@ export default function AuditLogsPage() {
                 <div>
                   <span className="text-muted-foreground block text-[10px]">Logged At</span>
                   <span className="font-mono text-foreground">
-                    {new Date(selectedLog.createdAt).toLocaleString()}
+                    {safeFormatDateTime(selectedLog.createdAt, '—')}
                   </span>
                 </div>
               </div>

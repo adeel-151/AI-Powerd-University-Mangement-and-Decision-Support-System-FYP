@@ -60,6 +60,8 @@ import { toast } from 'sonner';
 import FeeChallanModal from '../../components/student/fee-challan-modal';
 import AdmitCardModal from '../../components/student/admit-card-modal';
 import StudentIdCardModal from '../../components/student/student-id-card-modal';
+import { buildSemesterGroups, safeFormatDate } from '../../lib/formatters';
+import { QUERY_KEYS } from '../../lib/query-keys';
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
@@ -84,44 +86,19 @@ export default function StudentDashboard() {
   } = useQuery({
     queryKey: ['student-me-cockpit'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/students/me');
-        return res.data?.data || res.data || res || {};
-      } catch {
-        return {
-          id: 1,
-          rollNumber: 'BSCS-F22-001',
-          registrationNo: 'REG-2022-CS-001',
-          fullName: `${user?.firstName || 'Adeel'} ${user?.lastName || 'Ahmad'}`,
-          programName: 'Bachelor of Science in Computer Science',
-          programCode: 'BSCS',
-          departmentName: 'Department of Computer Science',
-          currentSemester: 5,
-          cgpa: '3.75',
-          bloodGroup: 'B+',
-          status: 'active',
-        };
-      }
+      const res = await api.get('/students/me');
+      return res?.data ?? res ?? null;
     },
   });
 
-  const studentId = studentProfile?.id || 1;
+  const studentId = studentProfile?.id || user?.studentId || null;
 
   // 2. Fetch Academic Summary (Total enrollments, earned credits, CGPA)
   const { data: academicSummary, refetch: refetchSummary } = useQuery({
     queryKey: ['student-academic-summary', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/students/${studentId}/academic-summary`);
-        return res.data?.data || res.data || {};
-      } catch {
-        return {
-          totalEnrollments: 2,
-          completedCourses: 0,
-          earnedCredits: 0,
-          cgpa: studentProfile?.cgpa || '3.75',
-        };
-      }
+      const res = await api.get(`/students/${studentId}/academic-summary`);
+      return res?.data ?? res ?? {};
     },
     enabled: Boolean(studentId),
   });
@@ -134,13 +111,9 @@ export default function StudentDashboard() {
   } = useQuery({
     queryKey: ['student-enrolled-courses', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
-        const list = res.data?.data || res.data;
-        return Array.isArray(list) ? list : [];
-      } catch {
-        return [];
-      }
+      const res = await api.get(`/enrollments?studentId=${studentId}&status=enrolled`);
+      const list = res?.data ?? res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(studentId),
   });
@@ -154,12 +127,8 @@ export default function StudentDashboard() {
   const { data: attendanceData, refetch: refetchAttendance } = useQuery({
     queryKey: ['student-attendance-summary', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/attendance/students/${studentId}/summary`);
-        return res.data?.data || res.data || {};
-      } catch {
-        return { attendance: [] };
-      }
+      const res = await api.get(`/attendance/students/${studentId}/summary`);
+      return res?.data ?? res ?? { attendance: [] };
     },
     enabled: Boolean(studentId),
   });
@@ -174,15 +143,11 @@ export default function StudentDashboard() {
     data: timetableSlotsData = [],
     refetch: refetchTimetable,
   } = useQuery({
-    queryKey: ['student-timetable-slots', studentId],
+    queryKey: [QUERY_KEYS.TIMETABLE_SLOTS, 'student', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/timetable?studentId=${studentId}`);
-        const list = res.data?.data || res.data;
-        return Array.isArray(list) ? list : [];
-      } catch {
-        return [];
-      }
+      const res = await api.get(`/timetable?studentId=${studentId}`);
+      const list = res?.data ?? res;
+      return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(studentId),
   });
@@ -265,27 +230,30 @@ export default function StudentDashboard() {
 
   // --- Derived Metrics ---
 
-  // Overall Attendance Rate
+  // Overall Attendance Rate (includes Present, Late, and Excused per HEC formula)
   const { overallAttendancePct, totalAttendedLectures, totalConductedLectures } = useMemo(() => {
     if (!attendanceRecords || attendanceRecords.length === 0) {
       return { overallAttendancePct: '100.0', totalAttendedLectures: 0, totalConductedLectures: 0 };
     }
 
     let totalLectures = 0;
-    let presentCount = 0;
+    let effectiveAttended = 0;
     attendanceRecords.forEach((rec) => {
-      totalLectures += Number(rec.totalLectures) || 0;
-      presentCount += Number(rec.presentCount) || 0;
+      totalLectures += Number(rec.totalLectures ?? rec.totalSessions ?? 0);
+      effectiveAttended +=
+        (Number(rec.presentCount ?? rec.attendedSessions ?? 0)) +
+        (Number(rec.lateCount) || 0) +
+        (Number(rec.excusedCount) || 0);
     });
 
     if (totalLectures === 0) {
       return { overallAttendancePct: '100.0', totalAttendedLectures: 0, totalConductedLectures: 0 };
     }
 
-    const pct = ((presentCount / totalLectures) * 100).toFixed(1);
+    const pct = ((effectiveAttended / totalLectures) * 100).toFixed(1);
     return {
       overallAttendancePct: pct,
-      totalAttendedLectures: presentCount,
+      totalAttendedLectures: effectiveAttended,
       totalConductedLectures: totalLectures,
     };
   }, [attendanceRecords]);
@@ -299,7 +267,7 @@ export default function StudentDashboard() {
   }, [enrolledCourses]);
 
   // CGPA & Academic Standing
-  const rawCgpa = studentProfile?.cgpa ?? academicSummary?.cgpa ?? '3.75';
+  const rawCgpa = studentProfile?.cgpa ?? academicSummary?.cgpa ?? 0;
   const numericCgpa = parseFloat(rawCgpa) || 0.0;
 
   const academicStanding = useMemo(() => {
@@ -341,44 +309,58 @@ export default function StudentDashboard() {
   // 1. Course Attendance Chart Data (Interactive Bar Chart vs HEC 75% Mandate)
   const courseAttendanceChartData = useMemo(() => {
     if (!enrolledCourses || enrolledCourses.length === 0) {
-      return [
-        { courseCode: 'CS101', courseTitle: 'Programming Fundamentals', attendance: 88, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.emerald },
-        { courseCode: 'CS201', courseTitle: 'Data Structures & Algorithms', attendance: 92, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.emerald },
-        { courseCode: 'SE302', courseTitle: 'Software Architecture & Design', attendance: 71, status: 'Warning (<75%)', color: EXECUTIVE_CHART_COLORS.crimson },
-        { courseCode: 'CS304', courseTitle: 'Database Systems & SQL', attendance: 85, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.teal },
-        { courseCode: 'MATH201', courseTitle: 'Linear Algebra & Calculus', attendance: 79, status: 'Eligible', color: EXECUTIVE_CHART_COLORS.sapphire },
-      ];
+      return [];
     }
     return enrolledCourses.map((c) => {
       const att = attendanceRecords.find(
         (a) => String(a.courseId) === String(c.courseId) || a.courseCode === c.courseCode
       );
-      const pct = att ? parseFloat(att.attendancePercentage) : 88.0;
+      const totalLect = Number(att?.totalLectures ?? att?.totalSessions ?? 0);
+      const pct = att && totalLect > 0 ? parseFloat(att.attendancePercentage ?? 100) : 100.0;
       const isEligible = pct >= 75.0;
       return {
         courseCode: c.courseCode || 'CRS',
         courseTitle: c.courseTitle || 'Course',
         attendance: Math.round(pct),
-        status: isEligible ? (pct >= 85 ? 'Eligible (Safe)' : 'Eligible (Borderline)') : 'Short Attendance (<75%)',
-        color: pct >= 85 ? EXECUTIVE_CHART_COLORS.emerald : (pct >= 75 ? EXECUTIVE_CHART_COLORS.sapphire : EXECUTIVE_CHART_COLORS.crimson),
+        status:
+          totalLect === 0
+            ? 'Eligible (No Classes Held Yet)'
+            : isEligible
+            ? pct >= 85
+              ? 'Eligible (Safe)'
+              : 'Eligible (Borderline)'
+            : 'Short Attendance (<75%)',
+        color:
+          pct >= 85
+            ? EXECUTIVE_CHART_COLORS.emerald
+            : pct >= 75
+            ? EXECUTIVE_CHART_COLORS.sapphire
+            : EXECUTIVE_CHART_COLORS.crimson,
       };
     });
   }, [enrolledCourses, attendanceRecords]);
 
-  // 2. GPA & CGPA Progression Trajectory Data (Area Chart)
+  // 2. GPA & CGPA Progression Trajectory Data from actual term enrollments
   const gpaProgressionChartData = useMemo(() => {
-    const currentSem = studentProfile?.currentSemester || 5;
-    const baseCgpa = parseFloat(studentProfile?.cgpa) || 3.75;
-    const trajectory = [
-      { semester: 'Sem 1', sgpa: 3.52, cgpa: 3.52, deansList: 3.50 },
-      { semester: 'Sem 2', sgpa: 3.68, cgpa: 3.60, deansList: 3.50 },
-      { semester: 'Sem 3', sgpa: 3.75, cgpa: 3.65, deansList: 3.50 },
-      { semester: 'Sem 4', sgpa: 3.84, cgpa: 3.70, deansList: 3.50 },
-      { semester: 'Sem 5', sgpa: Number((baseCgpa + 0.05).toFixed(2)), cgpa: baseCgpa, deansList: 3.50 },
-      { semester: 'Sem 6', sgpa: 3.80, cgpa: 3.76, deansList: 3.50 },
-    ];
-    return trajectory.slice(0, Math.max(currentSem, 1));
-  }, [studentProfile]);
+    const groups = buildSemesterGroups(academicSummary?.enrollments || []);
+    const completed = groups.filter((g) => g.sgpa !== 'In Progress' && g.earnedCredits > 0);
+    if (completed.length === 0) return [];
+
+    let cumCredits = 0;
+    let cumPoints = 0;
+    return completed.map((grp, idx) => {
+      cumCredits += grp.earnedCredits;
+      cumPoints += grp.qualityPoints;
+      const sgpaNum = Number(grp.sgpa) || 0;
+      const cgpaNum = cumCredits > 0 ? Number((cumPoints / cumCredits).toFixed(2)) : sgpaNum;
+      return {
+        semester: grp.sessionCode || grp.sessionName || `Term ${idx + 1}`,
+        sgpa: sgpaNum,
+        cgpa: cgpaNum,
+        deansList: 3.5,
+      };
+    });
+  }, [academicSummary]);
 
   // 3. HEC Grading & Assessment Weightage Distribution (Donut Chart)
   const assessmentWeightageData = [
@@ -390,13 +372,9 @@ export default function StudentDashboard() {
 
   // 4. Academic Credit & Workload Breakdown
   const academicWorkload = useMemo(() => {
-    const totalCredits = totalRegisteredCredits || 17;
-    const theoryHours = enrolledCourses.length > 0
-      ? enrolledCourses.reduce((sum, c) => sum + (Number(c.lectureHours) || 3), 0)
-      : 15;
-    const labHours = enrolledCourses.length > 0
-      ? enrolledCourses.reduce((sum, c) => sum + (Number(c.labHours) || 1), 0)
-      : 6;
+    const totalCredits = totalRegisteredCredits;
+    const theoryHours = enrolledCourses.reduce((sum, c) => sum + (Number(c.lectureHours) || 3), 0);
+    const labHours = enrolledCourses.reduce((sum, c) => sum + (Number(c.labHours) || 0), 0);
     const studyHours = totalCredits * 2; // HEC 2-hour independent study ratio
     return { totalCredits, theoryHours, labHours, studyHours };
   }, [enrolledCourses, totalRegisteredCredits]);
@@ -415,15 +393,18 @@ export default function StudentDashboard() {
   };
 
   // Student details for modals
+  const fullStudentName =
+    studentProfile?.fullName ||
+    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
+    'Student';
+
   const studentModalPayload = {
-    rollNumber: studentProfile?.rollNumber || 'BSCS-F22-001',
-    registrationNo: studentProfile?.registrationNo || 'REG-2022-CS-001',
-    fullName:
-      studentProfile?.fullName ||
-      `${user?.firstName || 'Adeel'} ${user?.lastName || 'Ahmad'}`,
-    programName: studentProfile?.programName || 'Bachelor of Science in Computer Science',
-    currentSemester: studentProfile?.currentSemester || 5,
-    bloodGroup: studentProfile?.bloodGroup || 'B+',
+    rollNumber: studentProfile?.rollNumber || 'N/A',
+    registrationNo: studentProfile?.registrationNo || 'N/A',
+    fullName: fullStudentName,
+    programName: studentProfile?.programName || 'N/A',
+    currentSemester: studentProfile?.currentSemester || null,
+    bloodGroup: studentProfile?.bloodGroup || 'N/A',
     attendancePercentage: overallAttendancePct,
     enrolledCourses: enrolledCourses,
   };
@@ -441,8 +422,8 @@ export default function StudentDashboard() {
           {/* Left: Avatar & Identity Details */}
           <div className="flex items-start sm:items-center gap-4 sm:gap-5">
             <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-[#10A6A6] via-teal-700 to-[#16345C] text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-teal-500/25 shrink-0 border border-white/10">
-              {studentProfile?.firstName?.[0] || user?.firstName?.[0] || 'A'}
-              {studentProfile?.lastName?.[0] || user?.lastName?.[0] || 'A'}
+              {studentProfile?.firstName?.[0] || user?.firstName?.[0] || 'S'}
+              {studentProfile?.lastName?.[0] || user?.lastName?.[0] || ''}
             </div>
 
             <div className="space-y-1.5 min-w-0">
@@ -450,7 +431,7 @@ export default function StudentDashboard() {
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground truncate">
                   Welcome,{' '}
                   <span className="text-gradient-primary">
-                    {studentProfile?.fullName || `${user?.firstName || 'Adeel'} ${user?.lastName || 'Ahmad'}`}
+                    {fullStudentName}
                   </span>
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1.5">
@@ -462,17 +443,19 @@ export default function StudentDashboard() {
               {/* Informative Metadata Pills */}
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                 <span className="px-2.5 py-1 rounded-xl bg-muted font-mono font-bold text-foreground border border-border/80">
-                  {studentProfile?.rollNumber || 'BSCS-F22-001'}
+                  {studentProfile?.rollNumber || 'N/A'}
                 </span>
                 <span className="px-2.5 py-1 rounded-xl bg-muted/60 text-muted-foreground border border-border/60">
-                  {studentProfile?.programName || 'BS Computer Science'}
+                  {studentProfile?.programName || 'Degree Program'}
                 </span>
                 <span className="px-2.5 py-1 rounded-xl bg-primary/10 text-primary font-bold border border-primary/20">
-                  Semester {studentProfile?.currentSemester || 5} • Fall 2026
+                  {studentProfile?.currentSemester ? `Semester ${studentProfile.currentSemester}` : 'Enrolled'}
                 </span>
-                <span className="px-2.5 py-1 rounded-xl bg-muted/40 font-mono text-muted-foreground border border-border/40 hidden sm:inline-block">
-                  Reg: {studentProfile?.registrationNo || 'REG-2022-CS-001'}
-                </span>
+                {studentProfile?.registrationNo && (
+                  <span className="px-2.5 py-1 rounded-xl bg-muted/40 font-mono text-muted-foreground border border-border/40 hidden sm:inline-block">
+                    Reg: {studentProfile.registrationNo}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -631,13 +614,11 @@ export default function StudentDashboard() {
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>Due Date:</span>
                       <span className="font-medium text-foreground">
-                        {activeInvoice.dueDate
-                          ? new Date(activeInvoice.dueDate).toLocaleDateString('en-GB', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                            })
-                          : '15-Nov-2026'}
+                        {safeFormatDate(activeInvoice.dueDate, 'TBA', 'en-GB', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
                       </span>
                     </div>
                   </div>
@@ -748,7 +729,7 @@ export default function StudentDashboard() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground pt-2 border-t border-border/60">
-              Section: {enrolledCourses[0]?.sectionName || 'BSCS-5A'} • Session: Fall 2026
+              Section: {enrolledCourses[0]?.sectionName || 'N/A'} • Active Term
             </p>
           </div>
 
@@ -831,48 +812,54 @@ export default function StudentDashboard() {
             </div>
 
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={courseAttendanceChartData} margin={{ top: 15, right: 15, left: -15, bottom: 5 }}>
-                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
-                  <XAxis dataKey="courseCode" tick={EXECUTIVE_AXIS_TICK} />
-                  <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={EXECUTIVE_AXIS_TICK} />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload;
-                        return (
-                          <div className="bg-popover border border-border p-3 rounded-xl shadow-xl text-xs space-y-1.5 min-w-[180px]">
-                            <p className="font-extrabold text-foreground">{d.courseCode} - {d.courseTitle}</p>
-                            <p className="flex items-center justify-between text-muted-foreground">
-                              <span>Attendance:</span>
-                              <span className="font-black text-foreground tabular-nums">{d.attendance}%</span>
-                            </p>
-                            <p className="flex items-center justify-between text-muted-foreground">
-                              <span>Exam Status:</span>
-                              <span className={`font-bold ${d.attendance >= 75 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                                {d.status}
-                              </span>
-                            </p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <ReferenceLine
-                    y={75}
-                    stroke={EXECUTIVE_CHART_COLORS.crimson}
-                    strokeDasharray="4 4"
-                    strokeWidth={2}
-                    label={{ value: 'HEC 75% Minimum', position: 'top', fill: EXECUTIVE_CHART_COLORS.crimson, fontSize: 10, fontWeight: 'bold' }}
-                  />
-                  <Bar dataKey="attendance" radius={[6, 6, 0, 0]}>
-                    {courseAttendanceChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              {courseAttendanceChartData.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                  No enrolled courses with attendance data yet.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={courseAttendanceChartData} margin={{ top: 15, right: 15, left: -15, bottom: 5 }}>
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
+                    <XAxis dataKey="courseCode" tick={EXECUTIVE_AXIS_TICK} />
+                    <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={EXECUTIVE_AXIS_TICK} />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const d = payload[0].payload;
+                          return (
+                            <div className="bg-popover border border-border p-3 rounded-xl shadow-xl text-xs space-y-1.5 min-w-[180px]">
+                              <p className="font-extrabold text-foreground">{d.courseCode} - {d.courseTitle}</p>
+                              <p className="flex items-center justify-between text-muted-foreground">
+                                <span>Attendance:</span>
+                                <span className="font-black text-foreground tabular-nums">{d.attendance}%</span>
+                              </p>
+                              <p className="flex items-center justify-between text-muted-foreground">
+                                <span>Exam Status:</span>
+                                <span className={`font-bold ${d.attendance >= 75 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                                  {d.status}
+                                </span>
+                              </p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <ReferenceLine
+                      y={75}
+                      stroke={EXECUTIVE_CHART_COLORS.crimson}
+                      strokeDasharray="4 4"
+                      strokeWidth={2}
+                      label={{ value: 'HEC 75% Minimum', position: 'top', fill: EXECUTIVE_CHART_COLORS.crimson, fontSize: 10, fontWeight: 'bold' }}
+                    />
+                    <Bar dataKey="attendance" radius={[6, 6, 0, 0]}>
+                      {courseAttendanceChartData.map((entry) => (
+                        <Cell key={entry.courseCode} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
             <div className="p-2.5 rounded-xl bg-muted/40 border border-border/60 flex items-center justify-between text-xs text-muted-foreground">
@@ -910,53 +897,59 @@ export default function StudentDashboard() {
             </div>
 
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={gpaProgressionChartData} margin={{ top: 15, right: 15, left: -20, bottom: 5 }}>
-                  <defs>
-                    <linearGradient id="sgpaGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.28} />
-                      <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
-                  <XAxis dataKey="semester" tick={EXECUTIVE_AXIS_TICK} />
-                  <YAxis domain={[2.0, 4.0]} ticks={[2.0, 2.5, 3.0, 3.5, 4.0]} tick={EXECUTIVE_AXIS_TICK} />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload;
-                        return (
-                          <div className="bg-popover border border-border p-3 rounded-xl shadow-xl text-xs space-y-1.5 min-w-[140px]">
-                            <p className="font-extrabold text-foreground">{d.semester}</p>
-                            <p className="flex items-center justify-between text-muted-foreground">
-                              <span>Semester GPA:</span>
-                              <span className="font-black text-primary tabular-nums">{d.sgpa.toFixed(2)}</span>
-                            </p>
-                            <p className="flex items-center justify-between text-muted-foreground">
-                              <span>Cumulative CGPA:</span>
-                              <span className="font-black text-foreground tabular-nums">{d.cgpa.toFixed(2)}</span>
-                            </p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <ReferenceLine
-                    y={3.5}
-                    stroke={EXECUTIVE_CHART_COLORS.gold}
-                    strokeDasharray="3 3"
-                    label={{ value: "Dean's Honor (3.50)", position: 'top', fill: EXECUTIVE_CHART_COLORS.gold, fontSize: 10, fontWeight: 'bold' }}
-                  />
-                  <Area type="monotone" dataKey="sgpa" stroke={EXECUTIVE_CHART_COLORS.teal} strokeWidth={2.5} fillOpacity={1} fill="url(#sgpaGradient)" />
-                </AreaChart>
-              </ResponsiveContainer>
+              {gpaProgressionChartData.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl p-4">
+                  GPA progression will appear after your first completed academic term is graded.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={gpaProgressionChartData} margin={{ top: 15, right: 15, left: -20, bottom: 5 }}>
+                    <defs>
+                      <linearGradient id="sgpaGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={EXECUTIVE_CHART_COLORS.teal} stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid {...EXECUTIVE_GRID_PROPS} vertical={false} />
+                    <XAxis dataKey="semester" tick={EXECUTIVE_AXIS_TICK} />
+                    <YAxis domain={[2.0, 4.0]} ticks={[2.0, 2.5, 3.0, 3.5, 4.0]} tick={EXECUTIVE_AXIS_TICK} />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const d = payload[0].payload;
+                          return (
+                            <div className="bg-popover border border-border p-3 rounded-xl shadow-xl text-xs space-y-1.5 min-w-[140px]">
+                              <p className="font-extrabold text-foreground">{d.semester}</p>
+                              <p className="flex items-center justify-between text-muted-foreground">
+                                <span>Semester GPA:</span>
+                                <span className="font-black text-primary tabular-nums">{d.sgpa.toFixed(2)}</span>
+                              </p>
+                              <p className="flex items-center justify-between text-muted-foreground">
+                                <span>Cumulative CGPA:</span>
+                                <span className="font-black text-foreground tabular-nums">{d.cgpa.toFixed(2)}</span>
+                              </p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <ReferenceLine
+                      y={3.5}
+                      stroke={EXECUTIVE_CHART_COLORS.gold}
+                      strokeDasharray="3 3"
+                      label={{ value: "Dean's Honor (3.50)", position: 'top', fill: EXECUTIVE_CHART_COLORS.gold, fontSize: 10, fontWeight: 'bold' }}
+                    />
+                    <Area type="monotone" dataKey="sgpa" stroke={EXECUTIVE_CHART_COLORS.teal} strokeWidth={2.5} fillOpacity={1} fill="url(#sgpaGradient)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
-            <div className="p-2.5 rounded-xl bg-champagne/10 border border-champagne/25 flex items-center justify-between text-xs text-foreground">
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between text-xs text-foreground">
               <span className="flex items-center gap-1.5 font-semibold">
-                <Award className="w-4 h-4 text-champagne" />
-                <span>On track for Graduation with Institutional Honors.</span>
+                <Award className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span>{numericCgpa >= 3.5 ? 'On track for Graduation with Institutional Honors.' : 'Monitor term SGPA progression.'}</span>
               </span>
               <button
                 onClick={() => navigate('/student/results')}
@@ -1252,7 +1245,7 @@ export default function StudentDashboard() {
                         {c.courseCode} • {c.creditHours} CR
                       </span>
                       <span className="text-xs font-mono font-semibold text-muted-foreground">
-                        {c.sectionName || 'BSCS-5A'}
+                        {c.sectionName || 'N/A'}
                       </span>
                     </div>
 
@@ -1345,7 +1338,7 @@ export default function StudentDashboard() {
                   <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
                     <div className="text-right">
                       <span className="text-[10px] font-bold text-rose-500 block">
-                        Due: {item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'Upcoming'}
+                        Due: {safeFormatDate(item.dueDate, 'Upcoming')}
                       </span>
                       <span className="text-[10px] text-muted-foreground font-mono">
                         Max: {item.maxMarks} Marks

@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useNavigate } from 'react-router-dom';
 import { printElementById } from '../../lib/print-document';
 import { BrandLogo } from '../../components/common/brand-logo';
+import { useTeacherProfileAndSections } from '../../hooks/use-teacher-sections';
+import { formatTime12 } from '../../lib/formatters';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   Calendar,
   Clock,
@@ -41,38 +44,29 @@ export default function TeacherClassesPage() {
   const [selectedSemester, setSelectedSemester] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 1. Fetch Teacher Profile
-  const { data: teacherProfile } = useQuery({
-    queryKey: ['teacher-me'],
-    queryFn: async () => {
-      try {
-        const res = await api.get('/teachers/me');
-        return res.data?.data || res.data || res || {};
-      } catch {
-        return { id: 61, departmentName: 'Computer Science', employeeId: 'EMP-CS-101' };
-      }
-    },
-  });
+  // 1 & 2. Fetch Teacher Profile & Assigned Sections
+  const {
+    teacherProfile,
+    teacherId,
+    sections,
+    isLoadingSections,
+  } = useTeacherProfileAndSections('teacher');
 
-  const teacherId = teacherProfile?.id || 61;
-
-  // 2. Fetch Teacher's Assigned Sections
-  const { data: sectionsData, isLoading: isLoadingSections } = useQuery({
-    queryKey: ['teacher-sections', teacherId],
-    queryFn: async () => {
-      const res = await api.get(`/teachers/${teacherId}/sections`);
-      const list = res.data?.data || res.data || res;
-      return Array.isArray(list) ? list : [];
-    },
-    enabled: Boolean(teacherId),
-  });
+  useEffect(() => {
+    if (!rosterSection) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setRosterSection(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [rosterSection]);
 
   // 3. Fetch Teacher's Timetable Slots
   const { data: timetableSlotsData, isLoading: isLoadingTimetable } = useQuery({
-    queryKey: ['teacher-timetable', teacherId],
+    queryKey: [QUERY_KEYS.TIMETABLE_SLOTS, 'teacher', teacherId],
     queryFn: async () => {
       const res = await api.get(`/timetable?teacherId=${teacherId}`);
-      const list = res.data?.data || res.data || res;
+      const list = res?.data ?? res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(teacherId),
@@ -84,14 +78,13 @@ export default function TeacherClassesPage() {
     queryFn: async () => {
       const secId = rosterSection?.id || rosterSection?.sectionId;
       if (!secId) return [];
-      const res = await api.get(`/enrollments?sectionId=${secId}&status=enrolled`);
-      const list = res.data?.data || res.data || res;
+      const res = await api.get(`/enrollments?sectionId=${secId}&status=enrolled&limit=100`);
+      const list = res?.data ?? res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(rosterSection?.id || rosterSection?.sectionId),
   });
 
-  const sections = Array.isArray(sectionsData) ? sectionsData : [];
   const slots = Array.isArray(timetableSlotsData) ? timetableSlotsData : [];
   const rosterStudents = Array.isArray(rosterStudentsData) ? rosterStudentsData : [];
 
@@ -116,15 +109,7 @@ export default function TeacherClassesPage() {
 
   const hasActiveFilters = selectedDepartment !== 'all' || selectedBatch !== 'all' || selectedSemester !== 'all' || searchQuery.trim() !== '';
 
-  const formatTime = (timeStr) => {
-    if (!timeStr) return '';
-    const parts = timeStr.split(':');
-    const hours = parseInt(parts[0], 10);
-    const minutes = parts[1] || '00';
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    const hour12 = hours % 12 || 12;
-    return `${hour12}:${minutes} ${ampm}`;
-  };
+  const formatTime = (timeStr) => formatTime12(timeStr, '');
 
   const filteredSlots = slots.filter((s) => {
     if (activeDay !== 'all' && s.dayOfWeek?.toLowerCase() !== activeDay.toLowerCase()) return false;
@@ -278,7 +263,7 @@ export default function TeacherClassesPage() {
             {filteredSections.map((sec) => {
               const enrolled = sec.enrolledStudentsCount ?? sec.enrolledCount ?? sec.currentEnrollment ?? 0;
               const cap = sec.maxCapacity ?? sec.capacity ?? 40;
-              const percent = Math.min(100, Math.round((enrolled / cap) * 100));
+              const percent = cap > 0 ? Math.min(100, Math.round((enrolled / cap) * 100)) : 0;
 
               return (
                 <div
@@ -386,14 +371,14 @@ export default function TeacherClassesPage() {
 
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => navigate('/teacher/attendance')}
+                        onClick={() => navigate(`/teacher/attendance?sectionId=${sec.id || sec.sectionId}`)}
                         className="btn-soft-primary flex-1"
                       >
                         <ClipboardCheck className="w-3.5 h-3.5" />
                         <span>Attendance</span>
                       </button>
                       <button
-                        onClick={() => navigate('/teacher/assessments')}
+                        onClick={() => navigate(`/teacher/assessments?sectionId=${sec.id || sec.sectionId}`)}
                         className="btn-soft-primary flex-1"
                       >
                         <Award className="w-3.5 h-3.5" />
@@ -645,8 +630,9 @@ export default function TeacherClassesPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    const secId = rosterSection.id || rosterSection.sectionId;
                     setRosterSection(null);
-                    navigate('/teacher/attendance');
+                    navigate(`/teacher/attendance?sectionId=${secId}`);
                   }}
                   className="btn-primary"
                 >

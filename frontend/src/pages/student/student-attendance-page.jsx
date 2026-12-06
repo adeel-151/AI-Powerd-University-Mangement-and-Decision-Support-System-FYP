@@ -5,6 +5,8 @@ import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
 import { CardGridSkeleton, ListSkeleton } from '../../components/common/skeleton-loaders';
+import { formatTime12 } from '../../lib/formatters';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -26,31 +28,25 @@ export default function StudentAttendancePage() {
   const { data: studentProfile } = useQuery({
     queryKey: ['student-me'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/students/me');
-        return res?.data ?? res ?? {};
-      } catch {
-        return {
-          id: user?.studentId || user?.id || 1,
-          rollNumber: user?.rollNumber || 'BSCS-F22-001',
-          fullName: user?.name || 'Student Profile',
-        };
-      }
+      const res = await api.get('/students/me');
+      return res?.data ?? res ?? null;
     },
   });
 
-  const studentId = studentProfile?.id || user?.studentId || user?.id || 1;
+  const studentId = studentProfile?.id || user?.studentId || null;
 
   // 2. Fetch Real Database Attendance Summary
-  const { data: attendanceData, isLoading: isLoadingAttendance } = useQuery({
+  const {
+    data: attendanceData,
+    isLoading: isLoadingAttendance,
+    isError: isAttendanceError,
+    error: attendanceError,
+    refetch: refetchAttendance,
+  } = useQuery({
     queryKey: ['student-attendance-summary', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/attendance/students/${studentId}/summary`);
-        return res?.data ?? res ?? {};
-      } catch {
-        return { attendance: [] };
-      }
+      const res = await api.get(`/attendance/students/${studentId}/summary`);
+      return res?.data ?? res ?? {};
     },
     enabled: Boolean(studentId),
   });
@@ -59,20 +55,16 @@ export default function StudentAttendancePage() {
   const { data: weeklyScheduleData = [], isLoading: isLoadingSchedule } = useQuery({
     queryKey: ['student-weekly-schedule', studentId],
     queryFn: async () => {
-      try {
-        const res = await api.get(`/timetable?studentId=${studentId}`);
-        const raw = res?.data ?? res;
-        const list = Array.isArray(raw)
-          ? raw
-          : Array.isArray(raw?.data)
-          ? raw.data
-          : Array.isArray(raw?.slots)
-          ? raw.slots
-          : [];
-        return list;
-      } catch {
-        return [];
-      }
+      const res = await api.get(`/timetable?studentId=${studentId}`);
+      const raw = res?.data ?? res;
+      const list = Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.data)
+        ? raw.data
+        : Array.isArray(raw?.slots)
+        ? raw.slots
+        : [];
+      return list;
     },
     enabled: Boolean(studentId),
   });
@@ -123,7 +115,7 @@ export default function StudentAttendancePage() {
   const aggregatePercentage =
     totalClassesConducted > 0
       ? (totalClassesAttended / totalClassesConducted) * 100
-      : 88.5; // Healthy default for initial semester state
+      : 100.0;
 
   const isOverallEligible = aggregatePercentage >= 75.0;
 
@@ -205,8 +197,8 @@ export default function StudentAttendancePage() {
       <div
         className={`p-4 rounded-2xl border flex items-start gap-3 ${
           isOverallEligible
-            ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-            : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
+            ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+            : 'bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-400'
         }`}
       >
         {isOverallEligible ? (
@@ -262,12 +254,22 @@ export default function StudentAttendancePage() {
         </div>
       </div>
 
+      {isAttendanceError && (
+        <div className="glass-card rounded-2xl p-6 text-center space-y-2 border border-rose-500/30">
+          <p className="text-sm font-bold text-foreground">Unable to load attendance records</p>
+          <p className="text-xs text-muted-foreground">{getErrorMessage(attendanceError, 'Please try again.')}</p>
+          <button onClick={() => refetchAttendance()} className="btn-secondary btn-sm mx-auto">
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Tabs Switcher & Filter Pills */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-2">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setActiveTab('courses')}
-            className={activeTab === 'courses' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'courses' ? 'btn-tab-active' : ''}`}
           >
             <ClipboardCheck className="w-4 h-4" />
             <span>Course Attendance Breakdown ({attendanceList.length})</span>
@@ -275,7 +277,7 @@ export default function StudentAttendancePage() {
 
           <button
             onClick={() => setActiveTab('schedule')}
-            className={activeTab === 'schedule' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'schedule' ? 'btn-tab-active' : ''}`}
           >
             <Calendar className="w-4 h-4" />
             <span>Lecture Timetable Schedule</span>
@@ -292,7 +294,7 @@ export default function StudentAttendancePage() {
               <button
                 key={pill.id}
                 onClick={() => setFilterMode(pill.id)}
-                className={filterMode === pill.id ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${filterMode === pill.id ? 'btn-tab-active' : ''}`}
               >
                 {pill.label}
               </button>
@@ -420,8 +422,8 @@ export default function StudentAttendancePage() {
                   className="p-3.5 rounded-xl border border-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:border-primary/40 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-500 shrink-0 capitalize">
-                      {slot.dayOfWeek} • {slot.startTime?.slice(0, 5)} - {slot.endTime?.slice(0, 5)}
+                    <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0 capitalize">
+                      {slot.dayOfWeek} • {formatTime12(slot.startTime)} - {formatTime12(slot.endTime)}
                     </span>
                     <div>
                       <h4 className="font-bold text-xs text-foreground">

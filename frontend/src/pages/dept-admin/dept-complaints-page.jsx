@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDate, safeFormatDateTime } from '../../lib/formatters';
 import { toast } from 'sonner';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
 import {
@@ -50,8 +52,8 @@ const PRIORITY_OPTIONS = [
 export default function DeptComplaintsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const departmentId = user?.departmentId || 1;
-  const deptName = user?.departmentName || 'Computer Science';
+  const departmentId = user?.departmentId ?? null;
+  const deptName = user?.departmentName || 'Department';
 
   // Filters & Pagination State
   const [page, setPage] = useState(1);
@@ -87,6 +89,8 @@ export default function DeptComplaintsPage() {
   const {
     data: listData,
     isLoading: isLoadingList,
+    isError: isListError,
+    error: listError,
     refetch: refetchList,
     isFetching: isFetchingList,
   } = useQuery({
@@ -110,11 +114,20 @@ export default function DeptComplaintsPage() {
       if (activeSearch) params.append('search', activeSearch);
 
       const res = await api.get(`/complaints?${params.toString()}`);
-      const raw = res?.data ?? res;
-      return {
-        items: Array.isArray(raw?.data) ? raw.data : Array.isArray(raw?.complaints) ? raw.complaints : [],
-        pagination: raw?.pagination || { page: 1, limit: 15, total: 0, totalPages: 1 },
+      const items = Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res?.data?.data)
+        ? res.data.data
+        : Array.isArray(res?.data?.complaints)
+        ? res.data.complaints
+        : [];
+      const pagination = res?.pagination || res?.data?.pagination || {
+        page: 1,
+        limit: 15,
+        total: items.length,
+        totalPages: 1,
       };
+      return { items, pagination };
     },
     staleTime: 20000,
   });
@@ -123,6 +136,8 @@ export default function DeptComplaintsPage() {
   const {
     data: activeTicketDetail,
     isLoading: isLoadingDetail,
+    isError: isDetailError,
+    error: detailError,
   } = useQuery({
     queryKey: ['dept-complaint-detail', activeTicketId],
     queryFn: async () => {
@@ -132,6 +147,17 @@ export default function DeptComplaintsPage() {
     },
     enabled: Boolean(activeTicketId),
   });
+
+  useEffect(() => {
+    if (!activeTicketId) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setActiveTicketId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTicketId]);
 
   // 4. Update Status & Resolution Mutation
   const updateStatusMutation = useMutation({
@@ -152,8 +178,7 @@ export default function DeptComplaintsPage() {
       setResolutionNotes('');
     },
     onError: (err) => {
-      const msg = err.response?.data?.message || err.message || 'Failed to update grievance ticket';
-      toast.error(msg);
+      toast.error(getErrorMessage(err, 'Failed to update grievance ticket'));
     },
   });
 
@@ -345,7 +370,7 @@ export default function DeptComplaintsPage() {
                   setStatusFilter(st.id);
                   setPage(1);
                 }}
-                className={`capitalize ${statusFilter === st.id ? 'btn-tab-active' : 'btn-tab'}`}
+                className={`btn-tab capitalize ${statusFilter === st.id ? 'btn-tab-active' : ''}`}
               >
                 {st.label}
               </button>
@@ -410,6 +435,17 @@ export default function DeptComplaintsPage() {
       {/* Complaints Table */}
       {isLoadingList ? (
         <TableSkeleton rows={8} cols={7} />
+      ) : isListError ? (
+        <div className="p-12 rounded-2xl bg-card border border-destructive/30 text-center space-y-3">
+          <ShieldAlert className="w-10 h-10 text-destructive mx-auto" />
+          <h3 className="text-base font-bold text-foreground">Unable to Load Grievances</h3>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {getErrorMessage(listError, 'Failed to fetch department complaints.')}
+          </p>
+          <button type="button" onClick={() => refetchList()} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
       ) : complaints.length === 0 ? (
         <div className="p-12 rounded-2xl bg-card border border-border text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto mb-3" />
@@ -541,13 +577,7 @@ export default function DeptComplaintsPage() {
 
                       {/* Submitted */}
                       <td className="p-3.5 text-muted-foreground text-[11px] whitespace-nowrap">
-                        {item.createdAt
-                          ? new Date(item.createdAt).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric',
-                            })
-                          : '—'}
+                        {safeFormatDate(item.createdAt, '—')}
                       </td>
 
                       {/* Action */}
@@ -595,19 +625,27 @@ export default function DeptComplaintsPage() {
 
       {/* Review & Resolve Modal */}
       {activeTicketId && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="modal-surface w-full max-w-2xl rounded-2xl overflow-hidden my-8">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setActiveTicketId(null)}
+        >
+          <div
+            className="modal-surface w-full max-w-2xl rounded-2xl overflow-hidden my-8"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Modal Header */}
             <div className="modal-header p-5 flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  Grievance Investigation & Resolution
+                  Grievance Investigation &amp; Resolution
                 </span>
                 <h3 className="text-lg font-bold text-foreground">Ticket #{activeTicketId}</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setActiveTicketId(null)}
                 className="btn-icon-sm"
+                aria-label="Close complaint modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -617,6 +655,14 @@ export default function DeptComplaintsPage() {
               <div className="p-12 flex flex-col items-center justify-center gap-3">
                 <Loader2 className="w-8 h-8 text-primary animate-spin" />
                 <p className="text-xs text-muted-foreground">Loading ticket lifecycle data...</p>
+              </div>
+            ) : isDetailError ? (
+              <div className="p-10 text-center space-y-2">
+                <ShieldAlert className="w-8 h-8 text-destructive mx-auto" />
+                <p className="text-sm font-bold text-foreground">Unable to load ticket details</p>
+                <p className="text-xs text-muted-foreground">
+                  {getErrorMessage(detailError, 'Failed to fetch ticket detail record.')}
+                </p>
               </div>
             ) : activeTicketDetail ? (
               <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-card text-foreground">
@@ -740,7 +786,7 @@ export default function DeptComplaintsPage() {
                                   <span className="text-blue-600 dark:text-blue-400 font-bold">{hist.newStatus}</span>
                                 </span>
                                 <span className="text-[10px] text-muted-foreground">
-                                  {new Date(hist.createdAt).toLocaleString()}
+                                  {safeFormatDateTime(hist.createdAt, '—')}
                                 </span>
                               </div>
                               <p className="text-[11px] text-muted-foreground mt-0.5">

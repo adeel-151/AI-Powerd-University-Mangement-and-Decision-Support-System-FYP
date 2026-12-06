@@ -4,6 +4,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { openAiCopilot } from '../../lib/copilot';
+import { BLOOM_LEVELS } from '../../lib/teacher-constants';
+import { useTeacherProfileAndSections } from '../../hooks/use-teacher-sections';
+import { getErrorMessage } from '../../lib/error-utils';
+import { QUERY_KEYS } from '../../lib/query-keys';
 import {
   EXECUTIVE_CHART_COLORS,
   EXECUTIVE_GRID_PROPS,
@@ -54,15 +58,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-const BLOOM_LEVELS = [
-  { id: 'Remember', label: '1. Remember', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
-  { id: 'Understand', label: '2. Understand', color: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
-  { id: 'Apply', label: '3. Apply', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
-  { id: 'Analyze', label: '4. Analyze', color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
-  { id: 'Evaluate', label: '5. Evaluate', color: 'text-purple-400 bg-purple-500/10 border-purple-500/20' },
-  { id: 'Create', label: '6. Create', color: 'text-rose-400 bg-rose-500/10 border-rose-500/20' },
-];
-
 export default function TeacherDashboard() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -86,44 +81,14 @@ export default function TeacherDashboard() {
   });
   const [generatedBatch, setGeneratedBatch] = useState(null);
 
-  // 1. Fetch Teacher Profile
+  // 1 & 2. Fetch Teacher Profile & Assigned Sections
   const {
-    data: teacherProfile,
-    refetch: refetchTeacher,
-  } = useQuery({
-    queryKey: ['teacher-me-cockpit'],
-    queryFn: async () => {
-      try {
-        const res = await api.get('/teachers/me');
-        return res.data?.data || res.data || res || {};
-      } catch {
-        return {
-          id: 61,
-          designation: 'Professor & Chair',
-          departmentName: 'Department of Computer Science',
-          employeeId: 'EMP-CS-101',
-        };
-      }
-    },
-  });
-
-  const teacherId = teacherProfile?.id || 61;
-
-  // 2. Fetch Teacher's Assigned Sections
-  const {
-    data: sectionsData = [],
-    refetch: refetchSections,
-  } = useQuery({
-    queryKey: ['teacher-sections-cockpit', teacherId],
-    queryFn: async () => {
-      const res = await api.get(`/teachers/${teacherId}/sections`);
-      const list = res.data?.data || res.data || res;
-      return Array.isArray(list) ? list : [];
-    },
-    enabled: Boolean(teacherId),
-  });
-
-  const sections = useMemo(() => (Array.isArray(sectionsData) ? sectionsData : []), [sectionsData]);
+    teacherProfile,
+    teacherId,
+    sections,
+    refetchTeacher,
+    refetchSections,
+  } = useTeacherProfileAndSections('teacher-cockpit');
 
   // Automatically select the first assigned section if none selected
   useEffect(() => {
@@ -145,10 +110,10 @@ export default function TeacherDashboard() {
     data: timetableSlotsData = [],
     refetch: refetchTimetable,
   } = useQuery({
-    queryKey: ['teacher-timetable-cockpit', teacherId],
+    queryKey: [QUERY_KEYS.TIMETABLE_SLOTS, 'teacher-cockpit', teacherId],
     queryFn: async () => {
       const res = await api.get(`/timetable?teacherId=${teacherId}`);
-      const list = res.data?.data || res.data || res;
+      const list = res?.data ?? res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(teacherId),
@@ -165,8 +130,8 @@ export default function TeacherDashboard() {
     queryKey: ['section-enrollments-cockpit', selectedSectionId],
     queryFn: async () => {
       if (!selectedSectionId) return [];
-      const res = await api.get(`/enrollments?sectionId=${selectedSectionId}&status=enrolled`);
-      const list = res.data?.data || res.data || res;
+      const res = await api.get(`/enrollments?sectionId=${selectedSectionId}&status=enrolled&limit=100`);
+      const list = res?.data ?? res;
       return Array.isArray(list) ? list : [];
     },
     enabled: Boolean(selectedSectionId),
@@ -300,15 +265,17 @@ export default function TeacherDashboard() {
       setTopicCovered('');
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'Failed to commit attendance.');
+      toast.error(getErrorMessage(err, 'Failed to commit attendance.'));
     },
   });
 
   // AI Generate Questions Mutation
   const generateQuestionsMutation = useMutation({
     mutationFn: async (payload) => {
+      const cid = Number(payload.courseId);
+      if (!cid) throw new Error('Please assign or select a course first.');
       const body = {
-        courseId: Number(payload.courseId || 1),
+        courseId: cid,
         topic: payload.topic,
         bloomLevel: payload.bloomLevel,
         difficulty: payload.difficulty,
@@ -317,22 +284,24 @@ export default function TeacherDashboard() {
       return api.post('/ai/generate-questions', body);
     },
     onSuccess: (res) => {
-      const resultData = res.data?.data || res.data || res;
+      const resultData = res?.data ?? res;
       setGeneratedBatch(resultData);
       toast.success(
-        `Generated ${resultData.totalGenerated || resultData.questions?.length || 3} questions according to Bloom's Taxonomy!`
+        `Generated ${resultData?.totalGenerated || resultData?.questions?.length || 0} questions according to Bloom's Taxonomy!`
       );
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to generate questions via AI.');
+      toast.error(getErrorMessage(err, 'Failed to generate questions via AI.'));
     },
   });
 
   // Save Question to Question Bank Mutation
   const saveToBankMutation = useMutation({
     mutationFn: async (q) => {
+      const cid = Number(generatedBatch?.courseId || aiForm.courseId);
+      if (!cid) throw new Error('Target course ID is missing.');
       const body = {
-        courseId: Number(generatedBatch?.courseId || aiForm.courseId || 1),
+        courseId: cid,
         questionText: q.questionText,
         questionType: q.questionType || 'mcq',
         bloomTaxonomyLevel: q.bloomTaxonomyLevel || aiForm.bloomLevel,
@@ -346,10 +315,10 @@ export default function TeacherDashboard() {
     },
     onSuccess: () => {
       toast.success('Question committed to institutional Question Bank!');
-      queryClient.invalidateQueries({ queryKey: ['questions-bank'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.QUESTIONS_BANK] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to add question to bank.');
+      toast.error(getErrorMessage(err, 'Failed to add question to bank.'));
     },
   });
 
@@ -525,10 +494,10 @@ export default function TeacherDashboard() {
           </div>
           <div>
             <div className="text-2xl font-extrabold tracking-tight">
-              {sections.length || 3} Sections
+              {sections.length} Sections
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {sections.map((s) => s.sectionName || s.courseCode).join(', ') || 'BSCS-5A, BSCS-5B, SE-3A'}
+              {sections.map((s) => s.sectionName || s.courseCode).join(', ') || 'No sections assigned'}
             </p>
           </div>
         </div>
@@ -546,12 +515,12 @@ export default function TeacherDashboard() {
           </div>
           <div>
             <div className="text-2xl font-extrabold tracking-tight">
-              {todaysLectures.length || 2} Lectures
+              {todaysLectures.length} Lectures
             </div>
             <p className="text-xs text-purple-500 dark:text-purple-400 font-medium mt-1 capitalize">
               {todaysLectures.length > 0
-                ? `${todaysLectures[0].courseCode} in ${todaysLectures[0].roomNumber}`
-                : `${currentDayName}: CS101 in Lab 2`}
+                ? `${todaysLectures[0].courseCode} in ${todaysLectures[0].roomNumber || 'Room TBA'}`
+                : `${currentDayName}: No lectures scheduled`}
             </p>
           </div>
         </div>
@@ -569,10 +538,10 @@ export default function TeacherDashboard() {
           </div>
           <div>
             <div className="text-2xl font-extrabold tracking-tight">
-              {assignments.length || 3} Active Tasks
+              {assignments.length} Active Tasks
             </div>
             <p className="text-xs text-emerald-500 font-medium mt-1 truncate">
-              {assignments[0]?.title || 'Binary Search Trees Project'}
+              {assignments[0]?.title || 'No active coursework'}
             </p>
           </div>
         </div>
@@ -587,10 +556,10 @@ export default function TeacherDashboard() {
           </div>
           <div>
             <div className="text-2xl font-extrabold tracking-tight">
-              {enrollments.length || 45} Students
+              {enrollments.length} Students
             </div>
             <p className="text-xs text-amber-500 font-medium mt-1">
-              Active in Section {activeSection?.sectionName || 'BSCS-5A'}
+              {activeSection?.sectionName ? `Active in Section ${activeSection.sectionName}` : 'Select a section'}
             </p>
           </div>
         </div>
@@ -1453,7 +1422,7 @@ export default function TeacherDashboard() {
                           key={level.id}
                           type="button"
                           onClick={() => setAiForm((prev) => ({ ...prev, bloomLevel: level.id }))}
-                          className={isSelected ? 'btn-tab-active' : 'btn-tab'}
+                          className={`btn-tab ${isSelected ? 'btn-tab-active' : ''}`}
                         >
                           {level.label}
                         </button>
@@ -1512,8 +1481,15 @@ export default function TeacherDashboard() {
                         {/* Options */}
                         {q.options && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
-                            {Object.entries(q.options).map(([optKey, optVal]) => {
-                              const isCorrect = String(optKey).toUpperCase() === String(q.correctAnswer).toUpperCase();
+                            {(Array.isArray(q.options)
+                              ? q.options.map((v, i) => [String.fromCharCode(65 + i), v])
+                              : Object.entries(q.options)
+                            ).map(([optKey, optVal]) => {
+                              const cleanedVal = String(optVal).replace(/^[A-Da-d][).:]\s*/, '');
+                              const isCorrect =
+                                String(optKey).toUpperCase() === String(q.correctAnswer).toUpperCase() ||
+                                String(optVal).trim().toLowerCase() === String(q.correctAnswer || '').trim().toLowerCase() ||
+                                cleanedVal.trim().toLowerCase() === String(q.correctAnswer || '').trim().toLowerCase();
                               return (
                                 <div
                                   key={optKey}
@@ -1528,7 +1504,7 @@ export default function TeacherDashboard() {
                                   }`}>
                                     {optKey}
                                   </span>
-                                  <span>{optVal}</span>
+                                  <span>{cleanedVal}</span>
                                 </div>
                               );
                             })}

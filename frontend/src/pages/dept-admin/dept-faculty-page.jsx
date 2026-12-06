@@ -1,7 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { api, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { exportToCsv } from '../../lib/export-table';
+import { getLocalDateString } from '../../lib/formatters';
 import { useAuthStore } from '../../store/auth.store';
 import { toast } from 'sonner';
 import {
@@ -37,8 +40,8 @@ const DESIGNATION_PILLS = [
 export default function DeptFacultyPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const departmentId = user?.departmentId || 1;
-  const deptName = user?.departmentName || 'Computer Science';
+  const departmentId = user?.departmentId ?? null;
+  const deptName = user?.departmentName || 'Department';
 
   // Navigation & Filter States
   const [page, setPage] = useState(1);
@@ -81,6 +84,8 @@ export default function DeptFacultyPage() {
   const {
     data: teachersData,
     isLoading,
+    isError,
+    error,
     refetch,
     isFetching,
   } = useQuery({
@@ -95,17 +100,28 @@ export default function DeptFacultyPage() {
       if (designationFilter) params.append('designation', designationFilter);
       if (statusFilter) params.append('status', statusFilter);
       const res = await api.get(`/teachers?${params.toString()}`);
-      return res?.data?.data || res?.data || { items: [], total: 0 };
+      return unwrapPaginatedResponse(res, 30);
     },
+    enabled: Boolean(departmentId),
+    placeholderData: keepPreviousData,
     staleTime: 30000,
   });
 
-  const rawFacultyList = useMemo(
-    () => (Array.isArray(teachersData) ? teachersData : teachersData?.items || teachersData?.data || []),
-    [teachersData]
-  );
-  const totalFaculty = teachersData?.total ?? rawFacultyList.length;
-  const totalPages = Math.max(1, Math.ceil(totalFaculty / 30));
+  useEffect(() => {
+    if (!isOnboardModalOpen && !editingTeacher) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsOnboardModalOpen(false);
+        setEditingTeacher(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOnboardModalOpen, editingTeacher]);
+
+  const rawFacultyList = useMemo(() => teachersData?.items || [], [teachersData]);
+  const totalFaculty = teachersData?.pagination?.total ?? rawFacultyList.length;
+  const totalPages = teachersData?.pagination?.totalPages ?? 1;
 
   // Client-side workload filtering if requested
   const facultyList = useMemo(() => {
@@ -180,34 +196,27 @@ export default function DeptFacultyPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-faculty'] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to update profile.');
+      toast.error(getErrorMessage(err, 'Failed to update profile.'));
     },
   });
 
-  // Onboard Mutation
+  // Onboard Mutation (atomic backend user + teacher creation)
   const onboardMutation = useMutation({
     mutationFn: async (data) => {
-      // 1. Create user
-      const userRes = await api.post('/users', {
-        email: data.email,
+      const payload = {
+        email: data.email.trim(),
         password: data.password,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        phoneNumber: data.phoneNumber,
-        roles: ['teacher'],
-      });
-      const newUserId = userRes?.data?.data?.id || userRes?.data?.id;
-
-      // 2. Create teacher profile
-      const teacherRes = await api.post('/teachers', {
-        userId: newUserId,
-        employeeId: data.employeeId,
+        firstName: data.firstName.trim(),
+        lastName: data.lastName.trim(),
+        employeeId: data.employeeId.trim(),
         departmentId: Number(departmentId),
         designation: data.designation,
-        qualification: data.qualification,
-        specialization: data.specialization,
         status: 'active',
-      });
+      };
+      if (data.phoneNumber?.trim()) payload.phoneNumber = data.phoneNumber.trim();
+      if (data.qualification?.trim()) payload.qualification = data.qualification.trim();
+      if (data.specialization?.trim()) payload.specialization = data.specialization.trim();
+      const teacherRes = await api.post('/teachers', payload);
       return teacherRes.data;
     },
     onSuccess: () => {
@@ -227,7 +236,7 @@ export default function DeptFacultyPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-faculty'] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to onboard faculty member.');
+      toast.error(getErrorMessage(err, 'Failed to onboard faculty member.'));
     },
   });
 
@@ -238,45 +247,26 @@ export default function DeptFacultyPage() {
       return;
     }
 
-    const headers = [
-      'Employee ID',
-      'Full Name',
-      'Email',
-      'Phone Number',
-      'Designation',
-      'Department',
-      'Qualification',
-      'Specialization',
-      'Current Workload (Cr Hrs)',
-      'Max Workload (Cr Hrs)',
-      'Assigned Sections',
-      'Status',
+    const columns = [
+      { header: 'Employee ID', accessor: (f) => f.employeeId || '' },
+      { header: 'Full Name', accessor: (f) => f.fullName || `${f.firstName || ''} ${f.lastName || ''}`.trim() },
+      { header: 'Email', accessor: (f) => f.email || '' },
+      { header: 'Phone Number', accessor: (f) => f.phoneNumber || '' },
+      { header: 'Designation', accessor: (f) => f.designation || '' },
+      { header: 'Department', accessor: (f) => f.departmentName || deptName },
+      { header: 'Qualification', accessor: (f) => f.qualification || '' },
+      { header: 'Specialization', accessor: (f) => f.specialization || '' },
+      { header: 'Current Workload (Cr Hrs)', accessor: (f) => f.currentWorkloadHours ?? 0 },
+      { header: 'Max Workload (Cr Hrs)', accessor: (f) => f.maxWorkloadHours ?? 15 },
+      { header: 'Assigned Sections', accessor: (f) => f.assignedSectionsCount ?? 0 },
+      { header: 'Status', accessor: (f) => f.status || 'active' },
     ];
 
-    const rows = facultyList.map((f) => [
-      `"${f.employeeId || ''}"`,
-      `"${f.fullName || `${f.firstName} ${f.lastName}`}"`,
-      `"${f.email || ''}"`,
-      `"${f.phoneNumber || ''}"`,
-      `"${f.designation || ''}"`,
-      `"${f.departmentName || deptName}"`,
-      `"${f.qualification || ''}"`,
-      `"${f.specialization || ''}"`,
-      f.currentWorkloadHours || 0,
-      f.maxWorkloadHours || 15,
-      f.assignedSectionsCount || 0,
-      f.status || 'active',
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `faculty_directory_${deptName.toLowerCase().replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv(
+      facultyList,
+      columns,
+      `faculty_directory_${deptName.toLowerCase().replace(/\s+/g, '_')}_${getLocalDateString()}.csv`
+    );
     toast.success(`Exported ${facultyList.length} faculty records to CSV!`);
   };
 
@@ -357,7 +347,12 @@ export default function DeptFacultyPage() {
             <span className="text-xs font-bold text-muted-foreground">Faculty Members</span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-            <div className="h-full rounded-full bg-blue-500" style={{ width: '100%' }} />
+            <div
+              className="h-full rounded-full bg-blue-500 transition-all"
+              style={{
+                width: `${metrics.total > 0 ? Math.round((metrics.active / metrics.total) * 100) : 0}%`,
+              }}
+            />
           </div>
           <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
             <span className="text-emerald-600">{metrics.active} Active</span>
@@ -409,7 +404,12 @@ export default function DeptFacultyPage() {
             <span className="text-xs font-bold text-muted-foreground">Class Sections</span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: '85%' }} />
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all"
+              style={{
+                width: `${metrics.total > 0 ? Math.min(100, Math.round((metrics.totalSectionsAssigned / Math.max(1, metrics.total * 3)) * 100)) : 0}%`,
+              }}
+            />
           </div>
           <span className="text-[10px] text-emerald-600 font-bold block">
             Instructors Active in Term
@@ -431,7 +431,12 @@ export default function DeptFacultyPage() {
             <span className="text-xs font-bold text-muted-foreground">Senior Rank (Prof/Assoc)</span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-            <div className="h-full rounded-full bg-amber-500" style={{ width: '60%' }} />
+            <div
+              className="h-full rounded-full bg-amber-500 transition-all"
+              style={{
+                width: `${metrics.total > 0 ? Math.round((metrics.seniorFaculty / metrics.total) * 100) : 0}%`,
+              }}
+            />
           </div>
           <span className="text-[10px] text-amber-600 font-bold block">
             {metrics.juniorFaculty} Lecturers & Instructors
@@ -447,12 +452,13 @@ export default function DeptFacultyPage() {
             const isSelected = designationFilter === pill.value;
             return (
               <button
+                type="button"
                 key={pill.value}
                 onClick={() => {
                   setDesignationFilter(pill.value);
                   setPage(1);
                 }}
-                className={isSelected ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${isSelected ? 'btn-tab-active' : ''}`}
               >
                 {pill.label}
               </button>
@@ -565,6 +571,17 @@ export default function DeptFacultyPage() {
           <RefreshCw className="w-8 h-8 animate-spin text-primary" />
           <span className="text-xs font-bold text-foreground">Loading faculty directory...</span>
         </div>
+      ) : isError ? (
+        <div className="bento-card py-16 text-center space-y-3 border border-destructive/30">
+          <AlertTriangle className="w-10 h-10 text-destructive mx-auto" />
+          <div className="text-sm font-bold text-foreground">Unable to Load Faculty Directory</div>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+            {getErrorMessage(error, 'Failed to fetch department faculty records.')}
+          </p>
+          <button type="button" onClick={() => refetch()} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
       ) : facultyList.length === 0 ? (
         <div className="bento-card py-16 text-center space-y-3">
           <Users className="w-10 h-10 text-muted-foreground mx-auto" />
@@ -604,8 +621,7 @@ export default function DeptFacultyPage() {
                           to={`/dept-admin/faculty/${faculty.id}`}
                           className="font-extrabold text-foreground text-sm hover:text-primary transition-colors truncate block"
                         >
-                          {faculty.designation?.startsWith('Prof') ? '' : 'Prof. '}
-                          {faculty.fullName || `${faculty.firstName} ${faculty.lastName}`}
+                          {faculty.fullName || `${faculty.firstName || ''} ${faculty.lastName || ''}`.trim()}
                         </Link>
                         <span className="text-[11px] font-bold text-muted-foreground block truncate">
                           {faculty.designation}
@@ -630,7 +646,7 @@ export default function DeptFacultyPage() {
                       {faculty.employeeId}
                     </span>
                     <span className="text-muted-foreground truncate text-[11px] font-medium">
-                      {faculty.qualification || 'PhD Computer Science'}
+                      {faculty.qualification || 'Qualification Not Listed'}
                     </span>
                   </div>
 

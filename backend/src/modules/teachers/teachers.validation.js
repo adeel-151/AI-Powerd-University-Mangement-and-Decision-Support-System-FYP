@@ -1,10 +1,22 @@
 const Joi = require('joi');
 
 const createTeacherSchema = Joi.object({
-  userId: Joi.number().integer().positive().required().messages({
-    'any.required': 'User ID is required',
+  userId: Joi.number().integer().positive().messages({
     'number.base': 'User ID must be a valid number',
   }),
+  email: Joi.string().trim().email(),
+  password: Joi.string().min(8).max(128).allow('', null),
+  firstName: Joi.string()
+    .trim()
+    .min(2)
+    .max(100)
+    .when('userId', { is: Joi.exist(), then: Joi.optional(), otherwise: Joi.required() }),
+  lastName: Joi.string()
+    .trim()
+    .min(2)
+    .max(100)
+    .when('userId', { is: Joi.exist(), then: Joi.optional(), otherwise: Joi.required() }),
+  phoneNumber: Joi.string().trim().max(30).allow('', null),
   employeeId: Joi.string().trim().max(50).required().messages({
     'any.required': 'Employee ID is required',
     'string.max': 'Employee ID cannot exceed 50 characters',
@@ -20,7 +32,11 @@ const createTeacherSchema = Joi.object({
   specialization: Joi.string().trim().max(200).allow('', null),
   joiningDate: Joi.date().iso().default(() => new Date().toISOString().split('T')[0]),
   status: Joi.string().valid('active', 'on_leave', 'resigned', 'retired').default('active'),
-});
+})
+  .or('userId', 'email')
+  .messages({
+    'object.missing': 'Either User ID or Email with faculty name is required',
+  });
 
 const updateTeacherSchema = Joi.object({
   firstName: Joi.string().trim().max(100),

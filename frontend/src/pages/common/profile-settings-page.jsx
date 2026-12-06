@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { useThemeStore } from '../../store/theme.store';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDate, safeFormatDateTime } from '../../lib/formatters';
 import { toast } from 'sonner';
 import CopyIdBadge from '../../components/common/copy-id-badge';
 import { useUnsavedChanges } from '../../hooks/use-unsaved-changes';
@@ -64,101 +66,15 @@ export default function ProfileSettingsPage() {
   // Review state for Admins
   const [reviewModalData, setReviewModalData] = useState(null); // request object
   const [reviewComments, setReviewComments] = useState('');
+  const [isAvatarEditorOpen, setIsAvatarEditorOpen] = useState(false);
+  const [avatarUrlInput, setAvatarUrlInput] = useState('');
 
   // 1. Fetch Enriched Profile from backend
-  const { data: profileData, isLoading, refetch } = useQuery({
+  const { data: profileData, isLoading, isError, error: profileError, refetch } = useQuery({
     queryKey: ['profile-me'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/profile/me');
-        return res.data || res;
-      } catch {
-        // Fallback demo mock if offline
-        const roles = authUser?.roles || ['student'];
-        return {
-          user: {
-            id: authUser?.id || 1,
-            email: authUser?.email || 'adeel.student@unismart.edu',
-            firstName: authUser?.firstName || 'Adeel',
-            lastName: authUser?.lastName || 'Ahmad',
-            fullName: `${authUser?.firstName || 'Adeel'} ${authUser?.lastName || 'Ahmad'}`,
-            phoneNumber: '+92 300 1234567',
-            avatarUrl: authUser?.avatarUrl || '',
-            roles,
-            permissions: authUser?.permissions || [],
-            createdAt: '2024-09-01T00:00:00Z',
-          },
-          roleDetails: {
-            student: {
-              rollNumber: 'BSCS-F22-001',
-              registrationNo: '2022-USAI-00142',
-              programName: 'Bachelor of Science in Computer Science',
-              departmentName: 'Department of Computer Science',
-              currentSemester: 5,
-              cgpa: 3.82,
-              status: 'active',
-              admissionDate: '2022-09-15',
-            },
-            teacher: {
-              employeeId: 'EMP-CS-042',
-              departmentName: 'Department of Computer Science',
-              designation: 'Associate Professor',
-              qualification: 'Ph.D. in Artificial Intelligence (NUST)',
-              specialization: 'Deep Learning & Natural Language Processing',
-              status: 'active',
-            },
-            departmentAdmin: {
-              departmentName: 'Department of Computer Science',
-              departmentCode: 'CS',
-              facultyName: 'Faculty of Computing & Information Technology',
-            },
-          },
-          settings: {
-            twoFactorEnabled: false,
-            notificationPreferences: {
-              email: true,
-              inApp: true,
-              academicAlerts: true,
-              securityAlerts: true,
-            },
-            theme: 'dark',
-            language: 'en',
-            extraProfile: {
-              address: 'House # 42, Sector F-8/2',
-              city: 'Islamabad',
-              province: 'Federal Capital',
-              emergencyContact: '+92 321 9876543 (Father)',
-              officeRoom: 'Room # 304, Academic Block B',
-              officeHours: 'Mon-Wed 11:00 AM - 01:00 PM',
-              bio: 'Passionate researcher in educational intelligence and distributed computing systems.',
-              jobTitle: 'Chief Academic Systems Administrator',
-            },
-          },
-          security: {
-            activeSessions: [
-              {
-                id: 'sess-current',
-                device: 'Windows 11 PC (Chrome 122)',
-                ipAddress: '127.0.0.1 (Current Session)',
-                lastActive: 'Active Now',
-                isCurrent: true,
-              },
-              {
-                id: 'sess-mobile',
-                device: 'Apple iPhone 14 Pro (Mobile Safari)',
-                ipAddress: '192.168.10.45',
-                lastActive: '2 hours ago',
-                isCurrent: false,
-              },
-            ],
-            loginHistory: [
-              { id: 1, action: 'AUTH_LOGIN', ipAddress: '127.0.0.1', userAgent: 'Chrome Windows', createdAt: '2026-10-17T09:30:00Z' },
-              { id: 2, action: 'PASSWORD_CHANGE', ipAddress: '127.0.0.1', userAgent: 'Chrome Windows', createdAt: '2026-10-15T14:20:00Z' },
-            ],
-          },
-          changeRequests: [],
-        };
-      }
+      const res = await api.get('/profile/me');
+      return res.data || res;
     },
   });
 
@@ -199,18 +115,21 @@ export default function ProfileSettingsPage() {
     };
   }, [profileData, authUser]);
 
-  // Form state for Personal Information
-  const [personalForm, setPersonalForm] = useState(null);
+  // Form state for Personal Information (derived cleanly without setState during render)
+  const [personalEdits, setPersonalEdits] = useState(null);
+  const personalForm = personalEdits || initialPersonalSnapshot;
 
-  // Initialize personal form once data is loaded
-  if (!personalForm && initialPersonalSnapshot) {
-    setPersonalForm(initialPersonalSnapshot);
-  }
+  const setPersonalForm = (updater) => {
+    setPersonalEdits((prev) => {
+      const base = prev || initialPersonalSnapshot || {};
+      return typeof updater === 'function' ? updater(base) : updater;
+    });
+  };
 
   const isPersonalDirty = useMemo(() => {
-    if (!personalForm || !initialPersonalSnapshot) return false;
-    return JSON.stringify(personalForm) !== JSON.stringify(initialPersonalSnapshot);
-  }, [personalForm, initialPersonalSnapshot]);
+    if (!personalEdits || !initialPersonalSnapshot) return false;
+    return JSON.stringify(personalEdits) !== JSON.stringify(initialPersonalSnapshot);
+  }, [personalEdits, initialPersonalSnapshot]);
 
   useUnsavedChanges(isPersonalDirty);
 
@@ -222,13 +141,14 @@ export default function ProfileSettingsPage() {
     },
     onSuccess: (data) => {
       toast.success('Profile information saved successfully!');
-      queryClient.invalidateQueries(['profile-me']);
+      setPersonalEdits(null);
+      queryClient.invalidateQueries({ queryKey: ['profile-me'] });
       if (data?.user) {
         setUser({ ...authUser, ...data.user });
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'Failed to update profile.');
+      toast.error(getErrorMessage(err, 'Failed to update profile.'));
     },
   });
 
@@ -242,7 +162,7 @@ export default function ProfileSettingsPage() {
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || err.message || 'Failed to update password.');
+      toast.error(getErrorMessage(err, 'Failed to update password.'));
     },
   });
 
@@ -253,10 +173,10 @@ export default function ProfileSettingsPage() {
     },
     onSuccess: (data) => {
       toast.success(data.message || '2FA setting updated.');
-      queryClient.invalidateQueries(['profile-me']);
+      queryClient.invalidateQueries({ queryKey: ['profile-me'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update 2FA.');
+      toast.error(getErrorMessage(err, 'Failed to update 2FA.'));
     },
   });
 
@@ -267,24 +187,27 @@ export default function ProfileSettingsPage() {
     },
     onSuccess: () => {
       toast.success('Notification preferences updated.');
-      queryClient.invalidateQueries(['profile-me']);
+      queryClient.invalidateQueries({ queryKey: ['profile-me'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update notifications.');
+      toast.error(getErrorMessage(err, 'Failed to update notifications.'));
     },
   });
 
   const revokeSessionsMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.post('/profile/sessions/revoke-others');
+      const currentRefreshToken = localStorage.getItem('unismart_refresh_token');
+      const res = await api.post('/profile/sessions/revoke-others', {
+        ...(currentRefreshToken ? { refreshToken: currentRefreshToken } : {}),
+      });
       return res.data || res;
     },
     onSuccess: (data) => {
       toast.success(data.message || 'All other device sessions have been revoked.');
-      queryClient.invalidateQueries(['profile-me']);
+      queryClient.invalidateQueries({ queryKey: ['profile-me'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to revoke sessions.');
+      toast.error(getErrorMessage(err, 'Failed to revoke sessions.'));
     },
   });
 
@@ -304,10 +227,10 @@ export default function ProfileSettingsPage() {
         reason: '',
         documentUrl: '',
       });
-      queryClient.invalidateQueries(['profile-me']);
+      queryClient.invalidateQueries({ queryKey: ['profile-me'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to submit request.');
+      toast.error(getErrorMessage(err, 'Failed to submit request.'));
     },
   });
 
@@ -320,10 +243,10 @@ export default function ProfileSettingsPage() {
       toast.success('Record Change Request reviewed successfully.');
       setReviewModalData(null);
       setReviewComments('');
-      queryClient.invalidateQueries(['profile-me']);
+      queryClient.invalidateQueries({ queryKey: ['profile-me'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to review request.');
+      toast.error(getErrorMessage(err, 'Failed to review request.'));
     },
   });
 
@@ -331,7 +254,12 @@ export default function ProfileSettingsPage() {
   const handlePersonalSubmit = (e) => {
     e.preventDefault();
     if (!personalForm) return;
-    updateProfileMutation.mutate(personalForm);
+    const payload = { ...personalForm };
+    if (!isSuperAdmin) {
+      delete payload.firstName;
+      delete payload.lastName;
+    }
+    updateProfileMutation.mutate(payload);
   };
 
   const handlePasswordSubmit = (e) => {
@@ -364,6 +292,7 @@ export default function ProfileSettingsPage() {
       documentUrl: '',
     });
     setIsSubmittingRequest(true);
+    setActiveTab('requests');
   };
 
   if (isLoading && !profileData) {
@@ -371,6 +300,22 @@ export default function ProfileSettingsPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
         <Loader2 className="w-8 h-8 text-primary animate-spin" />
         <p className="text-sm text-muted-foreground font-medium">Loading institutional profile...</p>
+      </div>
+    );
+  }
+
+  if (isError && !profileData) {
+    return (
+      <div className="bento-card p-8 text-center space-y-4">
+        <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+        <h2 className="text-base font-bold text-foreground">Unable to Load Profile</h2>
+        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+          {getErrorMessage(profileError, 'A server error interrupted profile synchronization.')}
+        </p>
+        <button type="button" onClick={() => refetch()} className="btn-primary">
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Retry Loading</span>
+        </button>
       </div>
     );
   }
@@ -401,14 +346,12 @@ export default function ProfileSettingsPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const url = prompt('Enter image URL for avatar:', currentUser.avatarUrl || '');
-                  if (url !== null) {
-                    setPersonalForm((prev) => ({ ...prev, avatarUrl: url }));
-                    updateProfileMutation.mutate({ avatarUrl: url });
-                  }
+                  setAvatarUrlInput(currentUser.avatarUrl || '');
+                  setIsAvatarEditorOpen(true);
                 }}
                 className="absolute -bottom-1.5 -right-1.5 p-1.5 rounded-xl bg-card border border-border text-foreground hover:text-primary shadow-md cursor-pointer transition-transform group-hover:scale-110"
                 title="Change Avatar"
+                aria-label="Change Avatar URL"
               >
                 <Camera className="w-3.5 h-3.5" />
               </button>
@@ -436,10 +379,10 @@ export default function ProfileSettingsPage() {
 
               <div className="text-[11px] text-muted-foreground font-mono pt-0.5">
                 {isStudent && (
-                  <span>Roll No: <strong>{roleDetails.student?.rollNumber || 'BSCS-F22-001'}</strong> • {roleDetails.student?.programName}</span>
+                  <span>Roll No: <strong>{roleDetails.student?.rollNumber || 'Pending'}</strong> • {roleDetails.student?.programName || 'Assigned Program'}</span>
                 )}
                 {isTeacher && (
-                  <span>Employee ID: <strong>{roleDetails.teacher?.employeeId || 'EMP-CS-042'}</strong> • {roleDetails.teacher?.designation}</span>
+                  <span>Employee ID: <strong>{roleDetails.teacher?.employeeId || 'Pending'}</strong> • {roleDetails.teacher?.designation || 'Faculty'}</span>
                 )}
                 {isDeptAdmin && (
                   <span>Department Administrator • <strong>{roleDetails.departmentAdmin?.departmentName}</strong></span>
@@ -466,40 +409,45 @@ export default function ProfileSettingsPage() {
         {/* 2. Top Navigation Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pt-6 border-t border-border/80 mt-6 scrollbar-none">
           <button
+            type="button"
             onClick={() => setActiveTab('personal')}
-            className={activeTab === 'personal' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'personal' ? 'btn-tab-active' : ''}`}
           >
             <User className="w-3.5 h-3.5" />
             <span>Personal Information</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('academic')}
-            className={activeTab === 'academic' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'academic' ? 'btn-tab-active' : ''}`}
           >
             {isStudent ? <GraduationCap className="w-3.5 h-3.5" /> : isTeacher ? <BookOpen className="w-3.5 h-3.5" /> : <Building2 className="w-3.5 h-3.5" />}
             <span>{isStudent ? 'Academic Record' : isTeacher ? 'Teaching & Faculty' : 'Institutional Scope'}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('security')}
-            className={activeTab === 'security' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'security' ? 'btn-tab-active' : ''}`}
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Security & Login</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('preferences')}
-            className={activeTab === 'preferences' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'preferences' ? 'btn-tab-active' : ''}`}
           >
             <Bell className="w-3.5 h-3.5" />
             <span>Notifications & Preferences</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('requests')}
-            className={activeTab === 'requests' ? 'btn-tab-active' : 'btn-tab'}
+            className={`btn-tab ${activeTab === 'requests' ? 'btn-tab-active' : ''}`}
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{isDeptAdmin || isSuperAdmin ? 'Review Requests Queue' : 'Official Change Requests'}</span>
@@ -694,8 +642,30 @@ export default function ProfileSettingsPage() {
                     />
                   </div>
 
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">Primary Specialization</label>
+                    <input
+                      type="text"
+                      value={personalForm.specialization}
+                      onChange={(e) => setPersonalForm({ ...personalForm, specialization: e.target.value })}
+                      placeholder="e.g. Machine Learning & Cloud Systems"
+                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">Academic Profile / Website URL</label>
+                    <input
+                      type="url"
+                      value={personalForm.websiteUrl}
+                      onChange={(e) => setPersonalForm({ ...personalForm, websiteUrl: e.target.value })}
+                      placeholder="https://scholar.google.com/..."
+                      className="w-full px-3.5 py-2 rounded-xl bg-card border border-border text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-foreground">Specialization & Research Interests</label>
+                    <label className="text-xs font-semibold text-foreground">Research Interests</label>
                     <input
                       type="text"
                       value={personalForm.researchInterests}
@@ -817,47 +787,51 @@ export default function ProfileSettingsPage() {
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1.5">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase block">Registration No</span>
-                <CopyIdBadge value={roleDetails.student?.registrationNo || '2022-USAI-00142'} label="Registration No" showToast />
+                <CopyIdBadge value={roleDetails.student?.registrationNo || 'Pending'} label="Registration No" showToast />
                 <span className="text-[10px] text-muted-foreground block">University Lifetime Record</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase">Enrolled Degree Program</span>
-                <p className="text-sm font-bold text-foreground">{roleDetails.student?.programName || 'BS Computer Science'}</p>
-                <span className="text-[10px] text-muted-foreground">{roleDetails.student?.departmentName}</span>
+                <p className="text-sm font-bold text-foreground">{roleDetails.student?.programName || 'Assigned Degree Program'}</p>
+                <span className="text-[10px] text-muted-foreground">{roleDetails.student?.departmentName || 'Academic Department'}</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase">Cumulative GPA</span>
-                <p className="text-sm font-extrabold text-emerald-500 font-mono tabular-nums">{roleDetails.student?.cgpa || '3.82'} / 4.00</p>
-                <span className="text-[10px] text-emerald-500 font-medium">Honor Roll Standing</span>
+                <p className="text-sm font-extrabold text-emerald-500 font-mono tabular-nums">
+                  {roleDetails.student?.cgpa != null ? Number(roleDetails.student.cgpa).toFixed(2) : '0.00'} / 4.00
+                </p>
+                <span className="text-[10px] text-emerald-500 font-medium">
+                  {Number(roleDetails.student?.cgpa || 0) >= 3.5 ? 'Honor Roll Standing' : Number(roleDetails.student?.cgpa || 0) === 0 ? 'Freshman Intake' : 'Active Standing'}
+                </span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase">Current Semester</span>
-                <p className="text-sm font-bold text-foreground">Semester {roleDetails.student?.currentSemester || 5} (Fall 2026)</p>
-                <span className="text-[10px] text-muted-foreground">Section 5A • Regular</span>
+                <p className="text-sm font-bold text-foreground">Semester {roleDetails.student?.currentSemester || 1}</p>
+                <span className="text-[10px] text-muted-foreground">{roleDetails.student?.status || 'Active'} Regular</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
-                <span className="text-[11px] text-muted-foreground font-semibold uppercase">Academic Advisor</span>
-                <p className="text-sm font-bold text-foreground">Dr. Tariq Mahmood</p>
-                <span className="text-[10px] text-muted-foreground">Dept of Computer Science</span>
+                <span className="text-[11px] text-muted-foreground font-semibold uppercase">Department Scope</span>
+                <p className="text-sm font-bold text-foreground">{roleDetails.student?.departmentName || 'Assigned Faculty Department'}</p>
+                <span className="text-[10px] text-muted-foreground">University Academic Registry</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase">Admission Date</span>
-                <p className="text-sm font-medium font-mono text-foreground">{roleDetails.student?.admissionDate || '15-SEP-2022'}</p>
-                <span className="text-[10px] text-muted-foreground">Batch Fall 2022</span>
+                <p className="text-sm font-medium font-mono text-foreground">{safeFormatDate(roleDetails.student?.admissionDate, 'On Record')}</p>
+                <span className="text-[10px] text-muted-foreground">Admissions Archive</span>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/30 border border-border/70 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase">Enrollment Status</span>
                 <p className="text-sm font-bold text-emerald-500 uppercase flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  Active Regular
+                  {roleDetails.student?.status || 'active'}
                 </p>
-                <span className="text-[10px] text-muted-foreground">Good Academic Standing</span>
+                <span className="text-[10px] text-muted-foreground">Official Registrar Status</span>
               </div>
             </div>
           )}
@@ -1083,10 +1057,13 @@ export default function ProfileSettingsPage() {
 
                   {!sess.isCurrent && (
                     <button
+                      type="button"
                       onClick={() => revokeSessionsMutation.mutate()}
+                      disabled={revokeSessionsMutation.isPending}
+                      title="Revoke all non-current refresh token sessions"
                       className="text-[11px] text-rose-500 hover:underline cursor-pointer"
                     >
-                      Disconnect
+                      Sign Out Other Devices
                     </button>
                   )}
                 </div>
@@ -1106,7 +1083,7 @@ export default function ProfileSettingsPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-border overflow-hidden">
+            <div className="rounded-xl border border-border overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase text-[10px] tracking-wider">
                   <tr>
@@ -1123,7 +1100,7 @@ export default function ProfileSettingsPage() {
                         <td className="p-3 font-mono font-bold text-primary">{log.action}</td>
                         <td className="p-3 font-mono text-muted-foreground">{log.ipAddress || '127.0.0.1'}</td>
                         <td className="p-3 text-muted-foreground truncate max-w-xs">{log.userAgent || 'Web Browser'}</td>
-                        <td className="p-3 text-right font-mono text-muted-foreground">{new Date(log.createdAt).toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono text-muted-foreground">{safeFormatDateTime(log.createdAt)}</td>
                       </tr>
                     ))
                   ) : (
@@ -1183,7 +1160,7 @@ export default function ProfileSettingsPage() {
               </div>
               <input
                 type="checkbox"
-                defaultChecked={settings.notificationPreferences?.email !== false}
+                checked={settings.notificationPreferences?.email !== false}
                 onChange={(e) =>
                   updateNotificationsMutation.mutate({
                     ...settings.notificationPreferences,
@@ -1204,7 +1181,7 @@ export default function ProfileSettingsPage() {
               </div>
               <input
                 type="checkbox"
-                defaultChecked={settings.notificationPreferences?.inApp !== false}
+                checked={settings.notificationPreferences?.inApp !== false}
                 onChange={(e) =>
                   updateNotificationsMutation.mutate({
                     ...settings.notificationPreferences,
@@ -1225,7 +1202,7 @@ export default function ProfileSettingsPage() {
               </div>
               <input
                 type="checkbox"
-                defaultChecked={settings.notificationPreferences?.academicAlerts !== false}
+                checked={settings.notificationPreferences?.academicAlerts !== false}
                 onChange={(e) =>
                   updateNotificationsMutation.mutate({
                     ...settings.notificationPreferences,
@@ -1289,11 +1266,17 @@ export default function ProfileSettingsPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!requestForm.requestedValue || !requestForm.reason) {
-                    toast.error('Please specify both the requested new value and justification.');
+                  const trimmedValue = requestForm.requestedValue.trim();
+                  const trimmedReason = requestForm.reason.trim();
+                  if (!trimmedValue || trimmedReason.length < 5) {
+                    toast.error('Provide the requested value and a justification of at least 5 characters.');
                     return;
                   }
-                  submitChangeRequestMutation.mutate(requestForm);
+                  submitChangeRequestMutation.mutate({
+                    ...requestForm,
+                    requestedValue: trimmedValue,
+                    reason: trimmedReason,
+                  });
                 }}
                 className="grid grid-cols-1 sm:grid-cols-2 gap-4"
               >
@@ -1392,7 +1375,7 @@ export default function ProfileSettingsPage() {
               {isDeptAdmin || isSuperAdmin ? 'Active Verification Queue' : 'Submitted Change Requests History'}
             </h4>
 
-            <div className="rounded-xl border border-border overflow-hidden">
+            <div className="rounded-xl border border-border overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase text-[10px] tracking-wider">
                   <tr>
@@ -1472,8 +1455,14 @@ export default function ProfileSettingsPage() {
 
       {/* Review Modal for Admin */}
       {reviewModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="modal-surface rounded-2xl w-full max-w-md p-6 space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+          onClick={() => setReviewModalData(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Review Official Change Request"
+        >
+          <div className="modal-surface rounded-2xl w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <h4 className="font-extrabold text-base text-foreground">
               Review Official Change Request #{reviewModalData.id}
             </h4>
@@ -1531,6 +1520,51 @@ export default function ProfileSettingsPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Inline Avatar URL Dialog */}
+      {isAvatarEditorOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+          onClick={() => setIsAvatarEditorOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Update Avatar URL"
+        >
+          <form
+            className="modal-surface rounded-2xl w-full max-w-md p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPersonalForm((prev) => ({ ...prev, avatarUrl: avatarUrlInput.trim() }));
+              updateProfileMutation.mutate({ avatarUrl: avatarUrlInput.trim() });
+              setIsAvatarEditorOpen(false);
+            }}
+          >
+            <h4 className="font-extrabold text-base text-foreground">Update Profile Avatar URL</h4>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground/90">Image URL</label>
+              <input
+                type="url"
+                value={avatarUrlInput}
+                onChange={(e) => setAvatarUrlInput(e.target.value)}
+                placeholder="https://..."
+                className="input-pro"
+              />
+            </div>
+            <div className="modal-footer flex items-center justify-end gap-2 pt-3">
+              <button
+                type="button"
+                onClick={() => setIsAvatarEditorOpen(false)}
+                className="btn-secondary btn-sm"
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={updateProfileMutation.isPending} className="btn-primary btn-sm">
+                Save Avatar
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

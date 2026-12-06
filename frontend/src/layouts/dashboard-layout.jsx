@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { QUERY_KEYS } from '../lib/query-keys';
 import { useAuthStore } from '../store/auth.store';
 import { useThemeStore } from '../store/theme.store';
 import {
@@ -40,7 +41,8 @@ import CommandPalette from '../components/common/command-palette';
 import NotificationsPopover from '../components/common/notifications-popover';
 import AnnouncementsModal from '../components/common/announcements-modal';
 import HotkeysModal from '../components/common/hotkeys-modal';
-import Breadcrumbs, { getRouteTitle } from '../components/navigation/breadcrumbs';
+import Breadcrumbs from '../components/navigation/breadcrumbs';
+import { getRouteTitle } from '../lib/route-titles';
 import AiCopilotWidget from '../components/ai/AiCopilotWidget';
 import { BrandLogo, BrandIcon } from '../components/common/brand-logo';
 import { useWebSocket } from '../hooks/use-websocket';
@@ -98,7 +100,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
 
   // Query announcements for topbar indicator badge (WS invalidates automatically; relaxed fallback poll when disconnected)
   const { data: announcementsList } = useQuery({
-    queryKey: ['announcements-list'],
+    queryKey: QUERY_KEYS.ANNOUNCEMENTS_LIST,
     queryFn: async () => {
       const res = await api.get('/announcements?limit=10');
       return Array.isArray(res?.data) ? res.data : (res?.data?.data || res || []);
@@ -110,17 +112,17 @@ export default function DashboardLayout({ portalType = 'admin' }) {
     (a) => a.priority === 'urgent' || a.priority === 'high'
   );
 
-  const toggleSidebar = () => {
-    setIsSidebarOpen((prev) => {
-      const nextState = !prev;
-      try {
-        localStorage.setItem('unismart_sidebar_expanded', JSON.stringify(nextState));
-      } catch (err) {
-        console.error('Failed to save sidebar state to localStorage:', err);
-      }
-      return nextState;
-    });
-  };
+  useEffect(() => {
+    try {
+      localStorage.setItem('unismart_sidebar_expanded', JSON.stringify(isSidebarOpen));
+    } catch (err) {
+      console.error('Failed to save sidebar state to localStorage:', err);
+    }
+  }, [isSidebarOpen]);
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen((prev) => !prev);
+  }, []);
 
   // Power-User Global Shortcuts (Ctrl+K, Ctrl+B, ?, sequences g+h, g+s, g+t, g+p, c)
   useEffect(() => {
@@ -128,7 +130,11 @@ export default function DashboardLayout({ portalType = 'admin' }) {
     let gTimeout = null;
 
     const handleKeyDown = (e) => {
-      const isInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
+      const isInput =
+        e.target.tagName === 'INPUT' ||
+        e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT' ||
+        e.target.isContentEditable;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -140,28 +146,35 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         e.preventDefault();
         setIsHotkeysOpen((prev) => !prev);
       } else if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.key === 'c') {
+        if (gPressed) {
+          gPressed = false;
+          clearTimeout(gTimeout);
+          const seqKey = e.key.toLowerCase();
+          if (seqKey === 'h') {
+            navigate(`/${portalType}`);
+          } else if (seqKey === 's') {
+            navigate(portalType === 'admin' ? '/admin/students' : portalType === 'dept-admin' ? '/dept-admin/students' : portalType === 'teacher' ? '/teacher/classes' : '/student/courses');
+          } else if (seqKey === 't') {
+            navigate(
+              portalType === 'student'
+                ? '/student/timetable'
+                : portalType === 'teacher'
+                ? '/teacher/classes'
+                : `/${portalType}/timetable`
+            );
+          } else if (seqKey === 'p') {
+            navigate(portalType === 'student' ? '/student/assessments' : `/${portalType}/proctoring`);
+          }
+        } else if (e.key.toLowerCase() === 'c') {
           window.dispatchEvent(new CustomEvent('unismart:open-copilot'));
-        } else if (e.key === 't') {
+        } else if (e.key.toLowerCase() === 't') {
           toggleTheme();
-        } else if (e.key === 'g') {
+        } else if (e.key.toLowerCase() === 'g') {
           gPressed = true;
           clearTimeout(gTimeout);
           gTimeout = setTimeout(() => {
             gPressed = false;
           }, 1000);
-        } else if (gPressed) {
-          gPressed = false;
-          clearTimeout(gTimeout);
-          if (e.key === 'h') {
-            navigate(`/${portalType}`);
-          } else if (e.key === 's') {
-            navigate(portalType === 'admin' ? '/admin/students' : portalType === 'dept-admin' ? '/dept-admin/students' : portalType === 'teacher' ? '/teacher/classes' : '/student/courses');
-          } else if (e.key === 't') {
-            navigate(portalType === 'student' ? '/student/timetable' : `/${portalType}/timetable`);
-          } else if (e.key === 'p') {
-            navigate(`/${portalType}/proctoring`);
-          }
         }
       }
     };
@@ -170,7 +183,7 @@ export default function DashboardLayout({ portalType = 'admin' }) {
       window.removeEventListener('keydown', handleKeyDown);
       clearTimeout(gTimeout);
     };
-  }, [portalType, navigate, toggleTheme]);
+  }, [portalType, navigate, toggleTheme, toggleSidebar]);
 
   const handleLogout = async () => {
     await logout();
@@ -259,16 +272,38 @@ export default function DashboardLayout({ portalType = 'admin' }) {
             className="h-7 w-auto"
           />
         </NavLink>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setIsCommandPaletteOpen(true)}
+            className="p-2 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
+            title="Search portal (Ctrl+K)"
+            aria-label="Open Command Palette"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setIsAnnouncementsModalOpen(true)}
+            className="p-2 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors cursor-pointer relative"
+            title="Campus Announcements"
+            aria-label="Campus Announcements"
+          >
+            <Megaphone className="w-4 h-4" />
+            {hasUrgentNotice && (
+              <span className="w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5" />
+            )}
+          </button>
+          <NotificationsPopover />
           <button
             onClick={toggleTheme}
             className="p-2 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
           </button>
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="p-2 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
+            aria-label="Toggle Menu"
           >
             {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -324,7 +359,10 @@ export default function DashboardLayout({ portalType = 'admin' }) {
         <nav className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden sidebar-scrollbar space-y-1.5 ${isSidebarOpen ? 'p-3' : 'px-2 py-3'}`}>
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isPortalRoot = [`/${portalType}`].includes(item.path);
+            const isActive = isPortalRoot
+              ? location.pathname === item.path
+              : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
 
             return (
               <NavLink

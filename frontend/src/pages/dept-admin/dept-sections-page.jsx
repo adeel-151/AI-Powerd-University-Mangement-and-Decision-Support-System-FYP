@@ -1,6 +1,8 @@
-import { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useState, useMemo, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { api, unwrapApiData, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { SEMESTER_NAMES } from '../../lib/formatters';
 import { useAuthStore } from '../../store/auth.store';
 import {
   Layers,
@@ -23,22 +25,11 @@ import {
 import { toast } from 'sonner';
 import { TableSkeleton } from '../../components/common/skeleton-loaders';
 
-const SEMESTER_NAMES = {
-  1: 'Semester 1 • Freshman Fall',
-  2: 'Semester 2 • Freshman Spring',
-  3: 'Semester 3 • Sophomore Fall',
-  4: 'Semester 4 • Sophomore Spring',
-  5: 'Semester 5 • Junior Fall',
-  6: 'Semester 6 • Junior Spring',
-  7: 'Semester 7 • Senior Fall',
-  8: 'Semester 8 • Senior Spring',
-};
-
 export default function DeptSectionsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const departmentId = user?.departmentId || 1;
-  const deptName = user?.departmentName || 'Computer Science';
+  const departmentId = user?.departmentId ?? null;
+  const deptName = user?.departmentName || 'Department';
 
   // Navigation & Filtering States
   const [selectedSemester, setSelectedSemester] = useState('all'); // 'all' or 1..8
@@ -112,9 +103,9 @@ export default function DeptSectionsPage() {
     queryKey: ['dept-courses-dropdown', departmentId],
     queryFn: async () => {
       const res = await api.get(`/courses?departmentId=${departmentId}&limit=100`);
-      const data = res?.data?.data || res?.data || [];
-      return Array.isArray(data) ? data : data.items || [];
+      return unwrapPaginatedResponse(res, 100).items;
     },
+    enabled: Boolean(departmentId),
     staleTime: 60000,
   });
 
@@ -131,9 +122,9 @@ export default function DeptSectionsPage() {
     queryKey: ['dept-teachers-dropdown', departmentId],
     queryFn: async () => {
       const res = await api.get(`/teachers?departmentId=${departmentId}&limit=100`);
-      const data = res?.data?.data || res?.data || [];
-      return Array.isArray(data) ? data : data.items || [];
+      return unwrapPaginatedResponse(res, 100).items;
     },
+    enabled: Boolean(departmentId),
     staleTime: 60000,
   });
 
@@ -142,8 +133,8 @@ export default function DeptSectionsPage() {
     queryKey: ['academic-sessions-dropdown'],
     queryFn: async () => {
       const res = await api.get('/academic-sessions');
-      const data = res?.data?.data || res?.data || [];
-      return Array.isArray(data) ? data : data.items || [];
+      const data = unwrapApiData(res, []);
+      return Array.isArray(data) ? data : data?.items || [];
     },
     staleTime: 60000,
   });
@@ -152,6 +143,8 @@ export default function DeptSectionsPage() {
   const {
     data: sectionsData,
     isLoading: isSectionsLoading,
+    isError: isSectionsError,
+    error: sectionsError,
     refetch: refetchSections,
     isFetching,
   } = useQuery({
@@ -183,17 +176,28 @@ export default function DeptSectionsPage() {
       }
 
       const res = await api.get(`/sections?${params.toString()}`);
-      return res?.data?.data || res?.data || { items: [], total: 0 };
+      return unwrapPaginatedResponse(res, selectedSemester === 'all' ? 100 : 20);
     },
+    enabled: Boolean(departmentId),
+    placeholderData: keepPreviousData,
     staleTime: 30000,
   });
 
-  const sectionsList = useMemo(
-    () => (Array.isArray(sectionsData) ? sectionsData : sectionsData?.items || sectionsData?.data || []),
-    [sectionsData]
-  );
-  const totalSections = sectionsData?.total ?? sectionsList.length;
-  const totalPages = Math.max(1, Math.ceil(totalSections / 20));
+  useEffect(() => {
+    if (!isCreateModalOpen && !reassigningSection) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsCreateModalOpen(false);
+        setReassigningSection(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCreateModalOpen, reassigningSection]);
+
+  const sectionsList = useMemo(() => sectionsData?.items || [], [sectionsData]);
+  const totalSections = sectionsData?.pagination?.total ?? sectionsList.length;
+  const totalPages = sectionsData?.pagination?.totalPages ?? 1;
 
   // Partition sections by semester for Roadmap view
   const sectionsBySemester = useMemo(() => {
@@ -224,7 +228,7 @@ export default function DeptSectionsPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-telemetry'] });
     },
     onError: (err) => {
-      toast.error(err?.message || 'Failed to create section.');
+      toast.error(getErrorMessage(err, 'Failed to create section.'));
     },
   });
 
@@ -243,7 +247,7 @@ export default function DeptSectionsPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-sections-summary'] });
     },
     onError: (err) => {
-      toast.error(err?.message || 'Failed to reassign faculty.');
+      toast.error(getErrorMessage(err, 'Failed to reassign faculty.'));
     },
   });
 
@@ -436,14 +440,16 @@ export default function DeptSectionsPage() {
             </div>
             <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
               <button
+                type="button"
                 onClick={() => setViewMode('roadmap')}
-                className={viewMode === 'roadmap' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${viewMode === 'roadmap' ? 'btn-tab-active' : ''}`}
               >
                 Roadmap View
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('table')}
-                className={viewMode === 'table' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${viewMode === 'table' ? 'btn-tab-active' : ''}`}
               >
                 Catalog Table
               </button>
@@ -453,16 +459,17 @@ export default function DeptSectionsPage() {
           {/* Horizontal Semester Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5 scrollbar-thin">
             <button
+              type="button"
               onClick={() => {
                 setSelectedSemester('all');
                 setPage(1);
               }}
-              className={selectedSemester === 'all' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${selectedSemester === 'all' ? 'btn-tab-active' : ''}`}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>All Semesters</span>
               <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
                   selectedSemester === 'all'
                     ? 'bg-white/20 text-white'
                     : 'bg-muted text-muted-foreground'
@@ -480,17 +487,18 @@ export default function DeptSectionsPage() {
 
               return (
                 <button
+                  type="button"
                   key={sem}
                   onClick={() => {
                     setSelectedSemester(String(sem));
                     setPage(1);
                   }}
-                  className={isSelected ? 'btn-tab-active' : 'btn-tab'}
+                  className={`btn-tab ${isSelected ? 'btn-tab-active' : ''}`}
                 >
                   <span className="whitespace-nowrap">Sem&nbsp;{sem}</span>
                   <div className="flex items-center gap-1">
                     <span
-                      className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
                         isSelected ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
                       }`}
                     >
@@ -550,16 +558,18 @@ export default function DeptSectionsPage() {
               <Filter className="w-3 h-3" /> Status:
             </span>
             <button
+              type="button"
               onClick={() => setSelectedStatus('all')}
-              className={selectedStatus === 'all' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${selectedStatus === 'all' ? 'btn-tab-active' : ''}`}
             >
               All
             </button>
             {['open', 'closed', 'archived'].map((status) => (
               <button
+                type="button"
                 key={status}
                 onClick={() => setSelectedStatus(status)}
-                className={`capitalize ${selectedStatus === status ? 'btn-tab-active' : 'btn-tab'}`}
+                className={`btn-tab capitalize ${selectedStatus === status ? 'btn-tab-active' : ''}`}
               >
                 {status}
               </button>
@@ -571,6 +581,17 @@ export default function DeptSectionsPage() {
       {/* 4. Main Content Area */}
       {isSectionsLoading ? (
         <TableSkeleton rows={8} cols={6} />
+      ) : isSectionsError ? (
+        <div className="bento-card py-16 text-center space-y-3 border border-destructive/30">
+          <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
+          <div className="text-base font-bold text-foreground">Unable to load sections</div>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {getErrorMessage(sectionsError, 'Failed to fetch department sections.')}
+          </p>
+          <button type="button" onClick={() => refetchSections()} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
       ) : sectionsList.length === 0 ? (
         <div className="bento-card py-16 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-muted/60 text-muted-foreground flex items-center justify-center mx-auto border border-border">
@@ -929,8 +950,14 @@ export default function DeptSectionsPage() {
 
       {/* 5. Create Section Modal - Intelligent Semester Course Filtering */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="modal-surface relative w-full max-w-lg rounded-2xl p-6 sm:p-7 space-y-6 animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+          onClick={() => setIsCreateModalOpen(false)}
+        >
+          <div
+            className="modal-surface relative w-full max-w-lg rounded-2xl p-6 sm:p-7 space-y-6 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
@@ -1091,8 +1118,14 @@ export default function DeptSectionsPage() {
 
       {/* 6. Reassign Faculty Modal */}
       {reassigningSection && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="modal-surface relative w-full max-w-md rounded-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+          onClick={() => setReassigningSection(null)}
+        >
+          <div
+            className="modal-surface relative w-full max-w-md rounded-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">

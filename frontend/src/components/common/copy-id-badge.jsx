@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -12,6 +12,13 @@ export default function CopyIdBadge({
   showToast = false,
 }) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   if (!value) return null;
 
@@ -19,12 +26,16 @@ export default function CopyIdBadge({
     e.stopPropagation();
     e.preventDefault();
     try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
       await navigator.clipboard.writeText(String(value));
       setCopied(true);
       if (showToast) {
         toast.success(`${label || 'ID'} copied: ${value}`);
       }
-      setTimeout(() => setCopied(false), 1600);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1600);
     } catch {
       toast.error('Clipboard copy unavailable in this context.');
     }

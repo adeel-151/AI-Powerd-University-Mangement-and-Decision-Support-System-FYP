@@ -1111,6 +1111,111 @@ class AssessmentsRepository {
       return res.rows[0];
     }
   }
+
+  static async upsertAssignmentSubmission({
+    assessment,
+    studentId,
+    submissionText,
+    attachmentUrl,
+    ipAddress,
+    userAgent,
+  }) {
+    const { withTransaction } = require('../../database/pool');
+    const { ValidationError } = require('../../errors/app-error');
+
+    return withTransaction(async (client) => {
+      const existingQRes = await client.query(
+        `SELECT id
+         FROM assessment_questions
+         WHERE assessment_id = $1
+         ORDER BY question_order ASC, id ASC
+         LIMIT 1`,
+        [assessment.id]
+      );
+
+      let questionId = existingQRes.rows[0]?.id;
+      if (!questionId) {
+        const createdQRes = await client.query(
+          `INSERT INTO assessment_questions (
+             assessment_id, question_text, question_type, correct_answer, marks, question_order
+           )
+           VALUES ($1, $2, 'essay', 'Instructor Rubric Evaluation', $3, 1)
+           RETURNING id`,
+          [assessment.id, assessment.title || 'Assignment Submission', Number(assessment.totalMarks) || 10.0]
+        );
+        questionId = createdQRes.rows[0].id;
+      }
+
+      const existingAttemptRes = await client.query(
+        `SELECT id, status, attempt_number AS "attemptNumber"
+         FROM assessment_attempts
+         WHERE assessment_id = $1 AND student_id = $2
+         ORDER BY attempt_number DESC
+         LIMIT 1`,
+        [assessment.id, studentId]
+      );
+
+      let attemptRow;
+      if (existingAttemptRes.rows.length > 0) {
+        const existing = existingAttemptRes.rows[0];
+        if (existing.status === 'graded') {
+          throw new ValidationError('This assignment has already been graded and cannot be resubmitted.');
+        }
+        const updateAttemptRes = await client.query(
+          `UPDATE assessment_attempts
+           SET status = 'submitted',
+               submitted_at = CURRENT_TIMESTAMP,
+               ip_address = COALESCE($1, ip_address),
+               user_agent = COALESCE($2, user_agent),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3
+           RETURNING id, assessment_id AS "assessmentId", student_id AS "studentId",
+                     status, submitted_at AS "submittedAt", total_marks AS "totalMarks"`,
+          [ipAddress || null, userAgent || null, existing.id]
+        );
+        attemptRow = updateAttemptRes.rows[0];
+      } else {
+        const insertAttemptRes = await client.query(
+          `INSERT INTO assessment_attempts (
+             assessment_id, student_id, attempt_number, started_at, submitted_at,
+             expires_at, total_marks, status, ip_address, user_agent
+           )
+           VALUES ($1, $2, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $3, $4, 'submitted', $5, $6)
+           RETURNING id, assessment_id AS "assessmentId", student_id AS "studentId",
+                     status, submitted_at AS "submittedAt", total_marks AS "totalMarks"`,
+          [
+            assessment.id,
+            studentId,
+            assessment.dueDate,
+            Number(assessment.totalMarks) || 10.0,
+            ipAddress || null,
+            userAgent || null,
+          ]
+        );
+        attemptRow = insertAttemptRes.rows[0];
+      }
+
+      const trimmedText = (submissionText || '').trim();
+      const trimmedUrl = (attachmentUrl || '').trim();
+      const combinedResponse = [trimmedText, trimmedUrl ? `Attachment: ${trimmedUrl}` : '']
+        .filter(Boolean)
+        .join('\n\n');
+
+      await client.query(
+        `INSERT INTO student_answers (
+           attempt_id, assessment_question_id, student_id, selected_option, text_response
+         )
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (attempt_id, assessment_question_id)
+         DO UPDATE SET
+           selected_option = EXCLUDED.selected_option,
+           text_response = EXCLUDED.text_response`,
+        [attemptRow.id, questionId, studentId, trimmedUrl || null, combinedResponse]
+      );
+
+      return attemptRow;
+    });
+  }
 }
 
 module.exports = AssessmentsRepository;

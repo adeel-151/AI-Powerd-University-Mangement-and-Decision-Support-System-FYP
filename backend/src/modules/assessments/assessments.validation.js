@@ -159,11 +159,21 @@ const overrideAntiCheatSchema = Joi.object({
   reason: Joi.string().trim().max(500).allow('', null),
 });
 
+const submitAssignmentSchema = Joi.object({
+  submissionText: Joi.string().trim().allow('', null),
+  attachmentUrl: Joi.string().trim().max(1000).allow('', null),
+})
+  .or('submissionText', 'attachmentUrl')
+  .messages({
+    'object.missing': 'Either submission text or an attachment URL must be provided.',
+  });
+
 module.exports = {
   createAssessmentSchema,
   updateAssessmentSchema,
   saveAttemptAnswersSchema,
   submitAttemptAnswersSchema,
+  submitAssignmentSchema,
   gradeSubmissionSchema,
   updateGradebookWeightsSchema,
   queryAssessmentsSchema,

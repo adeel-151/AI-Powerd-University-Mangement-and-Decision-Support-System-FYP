@@ -323,8 +323,12 @@ export default function CommandPalette({ isOpen, onClose }) {
     },
   ];
 
-  // Filter actions based on search query
-  const filteredActions = allActions.filter((item) => {
+  // Filter actions based on active user's roles and search query
+  const roleScopedActions = allActions.filter(
+    (item) => !item.roles || item.roles.some((r) => userRoles.includes(r))
+  );
+
+  const filteredActions = roleScopedActions.filter((item) => {
     if (!query) return true;
     const q = query.toLowerCase();
     return (
@@ -332,6 +336,9 @@ export default function CommandPalette({ isOpen, onClose }) {
       item.category.toLowerCase().includes(q)
     );
   });
+
+  const safeSelectedIndex =
+    filteredActions.length > 0 ? Math.min(selectedIndex, filteredActions.length - 1) : 0;
 
   // Handle keyboard navigation
   useEffect(() => {
@@ -344,12 +351,12 @@ export default function CommandPalette({ isOpen, onClose }) {
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex((prev) =>
-          prev === 0 ? (filteredActions.length || 1) - 1 : prev - 1
+          prev <= 0 ? Math.max(0, filteredActions.length - 1) : prev - 1
         );
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (filteredActions[selectedIndex]) {
-          filteredActions[selectedIndex].action();
+        if (filteredActions[safeSelectedIndex]) {
+          filteredActions[safeSelectedIndex].action();
           onClose();
         }
       } else if (e.key === 'Escape') {
@@ -360,17 +367,18 @@ export default function CommandPalette({ isOpen, onClose }) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, selectedIndex, filteredActions, onClose]);
-
-  // Reset selected index when query changes
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+  }, [isOpen, safeSelectedIndex, filteredActions, onClose]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command Palette"
+    >
       <div
         className="modal-surface rounded-2xl w-full max-w-xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
@@ -383,15 +391,20 @@ export default function CommandPalette({ isOpen, onClose }) {
             autoFocus
             placeholder="Search portal pages, commands, or quick actions..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             className="flex-1 bg-transparent border-none text-sm text-foreground focus:outline-none placeholder:text-muted-foreground font-medium"
           />
           <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono bg-secondary text-muted-foreground border border-border">
             ESC
           </kbd>
           <button
+            type="button"
             onClick={onClose}
             className="btn-icon-sm"
+            aria-label="Close Command Palette"
           >
             <X className="w-4 h-4" />
           </button>
@@ -406,7 +419,7 @@ export default function CommandPalette({ isOpen, onClose }) {
           ) : (
             filteredActions.map((item, index) => {
               const Icon = item.icon;
-              const isSelected = index === selectedIndex;
+              const isSelected = index === safeSelectedIndex;
 
               return (
                 <div
@@ -456,16 +469,16 @@ export default function CommandPalette({ isOpen, onClose }) {
         </div>
 
         {/* Footer shortcuts */}
-        <div className="px-4 py-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="modal-footer px-4 py-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
           <div className="flex items-center gap-2">
             <span>Navigation:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">↑</kbd>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">↓</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-secondary text-foreground border border-border font-mono text-[10px]">↑</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-secondary text-foreground border border-border font-mono text-[10px]">↓</kbd>
             <span>Select:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">↵</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-secondary text-foreground border border-border font-mono text-[10px]">↵</kbd>
           </div>
           <div className="flex items-center gap-1.5 font-medium">
-            <BrandIcon className="w-3.5 h-3.5" />
+            <BrandIcon theme={theme === 'dark' ? 'dark' : 'light'} className="w-3.5 h-3.5" />
             <span>UniSmart AI Spotlight</span>
           </div>
         </div>

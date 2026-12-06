@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
 import {
   Printer,
   X,
@@ -16,6 +17,7 @@ import {
   ArrowRight,
   Eye,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { printElementById } from '../../lib/print-document';
 import { BrandLogo, BrandIcon } from '../common/brand-logo';
@@ -25,31 +27,40 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
   const [vivaBypassHold, setVivaBypassHold] = useState(false);
 
   // Fetch verified Admit Card & Financial Clearance from backend
-  const { data: admitCardData, isLoading } = useQuery({
+  const { data: admitCardData, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-admit-card'],
     queryFn: async () => {
       const res = await api.get('/exams/admit-card');
-      return res?.data?.data || null;
+      return res?.data || null;
     },
     enabled: isOpen,
     staleTime: 30000,
   });
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const candidate = admitCardData?.student || initialStudent || {
-    fullName: 'Adeel Ahmad',
-    rollNumber: 'US-2022-CS-00001',
-    registrationNo: 'REG-2022-CS-00001',
-    programName: 'Bachelor of Science in Computer Science',
-    currentSemester: 5,
+    fullName: 'Student',
+    rollNumber: 'N/A',
+    registrationNo: 'N/A',
+    programName: 'N/A',
+    currentSemester: null,
   };
 
   const clearance = admitCardData?.financialClearance || {
-    isCleared: true,
-    status: 'Fully Cleared',
+    isCleared: false,
+    status: isError ? 'Unavailable' : 'Pending Verification',
     holdPlaced: false,
-    remarks: 'Account in good standing.',
+    remarks: isError ? 'Unable to verify clearance status.' : 'Awaiting clearance verification.',
   };
 
   const isFinancialHoldActive = clearance.holdPlaced && !vivaBypassHold;
@@ -110,9 +121,15 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
+    >
       {/* Modal Dialog Shell */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Examination Admit Card"
         className="modal-surface rounded-3xl w-full max-w-4xl relative my-auto flex flex-col max-h-[94vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -165,19 +182,29 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
           </div>
         </div>
 
-        {/* 2. Loading State */}
+        {/* 2. Loading & Error State */}
         {isLoading ? (
-          <div className="p-16 flex flex-col items-center justify-center space-y-3 bg-slate-100/80 dark:bg-slate-950">
+          <div className="p-16 flex flex-col items-center justify-center space-y-3 bg-secondary/40">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
             <p className="text-xs font-semibold text-muted-foreground">
               Verifying student clearance credentials & live exam hall seating...
             </p>
           </div>
+        ) : isError ? (
+          <div className="p-12 text-center space-y-3 bg-secondary/40">
+            <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
+            <p className="text-sm font-bold text-foreground">Unable to load examination admit card</p>
+            <p className="text-xs text-muted-foreground">{getErrorMessage(error, 'Please try again later.')}</p>
+            <button type="button" onClick={() => refetch()} className="btn-secondary btn-sm mx-auto">
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
         ) : isFinancialHoldActive ? (
           /* ================================================================= */
           /* FINANCIAL HOLD INTERACTIVE NOTICE (Cross-Module Fee Synergy)      */
           /* ================================================================= */
-          <div className="p-6 sm:p-10 bg-slate-100/80 dark:bg-slate-950 overflow-y-auto space-y-6">
+          <div className="p-6 sm:p-10 bg-secondary/40 overflow-y-auto space-y-6">
             <div className="max-w-2xl mx-auto rounded-3xl bg-card border border-rose-500/30 p-6 sm:p-8 space-y-6 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full blur-3xl pointer-events-none" />
 
@@ -289,26 +316,26 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
                   <div>
                     <span className="text-slate-500 block text-[10px] uppercase font-semibold">Registration No:</span>
                     <span className="font-mono font-bold text-slate-900 text-sm">
-                      {candidate.registrationNo || '2022-USAI-00142'}
+                      {candidate?.registrationNo || 'N/A'}
                     </span>
                   </div>
 
                   <div>
                     <span className="text-slate-500 block text-[10px] uppercase font-semibold">Candidate Name:</span>
                     <span className="font-bold text-slate-900 text-sm">
-                      {candidate.fullName}
+                      {candidate?.fullName || 'N/A'}
                     </span>
                   </div>
 
                   <div>
                     <span className="text-slate-500 block text-[10px] uppercase font-semibold">Degree Program:</span>
-                    <span className="font-semibold text-slate-800">{candidate.programName || 'BS Computer Science'}</span>
+                    <span className="font-semibold text-slate-800">{candidate?.programName || 'N/A'}</span>
                   </div>
 
                   <div>
                     <span className="text-slate-500 block text-[10px] uppercase font-semibold">Current Semester:</span>
                     <span className="font-semibold text-slate-800">
-                      Semester {candidate.currentSemester || 5} (Regular)
+                      {candidate?.currentSemester ? `Semester ${candidate.currentSemester} (Regular)` : 'N/A'}
                     </span>
                   </div>
 
@@ -316,7 +343,7 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
                     <span className="text-slate-500 block text-[10px] uppercase font-semibold">Financial Standing:</span>
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      {clearance.status === 'Fully Cleared' ? 'Cleared & Verified' : 'Viva Exemption Granted'}
+                      {clearance?.status === 'Fully Cleared' ? 'Cleared & Verified' : clearance?.status || 'Verified'}
                     </span>
                   </div>
 
@@ -335,7 +362,8 @@ export default function AdmitCardModal({ isOpen, onClose, student: initialStuden
                     <QrCode className="w-full h-full text-slate-900" />
                   </div>
                   <span className="text-[10px] font-mono font-extrabold text-slate-900 mt-2">
-                    {admitCardData?.admitCardNumber || `AC-2026-${candidate.rollNumber?.replace(/[^a-zA-Z0-9]/g, '')}`}
+                    {admitCardData?.admitCardNumber ||
+                      `AC-2026-${(candidate?.rollNumber || 'STUDENT').replace(/[^a-zA-Z0-9]/g, '')}`}
                   </span>
                   <span className="text-[8.5px] text-slate-500 font-mono">
                     SHA256: 8F2A-99B4

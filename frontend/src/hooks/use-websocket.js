@@ -179,11 +179,17 @@ export function useWebSocket() {
               touchEvent();
               queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TIMETABLE_STUDIO });
               queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TIMETABLE_SLOTS });
+              queryClient.invalidateQueries({ queryKey: ['student-timetable-slots'] });
+              queryClient.invalidateQueries({ queryKey: ['student-full-timetable'] });
+              queryClient.invalidateQueries({ queryKey: ['student-weekly-schedule'] });
               break;
 
             case 'attendance_updated':
               touchEvent();
               queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ATTENDANCE_SESSIONS });
+              queryClient.invalidateQueries({ queryKey: ['student-attendance-summary'] });
+              queryClient.invalidateQueries({ queryKey: ['student-attendance-page'] });
+              queryClient.invalidateQueries({ queryKey: ['teacher-attendance-risk-cockpit'] });
               break;
 
             case 'proctoring_alert': {

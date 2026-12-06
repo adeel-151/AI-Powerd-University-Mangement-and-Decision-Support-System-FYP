@@ -1,7 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import api from '../../lib/api';
+import api, { unwrapApiData, unwrapPaginatedResponse } from '../../lib/api';
+import { QUERY_KEYS } from '../../lib/query-keys';
+import { getErrorMessage } from '../../lib/error-utils';
+import { safeFormatDate } from '../../lib/formatters';
 import { openAiCopilot } from '../../lib/copilot';
 import { printElementById } from '../../lib/print-document';
 import {
@@ -74,6 +77,7 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [aiWarningTab, setAiWarningTab] = useState('all'); // 'all' | 'probation' | 'attendance' | 'honor'
+  const simTimerRef = useRef(null);
 
   // Strategic Decision Simulator Modal State
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
@@ -81,6 +85,23 @@ export default function AdminDashboard() {
   const [simDept, setSimDept] = useState('all');
   const [isSimulating, setIsSimulating] = useState(false);
   const [simReport, setSimReport] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (simTimerRef.current) clearTimeout(simTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSimulatorOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsSimulatorOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSimulatorOpen]);
 
   // 1. Live Institutional Overview (Aggregated KPI metrics directly from PostgreSQL)
   const {
@@ -90,17 +111,17 @@ export default function AdminDashboard() {
     queryKey: ['admin-institutional-overview'],
     queryFn: async () => {
       const res = await api.get('/analytics/dashboard');
-      return res.data?.data || res.data || {};
+      return unwrapApiData(res, {});
     },
     refetchInterval: 30000,
   });
 
   // 2. Live System Metrics (Memory, Node.js uptime, DB Pool)
   const { data: metricsData, refetch: refetchMetrics } = useQuery({
-    queryKey: ['system-metrics'],
+    queryKey: QUERY_KEYS.SYSTEM_METRICS,
     queryFn: async () => {
       const res = await api.get('/metrics');
-      return res.data?.data || res.data || {};
+      return unwrapApiData(res, {});
     },
     refetchInterval: 15000,
   });
@@ -110,8 +131,9 @@ export default function AdminDashboard() {
     queryKey: ['admin-academic-sessions'],
     queryFn: async () => {
       const res = await api.get('/academic-sessions');
-      const sessions = Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
-      return sessions.find((s) => s.is_active) || sessions[0] || null;
+      const raw = unwrapApiData(res, []);
+      const sessions = Array.isArray(raw) ? raw : [];
+      return sessions.find((s) => Boolean(s.isActive ?? s.is_active)) || sessions[0] || null;
     },
   });
 
@@ -120,7 +142,7 @@ export default function AdminDashboard() {
     queryKey: ['admin-attendance-risk'],
     queryFn: async () => {
       const res = await api.get('/analytics/attendance-risk?limit=10');
-      const list = res.data?.data || res.data;
+      const list = unwrapApiData(res, []);
       return Array.isArray(list) ? list : [];
     },
   });
@@ -130,7 +152,7 @@ export default function AdminDashboard() {
     queryKey: ['admin-gpa-distribution'],
     queryFn: async () => {
       const res = await api.get('/analytics/gpa-distribution');
-      return res.data?.data || res.data || {};
+      return unwrapApiData(res, {});
     },
   });
 
@@ -139,7 +161,7 @@ export default function AdminDashboard() {
     queryKey: ['admin-department-performance'],
     queryFn: async () => {
       const res = await api.get('/analytics/department-performance');
-      const list = res.data?.data || res.data;
+      const list = unwrapApiData(res, []);
       return Array.isArray(list) ? list : [];
     },
   });
@@ -149,8 +171,7 @@ export default function AdminDashboard() {
     queryKey: ['admin-students-directory-quick'],
     queryFn: async () => {
       const res = await api.get('/students?limit=25');
-      const list = res.data?.data || res.data;
-      return Array.isArray(list) ? list : [];
+      return unwrapPaginatedResponse(res, 25).items;
     },
   });
 
@@ -159,7 +180,7 @@ export default function AdminDashboard() {
     queryKey: ['admin-pending-change-requests-count'],
     queryFn: async () => {
       const res = await api.get('/profile/requests?status=pending');
-      const list = res.data?.data || res.data;
+      const list = unwrapApiData(res, []);
       return Array.isArray(list) ? list : [];
     },
   });
@@ -169,10 +190,19 @@ export default function AdminDashboard() {
     queryKey: ['admin-recent-audit-logs'],
     queryFn: async () => {
       const res = await api.get('/audit-logs?limit=8');
-      const list = res.data?.data || res.data;
-      return Array.isArray(list) ? list : [];
+      return unwrapPaginatedResponse(res, 8).items;
     },
     refetchInterval: 20000,
+  });
+
+  // 10. Live Institutional AI Risk Telemetry
+  const { data: aiRiskTelemetryData, refetch: refetchAiRisk } = useQuery({
+    queryKey: ['admin-ai-risk-telemetry'],
+    queryFn: async () => {
+      const res = await api.get('/ai/risk/telemetry');
+      return unwrapApiData(res, null);
+    },
+    staleTime: 30000,
   });
 
   // Synchronize all dashboard telemetry
@@ -184,22 +214,33 @@ export default function AdminDashboard() {
     refetchDepts();
     refetchRequests();
     refetchAudit();
+    refetchAiRisk();
     toast.success('Institutional executive telemetry synchronized with PostgreSQL.');
   };
 
-  // Real Database Snapshot Action
+  // Real Database Snapshot Action (Authenticated Blob download)
   const handleManualBackup = async () => {
     setIsBackingUp(true);
     try {
       const res = await api.post('/system/backup');
-      const data = res.data?.data || res.data;
+      const data = unwrapApiData(res, {});
       toast.success(
         `Snapshot '${data.filename}' (${data.fileSizeKb} KB) created across ${data.tablesCount} tables!`
       );
-      const downloadUrl = `${api.defaults.baseURL || '/api/v1'}/system/backup/download/${data.filename}`;
-      window.open(downloadUrl, '_blank');
+      const filePayload = await api.get(`/system/backup/download/${encodeURIComponent(data.filename)}`, {
+        responseType: 'blob',
+      });
+      const blob = filePayload instanceof Blob ? filePayload : new Blob([filePayload], { type: 'application/sql' });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = data.filename || 'unismart-backup.sql';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Database snapshot trigger failed.');
+      toast.error(getErrorMessage(err, 'Database snapshot trigger failed.'));
     } finally {
       setIsBackingUp(false);
     }
@@ -216,43 +257,53 @@ export default function AdminDashboard() {
     [departmentsData]
   );
 
-  // Compute live values with fallback baselines
-  const activeStudents = overviewData?.activeStudentsCount ?? 1354;
-  const activeFaculty = overviewData?.activeFacultyCount ?? 62;
-  const totalCourses = overviewData?.totalCoursesCount ?? 288;
-  const totalPrograms = overviewData?.totalProgramsCount ?? 6;
-  const avgCgpa = overviewData?.averageInstitutionalCgpa ?? '2.48';
-  const openGrievances = overviewData?.openGrievancesCount ?? 190;
+  // Compute live values (strictly zero / unset when no DB records exist)
+  const activeStudents = Number(overviewData?.activeStudentsCount ?? 0);
+  const activeFaculty = Number(overviewData?.activeFacultyCount ?? 0);
+  const totalCourses = Number(overviewData?.totalCoursesCount ?? 0);
+  const totalPrograms = Number(overviewData?.totalProgramsCount ?? 0);
+  const avgCgpa =
+    overviewData?.averageInstitutionalCgpa !== null &&
+    overviewData?.averageInstitutionalCgpa !== undefined &&
+    Number(overviewData.averageInstitutionalCgpa) > 0
+      ? Number(overviewData.averageInstitutionalCgpa).toFixed(2)
+      : '0.00';
+  const openGrievances = Number(overviewData?.openGrievancesCount ?? 0);
 
-  const memoryRss = metricsData?.system?.memory?.rssMb || 87;
-  const totalRequests = metricsData?.traffic?.totalRequests || 54;
-  const dbConnections = metricsData?.database?.totalConnections || 1;
+  const memoryRss = Number(metricsData?.system?.memory?.rssMb ?? 0);
+  const totalRequests = Number(metricsData?.traffic?.totalRequests ?? 0);
+  const dbConnections = Number(metricsData?.database?.totalConnections ?? 0);
 
-  // Identify students below probation limit (< 2.75) and Dean's Honor Roll (>= 3.80)
+  // Identify graded students below probation threshold (< 2.00, excluding fresh Semester 1 0.00 intake) and Dean's Honor Roll (>= 3.80)
   const { probationStudents, honorStudents } = useMemo(() => {
     const rawList = Array.isArray(studentsData) ? studentsData : (studentsData?.data || []);
     const list = Array.isArray(rawList) ? rawList : [];
-    const probation = list.filter((s) => parseFloat(s.cgpa) < 2.75);
-    const honor = list.filter((s) => parseFloat(s.cgpa) >= 3.80);
+    const probation = list.filter((s) => {
+      const val = Number(s.cgpa);
+      const isFreshIntake = Number(s.currentSemester || 1) <= 1 && (!s.cgpa || val === 0);
+      return !isFreshIntake && Number.isFinite(val) && val > 0 && val < 2.0;
+    });
+    const honor = list.filter((s) => Number(s.cgpa) >= 3.8);
     return { probationStudents: probation, honorStudents: honor };
   }, [studentsData]);
 
   // GPA Distribution calculations
   const gpaStats = useMemo(() => {
-    const total = gpaDistributionData?.totalGradedStudents || 1354;
-    const distinction = gpaDistributionData?.firstClassDistinction || 268;
-    const upper = gpaDistributionData?.upperSecondClass || 271;
-    const lower = gpaDistributionData?.lowerSecondClass || 273;
-    const pass = gpaDistributionData?.passClass || 177;
-    const probation = gpaDistributionData?.academicWarningProbation || 365;
+    const total = Number(gpaDistributionData?.totalGradedStudents ?? 0);
+    const distinction = Number(gpaDistributionData?.firstClassDistinction ?? 0);
+    const upper = Number(gpaDistributionData?.upperSecondClass ?? 0);
+    const lower = Number(gpaDistributionData?.lowerSecondClass ?? 0);
+    const pass = Number(gpaDistributionData?.passClass ?? 0);
+    const probation = Number(gpaDistributionData?.academicWarningProbation ?? 0);
+    const pct = (count) => (total > 0 ? Math.round((count / total) * 100) : 0);
 
     return {
       total,
-      distinction: { count: distinction, pct: Math.round((distinction / total) * 100) },
-      upper: { count: upper, pct: Math.round((upper / total) * 100) },
-      lower: { count: lower, pct: Math.round((lower / total) * 100) },
-      pass: { count: pass, pct: Math.round((pass / total) * 100) },
-      probation: { count: probation, pct: Math.round((probation / total) * 100) },
+      distinction: { count: distinction, pct: pct(distinction) },
+      upper: { count: upper, pct: pct(upper) },
+      lower: { count: lower, pct: pct(lower) },
+      pass: { count: pass, pct: pct(pass) },
+      probation: { count: probation, pct: pct(probation) },
     };
   }, [gpaDistributionData]);
 
@@ -316,20 +367,22 @@ export default function AdminDashboard() {
 
   // Compute semester timeline progress
   const semesterProgress = useMemo(() => {
-    if (!sessionsData?.start_date || !sessionsData?.end_date) {
-      return { percentage: 50, currentWeek: 8, totalWeeks: 16 };
+    const startRaw = sessionsData?.startDate ?? sessionsData?.start_date;
+    const endRaw = sessionsData?.endDate ?? sessionsData?.end_date;
+    if (!startRaw || !endRaw) {
+      return { percentage: 0, currentWeek: 1, totalWeeks: 16 };
     }
-    const start = new Date(sessionsData.start_date).getTime();
-    const end = new Date(sessionsData.end_date).getTime();
+    const start = new Date(startRaw).getTime();
+    const end = new Date(endRaw).getTime();
     const now = Date.now();
+    const totalDuration = Math.max(1, end - start);
+    const totalWeeks = Math.max(1, Math.round(totalDuration / (1000 * 60 * 60 * 24 * 7)));
 
-    if (now <= start) return { percentage: 0, currentWeek: 1, totalWeeks: 16 };
-    if (now >= end) return { percentage: 100, currentWeek: 16, totalWeeks: 16 };
+    if (now <= start) return { percentage: 0, currentWeek: 1, totalWeeks };
+    if (now >= end) return { percentage: 100, currentWeek: totalWeeks, totalWeeks };
 
-    const totalDuration = end - start;
     const elapsed = now - start;
     const pct = Math.min(100, Math.max(0, Math.round((elapsed / totalDuration) * 100)));
-    const totalWeeks = Math.max(1, Math.round(totalDuration / (1000 * 60 * 60 * 24 * 7)));
     const currentWeek = Math.min(totalWeeks, Math.max(1, Math.round(elapsed / (1000 * 60 * 60 * 24 * 7))));
 
     return { percentage: pct, currentWeek, totalWeeks };
@@ -338,30 +391,36 @@ export default function AdminDashboard() {
   // DSS Data 1: Cross-Department Performance Benchmark Matrix
   const deptPerformanceData = useMemo(() => {
     if (!departments || departments.length === 0) {
-      return [
-        { code: 'CS', name: 'Computer Science', cgpa: 3.14, students: 420, faculty: 18, compliance: 91 },
-        { code: 'SE', name: 'Software Engineering', cgpa: 3.28, students: 310, faculty: 14, compliance: 93 },
-        { code: 'EE', name: 'Electrical Engineering', cgpa: 2.82, students: 240, faculty: 12, compliance: 84 },
-        { code: 'BBA', name: 'Business Administration', cgpa: 2.95, students: 260, faculty: 11, compliance: 87 },
-        { code: 'AI', name: 'Artificial Intelligence', cgpa: 3.20, students: 124, faculty: 7, compliance: 94 },
-      ];
+      return [];
     }
     return departments.map((d, i) => ({
       code: d.departmentCode || d.code || `D${i + 1}`,
       name: d.departmentName || d.name || 'Department',
-      cgpa: parseFloat(d.averageCgpa) || [3.14, 3.28, 2.82, 2.95, 3.20][i % 5],
-      students: d.studentCount || [420, 310, 240, 260, 124][i % 5],
-      faculty: d.facultyCount || [18, 14, 12, 11, 7][i % 5],
-      compliance: [91, 93, 84, 87, 94][i % 5],
+      cgpa: Number(d.averageCgpa ?? 0),
+      students: Number(d.studentCount ?? 0),
+      faculty: Number(d.facultyCount ?? 0),
+      compliance: Number(d.attendanceCompliance ?? 0),
     }));
   }, [departments]);
 
-  // DSS Data 2: Institutional AI Dropout & Retention Risk Tree
-  const dropoutRiskData = [
-    { name: 'Low Risk / Regular', value: 72, color: EXECUTIVE_CHART_COLORS.emerald, detail: '975 Regular Students' },
-    { name: 'Moderate Risk', value: 18, color: EXECUTIVE_CHART_COLORS.amber, detail: '244 Borderline Attendance/GPA' },
-    { name: 'Critical Attrition', value: 10, color: EXECUTIVE_CHART_COLORS.crimson, detail: '135 Immediate Intervention' },
-  ];
+  // DSS Data 2: Institutional AI Dropout & Retention Risk Breakdown
+  const { dropoutRiskData, retentionRatePercent, totalMonitoredRisk } = useMemo(() => {
+    const low = Number(aiRiskTelemetryData?.lowRiskCount ?? 0);
+    const mod = Number(aiRiskTelemetryData?.moderateRiskCount ?? 0);
+    const high = Number(aiRiskTelemetryData?.highRiskCount ?? 0);
+    const total = Number(aiRiskTelemetryData?.totalMonitored ?? (low + mod + high));
+    const pct = (val) => (total > 0 ? Math.round((val / total) * 100) : 0);
+    const retention = total > 0 ? Number((((low + mod * 0.5) / total) * 100).toFixed(1)) : null;
+    return {
+      totalMonitoredRisk: total,
+      retentionRatePercent: retention,
+      dropoutRiskData: [
+        { name: 'Low Risk / Regular', value: pct(low), count: low, color: EXECUTIVE_CHART_COLORS.emerald, detail: `${low} Regular Students` },
+        { name: 'Moderate Risk', value: pct(mod), count: mod, color: EXECUTIVE_CHART_COLORS.amber, detail: `${mod} Borderline Attendance/GPA` },
+        { name: 'Critical Attrition', value: pct(high), count: high, color: EXECUTIVE_CHART_COLORS.crimson, detail: `${high} Immediate Intervention` },
+      ],
+    };
+  }, [aiRiskTelemetryData]);
 
   // DSS Data 3: Tuition Fee Recovery Runway & Fiscal Velocity
   const fiscalRunwayData = [
@@ -375,7 +434,8 @@ export default function AdminDashboard() {
   // Run Strategic Decision Simulation
   const handleRunSimulation = () => {
     setIsSimulating(true);
-    setTimeout(() => {
+    if (simTimerRef.current) clearTimeout(simTimerRef.current);
+    simTimerRef.current = setTimeout(() => {
       let report = {};
       if (simDimension === 'retention') {
         report = {
@@ -539,11 +599,11 @@ export default function AdminDashboard() {
 
           <button
             type="button"
-            onClick={() => navigate('/admin/students')}
+            onClick={() => navigate('/admin/ai-analytics')}
             className={openGrievances > 0 ? 'btn-soft-danger' : 'btn-secondary'}
           >
             <HelpCircle className="w-3.5 h-3.5" />
-            <span>Unresolved Grievances</span>
+            <span>Alerts &amp; Grievances</span>
             {openGrievances > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-mono font-bold text-[10px]">
                 {openGrievances} Open
@@ -660,8 +720,8 @@ export default function AdminDashboard() {
                 <span className="font-mono text-xs text-muted-foreground">({sessionsData?.code || '2026-FALL'})</span>
               </h3>
               <p className="text-xs text-muted-foreground">
-                Term Timeline: {sessionsData?.start_date ? new Date(sessionsData.start_date).toLocaleDateString() : 'Aug 31, 2026'} —{' '}
-                {sessionsData?.end_date ? new Date(sessionsData.end_date).toLocaleDateString() : 'Jan 30, 2027'}
+                Term Timeline: {safeFormatDate(sessionsData?.startDate ?? sessionsData?.start_date, 'Dates TBA')} —{' '}
+                {safeFormatDate(sessionsData?.endDate ?? sessionsData?.end_date, 'Dates TBA')}
               </p>
             </div>
           </div>
@@ -804,7 +864,7 @@ export default function AdminDashboard() {
                       }}
                     />
                     <ReferenceLine
-                      y={parseFloat(avgCgpa) || 2.48}
+                      y={parseFloat(avgCgpa) || 0}
                       stroke={EXECUTIVE_CHART_COLORS.gold}
                       strokeDasharray="4 4"
                       label={{
@@ -855,17 +915,24 @@ export default function AdminDashboard() {
                   </p>
                 </div>
                 <span className="badge-success font-mono">
-                  90.0% Retention
+                  {retentionRatePercent !== null ? `${retentionRatePercent}% Retention` : 'Not Evaluated'}
                 </span>
               </div>
 
               {/* Donut Chart Container */}
+              {totalMonitoredRisk === 0 ? (
+                <div className="h-52 w-full flex flex-col items-center justify-center text-center text-xs text-muted-foreground gap-1.5">
+                  <BrainCircuit className="w-6 h-6 text-primary/40" />
+                  <p className="font-semibold text-foreground">No AI retention assessments logged</p>
+                  <p className="text-[11px] max-w-xs">Run predictions in AI Analytics Hub to view dropout distribution.</p>
+                </div>
+              ) : (
               <div className="h-52 w-full flex items-center justify-center relative pt-2">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={dropoutRiskData}
-                      dataKey="value"
+                      dataKey="count"
                       nameKey="name"
                       cx="50%"
                       cy="50%"
@@ -885,10 +952,11 @@ export default function AdminDashboard() {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-2xl font-black text-foreground">90%</span>
+                  <span className="text-2xl font-black text-foreground">{Math.round(retentionRatePercent ?? 0)}%</span>
                   <span className="text-[10px] text-muted-foreground uppercase font-bold">Retention</span>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Risk Legend Breakdown */}

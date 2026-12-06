@@ -5,15 +5,18 @@ class AnalyticsService {
     return AnalyticsRepository.getInstitutionalOverview();
   }
 
-  static async getAttendanceRiskCohort(limit, teacherId) {
+  static async getAttendanceRiskCohort(limit, teacherId, departmentId) {
     return AnalyticsRepository.getAttendanceRiskCohort(
       limit ? parseInt(limit, 10) : 50,
-      teacherId ? parseInt(teacherId, 10) : null
+      teacherId ? parseInt(teacherId, 10) : null,
+      departmentId ? parseInt(departmentId, 10) : null
     );
   }
 
-  static async getGpaDistribution() {
-    return AnalyticsRepository.getGpaDistribution();
+  static async getGpaDistribution(departmentId) {
+    return AnalyticsRepository.getGpaDistribution(
+      departmentId ? parseInt(departmentId, 10) : null
+    );
   }
 
   static async getDepartmentPerformance() {

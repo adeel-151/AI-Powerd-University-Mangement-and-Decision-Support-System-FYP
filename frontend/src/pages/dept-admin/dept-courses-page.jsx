@@ -1,6 +1,8 @@
-import { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useState, useMemo, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { api, unwrapPaginatedResponse } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
+import { SEMESTER_NAMES } from '../../lib/formatters';
 import { useAuthStore } from '../../store/auth.store';
 import {
   BookOpen,
@@ -23,19 +25,9 @@ import {
   FlaskConical,
   FolderGit2,
   Compass,
+  ShieldAlert,
 } from 'lucide-react';
 import { toast } from 'sonner';
-
-const SEMESTER_NAMES = {
-  1: 'Semester 1 • Freshman Fall',
-  2: 'Semester 2 • Freshman Spring',
-  3: 'Semester 3 • Sophomore Fall',
-  4: 'Semester 4 • Sophomore Spring',
-  5: 'Semester 5 • Junior Fall',
-  6: 'Semester 6 • Junior Spring',
-  7: 'Semester 7 • Senior Fall',
-  8: 'Semester 8 • Senior Spring',
-};
 
 const COURSE_TYPES = ['Core', 'Elective', 'General', 'Lab', 'Project'];
 
@@ -77,8 +69,8 @@ const getTypeBadge = (type) => {
 export default function DeptCoursesPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const departmentId = user?.departmentId || 1;
-  const deptName = user?.departmentName || 'Computer Science';
+  const departmentId = user?.departmentId ?? null;
+  const deptName = user?.departmentName || 'Department';
 
   // Navigation & Filtering States
   const [selectedSemester, setSelectedSemester] = useState('all'); // 'all' or 1..8
@@ -148,6 +140,8 @@ export default function DeptCoursesPage() {
   const {
     data: coursesData,
     isLoading: isCoursesLoading,
+    isError: isCoursesError,
+    error: coursesError,
     refetch: refetchCourses,
     isFetching,
   } = useQuery({
@@ -176,17 +170,28 @@ export default function DeptCoursesPage() {
       }
 
       const res = await api.get(`/courses?${params.toString()}`);
-      return res?.data?.data || res?.data || { items: [], total: 0 };
+      return unwrapPaginatedResponse(res, selectedSemester === 'all' ? 100 : 20);
     },
+    enabled: Boolean(departmentId),
+    placeholderData: keepPreviousData,
     staleTime: 30000,
   });
 
-  const coursesList = useMemo(
-    () => (Array.isArray(coursesData) ? coursesData : coursesData?.items || coursesData?.data || []),
-    [coursesData]
-  );
-  const totalCourses = coursesData?.total ?? coursesList.length;
-  const totalPages = Math.max(1, Math.ceil(totalCourses / 20));
+  useEffect(() => {
+    if (!isAddModalOpen && !editingCourse) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsAddModalOpen(false);
+        setEditingCourse(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAddModalOpen, editingCourse]);
+
+  const coursesList = useMemo(() => coursesData?.items || [], [coursesData]);
+  const totalCourses = coursesData?.pagination?.total ?? coursesList.length;
+  const totalPages = coursesData?.pagination?.totalPages ?? 1;
 
   // Partition courses by semester for Roadmap view
   const coursesBySemester = useMemo(() => {
@@ -220,7 +225,7 @@ export default function DeptCoursesPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-telemetry'] });
     },
     onError: (err) => {
-      toast.error(err?.message || 'Failed to create course.');
+      toast.error(getErrorMessage(err, 'Failed to create course.'));
     },
   });
 
@@ -238,7 +243,7 @@ export default function DeptCoursesPage() {
       queryClient.invalidateQueries({ queryKey: ['dept-courses-summary'] });
     },
     onError: (err) => {
-      toast.error(err?.message || 'Failed to update course.');
+      toast.error(getErrorMessage(err, 'Failed to update course.'));
     },
   });
 
@@ -428,14 +433,16 @@ export default function DeptCoursesPage() {
             </div>
             <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border">
               <button
+                type="button"
                 onClick={() => setViewMode('roadmap')}
-                className={viewMode === 'roadmap' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${viewMode === 'roadmap' ? 'btn-tab-active' : ''}`}
               >
                 Roadmap View
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('table')}
-                className={viewMode === 'table' ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${viewMode === 'table' ? 'btn-tab-active' : ''}`}
               >
                 Catalog Table
               </button>
@@ -445,16 +452,17 @@ export default function DeptCoursesPage() {
           {/* Horizontal Semester Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5 scrollbar-thin">
             <button
+              type="button"
               onClick={() => {
                 setSelectedSemester('all');
                 setPage(1);
               }}
-              className={selectedSemester === 'all' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${selectedSemester === 'all' ? 'btn-tab-active' : ''}`}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>All Semesters</span>
               <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
                   selectedSemester === 'all'
                     ? 'bg-white/20 text-white'
                     : 'bg-muted text-muted-foreground'
@@ -466,23 +474,24 @@ export default function DeptCoursesPage() {
 
             {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
               const semSummary = semesterSummaryList.find((s) => Number(s.semester) === sem);
-              const courseCount = semSummary ? semSummary.courseCount : 6;
-              const totalCredits = semSummary ? semSummary.totalCredits : 14;
+              const courseCount = semSummary ? semSummary.courseCount : 0;
+              const totalCredits = semSummary ? semSummary.totalCredits : 0;
               const isSelected = selectedSemester === String(sem);
 
               return (
                 <button
+                  type="button"
                   key={sem}
                   onClick={() => {
                     setSelectedSemester(String(sem));
                     setPage(1);
                   }}
-                  className={isSelected ? 'btn-tab-active' : 'btn-tab'}
+                  className={`btn-tab ${isSelected ? 'btn-tab-active' : ''}`}
                 >
                   <span className="whitespace-nowrap">Sem&nbsp;{sem}</span>
                   <div className="flex items-center gap-1">
                     <span
-                      className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
                         isSelected ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
                       }`}
                     >
@@ -542,16 +551,18 @@ export default function DeptCoursesPage() {
               <Filter className="w-3 h-3" /> Type:
             </span>
             <button
+              type="button"
               onClick={() => setSelectedType('all')}
-              className={selectedType === 'all' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${selectedType === 'all' ? 'btn-tab-active' : ''}`}
             >
               All
             </button>
             {COURSE_TYPES.map((type) => (
               <button
+                type="button"
                 key={type}
                 onClick={() => setSelectedType(type)}
-                className={selectedType === type ? 'btn-tab-active' : 'btn-tab'}
+                className={`btn-tab ${selectedType === type ? 'btn-tab-active' : ''}`}
               >
                 {type}
               </button>
@@ -567,6 +578,17 @@ export default function DeptCoursesPage() {
           <span className="text-xs font-bold text-foreground">
             Loading semester curriculum telemetry...
           </span>
+        </div>
+      ) : isCoursesError ? (
+        <div className="bento-card py-16 text-center space-y-3 border border-destructive/30">
+          <ShieldAlert className="w-8 h-8 text-destructive mx-auto" />
+          <div className="text-base font-bold text-foreground">Unable to load department courses</div>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            {getErrorMessage(coursesError, 'Failed to load curriculum catalog.')}
+          </p>
+          <button type="button" onClick={() => refetchCourses()} className="btn-secondary btn-sm">
+            Retry
+          </button>
         </div>
       ) : coursesList.length === 0 ? (
         <div className="bento-card py-16 text-center space-y-3">
@@ -856,8 +878,17 @@ export default function DeptCoursesPage() {
 
       {/* 5. Add / Edit Course Modal - Pure White Dialogue with Semester Selector */}
       {(isAddModalOpen || editingCourse) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="modal-surface relative w-full max-w-lg rounded-2xl p-6 sm:p-7 space-y-6 animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+          onClick={() => {
+            setIsAddModalOpen(false);
+            setEditingCourse(null);
+          }}
+        >
+          <div
+            className="modal-surface relative w-full max-w-lg rounded-2xl p-6 sm:p-7 space-y-6 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">

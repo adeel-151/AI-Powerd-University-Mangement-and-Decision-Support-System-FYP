@@ -1,9 +1,26 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { getErrorMessage } from '../../lib/error-utils';
 import { toast } from 'sonner';
 import { printElementById } from '../../lib/print-document';
 import { confirmAction } from '../../components/common/confirm-dialog';
+
+function unwrapArrayResponse(res) {
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res?.data?.data)) return res.data.data;
+  if (Array.isArray(res?.data?.items)) return res.data.items;
+  if (Array.isArray(res)) return res;
+  return [];
+}
+
+function getSlotSeatMetrics(slot, roomCapacityOverride = null) {
+  const enrolled = Number(slot?.enrolledCount ?? slot?.sectionMaxCapacity ?? 0);
+  const capacity = Number(roomCapacityOverride ?? slot?.roomCapacity ?? 0);
+  const isDeficit = capacity > 0 && enrolled > capacity;
+  const fillPercent = capacity > 0 ? Math.min(Math.round((enrolled / capacity) * 100), 100) : 0;
+  return { enrolled, capacity, isDeficit, fillPercent };
+}
 import {
   Calendar,
   Clock,
@@ -110,14 +127,20 @@ export default function TimetableCollisionStudio({
   const [aiSimulationResult, setAiSimulationResult] = useState(null);
 
   // 1. Fetch Timetable Slots
-  const { data: slotsData, isLoading: isLoadingSlots } = useQuery({
+  const {
+    data: slotsData,
+    isLoading: isLoadingSlots,
+    isError: isSlotsError,
+    error: slotsError,
+    refetch: refetchSlots,
+  } = useQuery({
     queryKey: ['timetable-studio-slots', scopedDepartmentId],
     queryFn: async () => {
       const url = scopedDepartmentId
         ? `/timetable?departmentId=${scopedDepartmentId}`
         : '/timetable';
       const res = await api.get(url);
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      return unwrapArrayResponse(res);
     },
     staleTime: 30000,
   });
@@ -127,11 +150,10 @@ export default function TimetableCollisionStudio({
     queryKey: ['timetable-studio-sections', scopedDepartmentId],
     queryFn: async () => {
       const url = scopedDepartmentId
-        ? `/sections?departmentId=${scopedDepartmentId}&limit=200`
-        : '/sections?limit=300';
+        ? `/sections?departmentId=${scopedDepartmentId}&limit=100`
+        : '/sections?limit=100';
       const res = await api.get(url);
-      const items = Array.isArray(res.data) ? res.data : (res.data?.data || res.data?.items || res || []);
-      return Array.isArray(items) ? items : [];
+      return unwrapArrayResponse(res);
     },
     staleTime: 60000,
   });
@@ -140,7 +162,7 @@ export default function TimetableCollisionStudio({
     queryKey: ['timetable-studio-rooms'],
     queryFn: async () => {
       const res = await api.get('/rooms');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      return unwrapArrayResponse(res);
     },
     staleTime: 60000,
   });
@@ -149,7 +171,7 @@ export default function TimetableCollisionStudio({
     queryKey: ['timetable-studio-sessions'],
     queryFn: async () => {
       const res = await api.get('/academic-sessions');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      return unwrapArrayResponse(res);
     },
     staleTime: 60000,
   });
@@ -159,7 +181,7 @@ export default function TimetableCollisionStudio({
     queryFn: async () => {
       if (scopedDepartmentId) return [];
       const res = await api.get('/departments');
-      return Array.isArray(res.data) ? res.data : (res.data?.data || res || []);
+      return unwrapArrayResponse(res);
     },
     enabled: !scopedDepartmentId,
     staleTime: 60000,
@@ -195,9 +217,8 @@ export default function TimetableCollisionStudio({
       const aConflicts = conflictMap.get(a.id);
 
       // Check physical capacity deficit
-      const enrolled = a.enrolledCount || a.sectionMaxCapacity || 35;
-      const capacity = a.roomCapacity || 40;
-      if (enrolled > capacity) {
+      const { enrolled, capacity, isDeficit } = getSlotSeatMetrics(a);
+      if (isDeficit) {
         aConflicts.hasCapacityDeficit = true;
         aConflicts.deficitAmount = enrolled - capacity;
         aConflicts.messages.push(
@@ -298,11 +319,22 @@ export default function TimetableCollisionStudio({
       return;
     }
 
+    const sTime = slotForm.startTime.length === 5 ? `${slotForm.startTime}:00` : slotForm.startTime;
+    const eTime = slotForm.endTime.length === 5 ? `${slotForm.endTime}:00` : slotForm.endTime;
+
+    if (sTime >= eTime) {
+      setPreflightStatus({
+        hasCollision: false,
+        isInvalidTime: true,
+        message: 'End time must be strictly after start time.',
+      });
+      return;
+    }
+
+    let cancelled = false;
     const timer = setTimeout(async () => {
       try {
         setPreflightStatus('checking');
-        const sTime = slotForm.startTime.length === 5 ? `${slotForm.startTime}:00` : slotForm.startTime;
-        const eTime = slotForm.endTime.length === 5 ? `${slotForm.endTime}:00` : slotForm.endTime;
         const res = await api.post('/timetable/check-collision', {
           sectionId: Number(slotForm.sectionId),
           roomId: Number(slotForm.roomId),
@@ -310,18 +342,39 @@ export default function TimetableCollisionStudio({
           startTime: sTime,
           endTime: eTime,
         });
-        const data = res.data?.data || res.data || res;
+        if (cancelled) return;
+        const data = res?.data?.data || res?.data || res;
         setPreflightStatus(data);
       } catch (err) {
+        if (cancelled) return;
         setPreflightStatus({
-          hasCollision: true,
-          message: err.response?.data?.message || 'Conflict detected in selected slot',
+          hasCollision: false,
+          hasCheckError: true,
+          message: getErrorMessage(err, 'Unable to verify pre-flight collision status'),
         });
       }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [slotForm.sectionId, slotForm.roomId, slotForm.dayOfWeek, slotForm.startTime, slotForm.endTime]);
+
+  useEffect(() => {
+    const hasOpenModal = isScheduleModalOpen || isAiSolverOpen || Boolean(selectedSlotForInspect);
+    if (!hasOpenModal) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsScheduleModalOpen(false);
+        setIsAiSolverOpen(false);
+        setAiSimulationResult(null);
+        setSelectedSlotForInspect(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isScheduleModalOpen, isAiSolverOpen, selectedSlotForInspect]);
 
   // Filtered Slots
   const filteredSlots = useMemo(() => {
@@ -376,7 +429,7 @@ export default function TimetableCollisionStudio({
       setPreflightStatus(null);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to schedule timetable slot');
+      toast.error(getErrorMessage(err, 'Failed to schedule timetable slot'));
     },
   });
 
@@ -392,7 +445,7 @@ export default function TimetableCollisionStudio({
       setSelectedSlotForInspect(null);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to remove slot');
+      toast.error(getErrorMessage(err, 'Failed to remove slot'));
     },
   });
 
@@ -426,7 +479,7 @@ export default function TimetableCollisionStudio({
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'AI Timetable Optimization failed');
+      toast.error(getErrorMessage(err, 'AI Timetable Optimization failed'));
     },
   });
 
@@ -448,7 +501,7 @@ export default function TimetableCollisionStudio({
       queryClient.invalidateQueries({ queryKey: ['timetable-slots'] });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to approve draft slots');
+      toast.error(getErrorMessage(err, 'Failed to approve draft slots'));
     },
   });
 
@@ -736,7 +789,7 @@ export default function TimetableCollisionStudio({
                   type="button"
                   key={d.id}
                   onClick={() => setActiveDay(d.id)}
-                  className={activeDay === d.id ? 'btn-tab-active' : 'btn-tab'}
+                  className={`btn-tab ${activeDay === d.id ? 'btn-tab-active' : ''}`}
                 >
                   <span>{d.label}</span>
                   <span
@@ -757,22 +810,25 @@ export default function TimetableCollisionStudio({
           {/* View Mode Switcher */}
           <div className="flex items-center gap-1 p-1 bg-muted/60 rounded-xl border border-border self-end sm:self-auto">
             <button
+              type="button"
               onClick={() => setViewMode('matrix')}
-              className={viewMode === 'matrix' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${viewMode === 'matrix' ? 'btn-tab-active' : ''}`}
             >
               <Grid3X3 className="w-3.5 h-3.5" />
               <span>Collision Matrix</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('cards')}
-              className={viewMode === 'cards' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${viewMode === 'cards' ? 'btn-tab-active' : ''}`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Day Cards</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('audit')}
-              className={viewMode === 'audit' ? 'btn-tab-active' : 'btn-tab'}
+              className={`btn-tab ${viewMode === 'audit' ? 'btn-tab-active' : ''}`}
             >
               <List className="w-3.5 h-3.5" />
               <span>Audit Table</span>
@@ -788,6 +844,17 @@ export default function TimetableCollisionStudio({
         <div className="bento-card p-16 flex flex-col items-center justify-center gap-3">
           <Loader2 className="w-8 h-8 text-primary animate-spin" />
           <p className="text-sm font-semibold text-muted-foreground">Loading university schedule collision matrix...</p>
+        </div>
+      ) : isSlotsError ? (
+        <div className="bento-card p-12 flex flex-col items-center justify-center gap-3 text-center">
+          <ShieldAlert className="w-8 h-8 text-rose-500" />
+          <p className="text-sm font-bold text-foreground">Unable to load timetable schedule</p>
+          <p className="text-xs text-muted-foreground max-w-md">
+            {getErrorMessage(slotsError, 'An unexpected error occurred while fetching timetable slots.')}
+          </p>
+          <button type="button" onClick={() => refetchSlots()} className="btn-secondary btn-sm">
+            Retry
+          </button>
         </div>
       ) : viewMode === 'matrix' ? (
         /* =============================================================== */
@@ -902,10 +969,10 @@ export default function TimetableCollisionStudio({
 
                                   {cellSlots.map((slot) => {
                                     const conflict = slotConflictMap.get(slot.id);
-                                    const enrolled = slot.enrolledCount || slot.sectionMaxCapacity || 35;
-                                    const cap = room.capacity || 40;
-                                    const fillPercent = Math.min(Math.round((enrolled / cap) * 100), 100);
-                                    const isDeficit = enrolled > cap;
+                                    const { enrolled, capacity: cap, fillPercent, isDeficit } = getSlotSeatMetrics(
+                                      slot,
+                                      room.capacity
+                                    );
 
                                     return (
                                       <div
@@ -1006,10 +1073,8 @@ export default function TimetableCollisionStudio({
               .filter((s) => s.dayOfWeek === activeDay)
               .map((slot) => {
                 const conflict = slotConflictMap.get(slot.id);
-                const enrolled = slot.enrolledCount || slot.sectionMaxCapacity || 35;
-                const cap = slot.roomCapacity || 40;
+                const { enrolled, capacity: cap, isDeficit } = getSlotSeatMetrics(slot);
                 const hasConflict = conflict?.hasRoomClash || conflict?.hasTeacherClash || conflict?.hasSectionClash;
-                const isDeficit = enrolled > cap;
 
                 return (
                   <div
@@ -1121,10 +1186,8 @@ export default function TimetableCollisionStudio({
               <tbody className="divide-y divide-border/70">
                 {filteredSlots.map((slot) => {
                   const conflict = slotConflictMap.get(slot.id);
-                  const enrolled = slot.enrolledCount || slot.sectionMaxCapacity || 35;
-                  const cap = slot.roomCapacity || 40;
+                  const { enrolled, capacity: cap, isDeficit } = getSlotSeatMetrics(slot);
                   const hasConflict = conflict?.hasRoomClash || conflict?.hasTeacherClash || conflict?.hasSectionClash;
-                  const isDeficit = enrolled > cap;
 
                   return (
                     <tr key={slot.id} className="hover:bg-muted/30 transition-colors">
@@ -1255,6 +1318,14 @@ export default function TimetableCollisionStudio({
                   toast.error('Please select both a course section and a room.');
                   return;
                 }
+                if (slotForm.startTime >= slotForm.endTime) {
+                  toast.error('End time must be strictly after start time.');
+                  return;
+                }
+                if (preflightStatus === 'checking') {
+                  toast.info('Please wait while pre-flight collision verification finishes.');
+                  return;
+                }
                 if (preflightStatus?.hasCollision) {
                   toast.error('Cannot schedule: Collision detected! Please adjust room or time.');
                   return;
@@ -1357,6 +1428,22 @@ export default function TimetableCollisionStudio({
                     <Loader2 className="w-4 h-4 animate-spin text-primary" />
                     <span>Verifying pre-flight room &amp; faculty collision invariants...</span>
                   </div>
+                ) : preflightStatus.isInvalidTime ? (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
+                    <div>
+                      <p className="font-bold">Invalid Time Window</p>
+                      <p className="mt-0.5">{preflightStatus.message}</p>
+                    </div>
+                  </div>
+                ) : preflightStatus.hasCheckError ? (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
+                    <div>
+                      <p className="font-bold">Collision Check Unavailable</p>
+                      <p className="mt-0.5">{preflightStatus.message}</p>
+                    </div>
+                  </div>
                 ) : preflightStatus.hasCollision ? (
                   <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-800 dark:text-rose-300 flex items-start gap-2">
                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-700 dark:text-rose-400" />
@@ -1387,7 +1474,12 @@ export default function TimetableCollisionStudio({
                 </button>
                 <button
                   type="submit"
-                  disabled={createSlotMutation.isPending || preflightStatus?.hasCollision}
+                  disabled={
+                    createSlotMutation.isPending ||
+                    preflightStatus === 'checking' ||
+                    preflightStatus?.hasCollision ||
+                    preflightStatus?.isInvalidTime
+                  }
                   className="btn-primary"
                 >
                   {createSlotMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -1709,7 +1801,7 @@ export default function TimetableCollisionStudio({
                   <span className="text-[10px] font-bold text-muted-foreground block mb-0.5">Room &amp; Facility</span>
                   <span className="font-extrabold text-foreground flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    {selectedSlotForInspect.roomNumber} ({selectedSlotForInspect.roomCapacity || 40} seats)
+                    {selectedSlotForInspect.roomNumber} ({selectedSlotForInspect.roomCapacity ?? '—'} seats)
                   </span>
                 </div>
               </div>
@@ -1722,7 +1814,7 @@ export default function TimetableCollisionStudio({
                 <div>
                   <span className="text-[10px] font-bold text-muted-foreground block">Enrolled Students</span>
                   <span className="font-extrabold text-foreground">
-                    {selectedSlotForInspect.enrolledCount || selectedSlotForInspect.sectionMaxCapacity || 35} students
+                    {selectedSlotForInspect.enrolledCount ?? selectedSlotForInspect.sectionMaxCapacity ?? 0} students
                   </span>
                 </div>
               </div>
@@ -1831,7 +1923,7 @@ export default function TimetableCollisionStudio({
                 <td className="p-2 font-mono border-r border-slate-200">Sec {slot.sectionName}</td>
                 <td className="p-2 font-bold text-emerald-700 border-r border-slate-200">{slot.roomNumber} ({slot.building || 'Campus'})</td>
                 <td className="p-2 border-r border-slate-200 font-mono">
-                  Cap: {slot.roomCapacity || 40} | Enrolled: {slot.enrolledCount || 35}
+                  Cap: {slot.roomCapacity ?? '—'} | Enrolled: {slot.enrolledCount ?? slot.sectionMaxCapacity ?? 0}
                 </td>
                 <td className="p-2 font-medium">{slot.teacherName || 'Faculty Assigned'}</td>
               </tr>
